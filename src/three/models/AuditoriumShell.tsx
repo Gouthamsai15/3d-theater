@@ -439,6 +439,7 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
   const isDolbyObsidian = sideLightStyle === 'obsidian_slat_grazers';
   const isDolbyCobalt = sideLightStyle === 'diagonal_parabolic_ribs';
   const isDolbyVeil = sideLightStyle === 'cobalt_veil_laser_recess';
+  const isDolbyVeil650 = config.theaterId === 'dolby_cobalt_veil_650';
   const isKakatiyaDolby = sideLightStyle === 'telugu_kakatiya_dolby';
   const isDeccanDolby = sideLightStyle === 'deccan_basalt_monsoon';
   const isDolbyFloating = isDolbyObsidian || isDolbyCobalt || isDolbyVeil || isKakatiyaDolby || isDeccanDolby;
@@ -635,7 +636,9 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
             : ceilingLightStyle === 'monolithic_acoustic_plaster'
               ? '#030406'
               : ceilingLightStyle === 'espresso_tray_atmos'
-                ? '#140e0a'
+                ? isDolbyVeil650
+                  ? '#111418'
+                  : '#140e0a'
                 : ceilingLightStyle === 'kakatiya_starlight_gold'
                   ? '#050608'
                   : ceilingLightStyle === 'deccan_monsoon_canopy'
@@ -960,7 +963,7 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
     );
     const espressoTrimMat = applyScreenBounceToMaterial(
       new THREE.MeshStandardMaterial({
-        color: '#1b130f',
+        color: isDolbyVeil650 ? '#15181e' : '#1b130f',
         roughness: 0.92,
         metalness: 0.04,
       }),
@@ -984,7 +987,7 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
     );
     const matteEspressoCofferMat = applyScreenBounceToMaterial(
       new THREE.MeshStandardMaterial({
-        color: '#201713',
+        color: isDolbyVeil650 ? '#1b1f26' : '#201713',
         roughness: 0.88,
         metalness: 0.03,
       }),
@@ -6474,8 +6477,8 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
                   <mesh position={[0, -0.004, 0]} rotation={[Math.PI / 2, 0, 0]}>
                     <circleGeometry args={[0.036, 14]} />
                     <meshStandardMaterial
-                      color="#24180c"
-                      emissive="#ffe2b0"
+                      color={isDolbyVeil650 ? '#171c20' : '#24180c'}
+                      emissive={isDolbyVeil650 ? '#d8e8e0' : '#ffe2b0'}
                       emissiveIntensity={ceilingPuckIntensity * 0.92}
                       toneMapped={false}
                     />

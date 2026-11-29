@@ -27,6 +27,7 @@ export type TheaterId =
   | 'dolby_cobalt'
   | 'dolby_bordeaux'
   | 'dolby_cobalt_veil'
+  | 'dolby_cobalt_veil_650'
   | 'dolby_kakatiya'
   | 'ice'
   | 'ice_cobalt'

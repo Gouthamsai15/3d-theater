@@ -1500,29 +1500,34 @@ export const SideWallLighting: React.FC<SideWallLightingProps> = ({
     };
   }, [jaliResources]);
 
-  // Dedicated Dolby Cobalt Veil 250 resources: matte carbon-fiber, porous charcoal suede, dark slate & smooth indirect amber/violet cove wash materials
+  // Dedicated Dolby Cobalt Veil resources: 250 (amber/violet charcoal) vs 650 (orange & emerald-green side lights on slate-grey scales)
+  const isCobaltVeil650 = config.theaterId === 'dolby_cobalt_veil_650';
   const eclipseResources = useMemo(() => {
     if (sideLightStyle !== 'cobalt_veil_laser_recess') return null;
     const carbonTex = createCarbonFiberTexture();
     const gradTexA = createAmberVioletGradientTexture(false);
     const gradTexB = createAmberVioletGradientTexture(true);
-    const amberWashTex = createAmberCoveWashTexture();
-    const violetWashTex = createVioletCoveWashTexture();
+    const amberWashTex = isCobaltVeil650
+      ? createAmberCoveWashTexture(['#ffe0b2', '#ff7a18', '#ea580c', '#4a1c07', '#1a1b20'])
+      : createAmberCoveWashTexture();
+    const violetWashTex = isCobaltVeil650
+      ? createVioletCoveWashTexture(['#d1fae5', '#10b981', '#047857', '#082c21', '#171b20'])
+      : createVioletCoveWashTexture();
 
     const carbonFiberScaleMat = applyScreenBounceToMaterial(
       new THREE.MeshStandardMaterial({
         map: carbonTex,
         bumpMap: carbonTex,
         bumpScale: 0.014,
-        color: '#a8b0be',
+        color: isCobaltVeil650 ? '#9ca3af' : '#a8b0be',
         roughness: 0.56,
-        metalness: 0.16,
+        metalness: isCobaltVeil650 ? 0.2 : 0.16,
       }),
       screenBounceUniforms,
     );
     const charcoalSuedeScaleMat = applyScreenBounceToMaterial(
       new THREE.MeshStandardMaterial({
-        color: '#1f222a',
+        color: isCobaltVeil650 ? '#1b1e23' : '#1f222a',
         roughness: 0.92,
         metalness: 0.02,
       }),
@@ -1530,7 +1535,7 @@ export const SideWallLighting: React.FC<SideWallLightingProps> = ({
     );
     const charcoalSlateFacetMat = applyScreenBounceToMaterial(
       new THREE.MeshStandardMaterial({
-        color: '#292d36',
+        color: isCobaltVeil650 ? '#2b313a' : '#292d36',
         roughness: 0.84,
         metalness: 0.06,
       }),
@@ -1553,15 +1558,15 @@ export const SideWallLighting: React.FC<SideWallLightingProps> = ({
       metalness: 0.04,
     });
     const amberLipEmitterMat = new THREE.MeshStandardMaterial({
-      color: '#ffcf70',
-      emissive: '#ff9e24',
+      color: isCobaltVeil650 ? '#ffd199' : '#ffcf70',
+      emissive: isCobaltVeil650 ? '#ff6d14' : '#ff9e24',
       emissiveIntensity: 2.1,
       toneMapped: false,
       roughness: 0.2,
     });
     const violetLipEmitterMat = new THREE.MeshStandardMaterial({
-      color: '#e9d5ff',
-      emissive: '#a855f7',
+      color: isCobaltVeil650 ? '#a7f3d0' : '#e9d5ff',
+      emissive: isCobaltVeil650 ? '#10b981' : '#a855f7',
       emissiveIntensity: 1.95,
       toneMapped: false,
       roughness: 0.2,
@@ -1601,7 +1606,7 @@ export const SideWallLighting: React.FC<SideWallLightingProps> = ({
       eclipseGlowMatA,
       eclipseGlowMatB,
     };
-  }, [sideLightStyle, screenBounceUniforms]);
+  }, [sideLightStyle, isCobaltVeil650, screenBounceUniforms]);
 
   useEffect(() => {
     return () => {

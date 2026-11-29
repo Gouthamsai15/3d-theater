@@ -1240,7 +1240,7 @@ export const FirstPersonCameraRig: React.FC<FirstPersonCameraRigProps> = ({
           ? 25
           : Math.max(
               3.5,
-              Math.min(config.auditoriumWidth * 0.45, config.auditoriumLength * 0.48),
+              Math.min(config.auditoriumWidth * 0.62, config.auditoriumLength * 0.5),
             );
     const mobile = isMobileDevice();
     return (

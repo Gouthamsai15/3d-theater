@@ -322,13 +322,14 @@ export function createCarpetTexture(
     }
     ctx.globalAlpha = 1;
   } else if (sideLightStyle === 'cobalt_veil_laser_recess') {
-    // Deep matte-obsidian & charcoal low-pile architectural carpet with ultra-subtle amber-bronze micro-weave
-    ctx.fillStyle = '#09090c';
+    const isGreenGrey650 = env.wallMaterialColor === '#1a1e24';
+    // Deep matte-obsidian / charcoal-grey low-pile architectural carpet
+    ctx.fillStyle = isGreenGrey650 ? '#0b0d10' : '#09090c';
     ctx.fillRect(0, 0, 512, 512);
     ctx.globalAlpha = 0.2;
     ctx.lineWidth = 1.0;
     for (let y = 0; y < 512; y += 8) {
-      ctx.strokeStyle = y % 16 === 0 ? '#181412' : '#050507';
+      ctx.strokeStyle = y % 16 === 0 ? (isGreenGrey650 ? '#181c22' : '#181412') : '#050507';
       ctx.beginPath();
       ctx.moveTo(0, y);
       ctx.lineTo(512, y);
@@ -336,7 +337,7 @@ export function createCarpetTexture(
     }
     ctx.globalAlpha = 0.12;
     for (let x = 0; x < 512; x += 16) {
-      ctx.fillStyle = (x / 16) % 2 === 0 ? '#151218' : '#08080b';
+      ctx.fillStyle = (x / 16) % 2 === 0 ? (isGreenGrey650 ? '#161b1e' : '#151218') : '#08080b';
       ctx.fillRect(x, 0, 6, 512);
     }
     ctx.globalAlpha = 1;
@@ -1538,11 +1539,12 @@ export function createAcousticWallTexture(
   }
 
   if (sideLightStyle === 'cobalt_veil_laser_recess') {
-    // Acoustically porous charcoal-suede & matte obsidian substrate behind overlapping 3D carbon-fiber scales
+    const isGreenGrey650 = env.wallMaterialColor === '#1a1e24';
+    // Acoustically porous suede substrate behind overlapping 3D carbon-fiber scales
     const grad = ctx.createLinearGradient(0, 0, 0, 512);
-    grad.addColorStop(0, '#09090c');
-    grad.addColorStop(0.5, '#131419');
-    grad.addColorStop(1, '#08080b');
+    grad.addColorStop(0, isGreenGrey650 ? '#0d1014' : '#09090c');
+    grad.addColorStop(0.5, isGreenGrey650 ? '#1a1e24' : '#131419');
+    grad.addColorStop(1, isGreenGrey650 ? '#0a0c0f' : '#08080b');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 512, 512);
 
@@ -2769,18 +2771,20 @@ export function createCrimsonStormGradientTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-export function createAmberCoveWashTexture(): THREE.CanvasTexture {
+export function createAmberCoveWashTexture(
+  stops: [string, string, string, string, string] = ['#ffd98a', '#ff9c1e', '#b8560e', '#421d08', '#181416'],
+): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 64;
   canvas.height = 256;
   const ctx = canvas.getContext('2d')!;
   // y=256 maps to UV v=0 (bottom recessed LED crease); y=0 maps to UV v=1 (top outer lip)
   const grad = ctx.createLinearGradient(0, 256, 0, 0);
-  grad.addColorStop(0, '#ffd98a');
-  grad.addColorStop(0.14, '#ff9c1e');
-  grad.addColorStop(0.42, '#b8560e');
-  grad.addColorStop(0.75, '#421d08');
-  grad.addColorStop(1, '#181416');
+  grad.addColorStop(0, stops[0]);
+  grad.addColorStop(0.14, stops[1]);
+  grad.addColorStop(0.42, stops[2]);
+  grad.addColorStop(0.75, stops[3]);
+  grad.addColorStop(1, stops[4]);
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 64, 256);
 
@@ -2792,17 +2796,19 @@ export function createAmberCoveWashTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-export function createVioletCoveWashTexture(): THREE.CanvasTexture {
+export function createVioletCoveWashTexture(
+  stops: [string, string, string, string, string] = ['#ebd8ff', '#a470ff', '#572ca3', '#211838', '#161820'],
+): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 64;
   canvas.height = 256;
   const ctx = canvas.getContext('2d')!;
   const grad = ctx.createLinearGradient(0, 256, 0, 0);
-  grad.addColorStop(0, '#ebd8ff');
-  grad.addColorStop(0.18, '#a470ff');
-  grad.addColorStop(0.46, '#572ca3');
-  grad.addColorStop(0.78, '#211838');
-  grad.addColorStop(1, '#161820');
+  grad.addColorStop(0, stops[0]);
+  grad.addColorStop(0.18, stops[1]);
+  grad.addColorStop(0.46, stops[2]);
+  grad.addColorStop(0.78, stops[3]);
+  grad.addColorStop(1, stops[4]);
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 64, 256);
 
@@ -3274,22 +3280,29 @@ export function createStandbyScreenTexture(
       return;
     }
 
-    // 5. Dolby Veil 250 (Cobalt Veil / Eclipse Scales): Molten-amber to celestial-violet eclipse corona
+    // 5. Dolby Veil 250 & 650: Eclipse corona
     if (sideLightStyle === 'cobalt_veil_laser_recess') {
+      const isGreenGrey650 = (theaterName || '').includes('650');
       const bgGrad = ctx.createRadialGradient(cx, cy, 40, cx, cy, 1120);
-      bgGrad.addColorStop(0, '#191326');
-      bgGrad.addColorStop(0.42, '#0d0c14');
+      bgGrad.addColorStop(0, isGreenGrey650 ? '#13241e' : '#191326');
+      bgGrad.addColorStop(0.42, isGreenGrey650 ? '#0d1114' : '#0d0c14');
       bgGrad.addColorStop(1, '#030305');
       ctx.fillStyle = bgGrad;
       ctx.fillRect(0, 0, W, H);
 
       const corona = ctx.createLinearGradient(cx - 380, cy, cx + 380, cy);
-      corona.addColorStop(0, 'rgba(245, 158, 11, 0.72)');
-      corona.addColorStop(0.5, 'rgba(232, 121, 249, 0.55)');
-      corona.addColorStop(1, 'rgba(139, 92, 246, 0.78)');
+      if (isGreenGrey650) {
+        corona.addColorStop(0, 'rgba(16, 185, 129, 0.8)');
+        corona.addColorStop(0.5, 'rgba(110, 231, 183, 0.58)');
+        corona.addColorStop(1, 'rgba(156, 163, 175, 0.76)');
+      } else {
+        corona.addColorStop(0, 'rgba(245, 158, 11, 0.72)');
+        corona.addColorStop(0.5, 'rgba(232, 121, 249, 0.55)');
+        corona.addColorStop(1, 'rgba(139, 92, 246, 0.78)');
+      }
       ctx.strokeStyle = corona;
       ctx.lineWidth = 10;
-      ctx.shadowColor = 'rgba(168, 85, 247, 0.55)';
+      ctx.shadowColor = isGreenGrey650 ? 'rgba(16, 185, 129, 0.55)' : 'rgba(168, 85, 247, 0.55)';
       ctx.shadowBlur = 42;
       ctx.beginPath();
       ctx.arc(cx, cy, 315, 0, Math.PI * 2);
@@ -3301,8 +3314,8 @@ export function createStandbyScreenTexture(
         theaterName || 'DOLBY VEIL 250',
         'ECLIPSE REFERENCE AUDITORIUM',
         '#F8FAFC',
-        '#E0B06A',
-        'rgba(168, 85, 247, 0.55)',
+        isGreenGrey650 ? '#6EE7B7' : '#E0B06A',
+        isGreenGrey650 ? 'rgba(16, 185, 129, 0.55)' : 'rgba(168, 85, 247, 0.55)',
         false,
       );
       return;

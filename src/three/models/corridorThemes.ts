@@ -596,6 +596,29 @@ export function getCorridorThemeConfig(config: TheaterConfiguration): CorridorTh
       };
 
     case 'cobalt_veil_laser_recess':
+      if (config.theaterId === 'dolby_cobalt_veil_650') {
+        return {
+          ...base,
+          wallPattern: 'dolby_scales',
+          primaryWallColor: '#181b20',
+          secondaryWallColor: '#2a3038',
+          trimColor: '#14171c',
+          metalColor: '#808892',
+          accentColor: '#10b981',
+          secondaryAccentColor: '#f97316',
+          ceilingColor: '#111418',
+          runnerColor: '#14181d',
+          runnerBorderColor: '#10b981',
+          doorPrimaryColor: '#181b20',
+          doorSecondaryColor: '#2b313a',
+          doorHandleColor: '#f97316',
+          ticketBgPrimary: '#12161b',
+          ticketBgSecondary: '#0f3d2e',
+          ticketAccent: '#f97316',
+          gateBodyColor: '#14171c',
+          gateTrimColor: '#10b981',
+        };
+      }
       return {
         ...base,
         wallPattern: 'dolby_scales',

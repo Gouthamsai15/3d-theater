@@ -1256,7 +1256,8 @@ const IndoorSeatModels: React.FC<SeatModelsProps> = ({
   const isImaxSolarSeat = isImaxRocker && config.theaterId === 'imax_solar';
   const isDolbyObsidianSeat = config.theaterId === 'dolby';
   const isDolbyCobaltSeat = config.theaterId === 'dolby_cobalt';
-  const isDolbyVeilSeat = config.theaterId === 'dolby_cobalt_veil';
+  const isDolbyVeilSeat = config.sideLightStyle === 'cobalt_veil_laser_recess';
+  const isDolbyVeil650Seat = config.theaterId === 'dolby_cobalt_veil_650';
   const isDolbyKakatiyaSeat = config.theaterId === 'dolby_kakatiya';
   const isDolbyDeccanSeat = config.sideLightStyle === 'deccan_basalt_monsoon';
   const isImaxVipTwoTone = isImaxAuroraSeat || isImaxSolarSeat;
@@ -1492,7 +1493,9 @@ const IndoorSeatModels: React.FC<SeatModelsProps> = ({
                           : isChampagneDaybed
                             ? '#0f3b2e'
                             : isDolbyVeilSeat
-                              ? '#1a1c22'
+                              ? isDolbyVeil650Seat
+                                ? '#1c2026'
+                                : '#1a1c22'
                               : isDolbyKakatiyaSeat
                                 ? '#151417'
                                 : isDolbyDeccanSeat
@@ -1589,7 +1592,9 @@ const IndoorSeatModels: React.FC<SeatModelsProps> = ({
         normalScale: new THREE.Vector2(0.36, 0.36),
         roughnessMap: upholsteryTex.roughnessMap,
         color: isDolbyVeilSeat
-          ? '#c46818'
+          ? isDolbyVeil650Seat
+            ? '#165b44'
+            : '#c46818'
           : isDolbyKakatiyaSeat
             ? '#1c181a'
             : isDolbyDeccanSeat
@@ -1656,7 +1661,9 @@ const IndoorSeatModels: React.FC<SeatModelsProps> = ({
               : isIceObsidianRecliner
                 ? '#1e2228'
                 : isDolbyVeilSeat
-                  ? '#9a5e24'
+                  ? isDolbyVeil650Seat
+                    ? '#808892'
+                    : '#9a5e24'
                   : isDolbyKakatiyaSeat
                     ? '#232024'
                     : isDolbyDeccanSeat
@@ -1738,7 +1745,9 @@ const IndoorSeatModels: React.FC<SeatModelsProps> = ({
       new THREE.MeshStandardMaterial({
         map: isDolbyVeilSeat && marbleTrayMap ? marbleTrayMap : undefined,
         color: isDolbyVeilSeat
-          ? '#ffffff'
+          ? isDolbyVeil650Seat
+            ? '#e5e7eb'
+            : '#ffffff'
           : isScreenXPit
             ? '#b8cce0'
             : isWalnutLoveseat
@@ -2171,7 +2180,9 @@ const IndoorSeatModels: React.FC<SeatModelsProps> = ({
     const cognacAnilineColor = new THREE.Color('#9d522b');
     const cashmereCognacPillow = new THREE.Color('#9d522b');
     const cashmereOatmealPillow = new THREE.Color('#dfd5c4');
-    const dolbyVeilCharcoalHeadrest = new THREE.Color('#21242b');
+    const dolbyVeilCharcoalHeadrest = new THREE.Color(
+      isDolbyVeil650Seat ? '#2c323b' : '#21242b',
+    );
     const deccanForestGreenSeat = new THREE.Color('#10281e');
     const deccanMidnightBlackSeat = new THREE.Color('#0b0d10');
     const deccanMutedBronzeSeat = new THREE.Color('#342a1c');

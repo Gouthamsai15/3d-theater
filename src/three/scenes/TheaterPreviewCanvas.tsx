@@ -156,8 +156,8 @@ const PreviewOrbitRig: React.FC<{
     : isKinetic4dx
       ? 25
       : Math.max(
-          3.2,
-          Math.min(config.auditoriumWidth * 0.45, config.auditoriumLength * 0.48),
+          3.5,
+          Math.min(config.auditoriumWidth * 0.62, config.auditoriumLength * 0.5),
         );
 
   return (

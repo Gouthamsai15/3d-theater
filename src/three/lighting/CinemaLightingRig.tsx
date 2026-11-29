@@ -44,6 +44,7 @@ export const CinemaLightingRig: React.FC<CinemaLightingRigProps> = ({
   const { scene, gl } = useThree();
 
   const isCobaltVeil = config.sideLightStyle === 'cobalt_veil_laser_recess';
+  const isCobaltVeil650 = config.theaterId === 'dolby_cobalt_veil_650';
   const isKakatiyaDolby = config.sideLightStyle === 'telugu_kakatiya_dolby';
   const isDeccanDolby = config.sideLightStyle === 'deccan_basalt_monsoon';
   const isTreeOfLifeImax = config.sideLightStyle === 'imax_tree_of_life';
@@ -162,7 +163,7 @@ export const CinemaLightingRig: React.FC<CinemaLightingRigProps> = ({
         wallFillLeftRef.current.intensity = f * lightingProfile.wallOpenIntensity * 0.28;
       } else if (isCobaltVeil) {
         wallFillLeftRef.current.intensity = f * 0.44;
-        wallFillLeftRef.current.color.set('#ffdcb4');
+        wallFillLeftRef.current.color.set(isCobaltVeil650 ? '#ffd0a1' : '#ffdcb4');
       } else if (isKakatiyaDolby) {
         wallFillLeftRef.current.intensity = f * 0.46;
         wallFillLeftRef.current.color.set('#ffd59e');
@@ -188,7 +189,7 @@ export const CinemaLightingRig: React.FC<CinemaLightingRigProps> = ({
         wallFillRightRef.current.intensity = f * lightingProfile.wallOpenIntensity * 0.26;
       } else if (isCobaltVeil) {
         wallFillRightRef.current.intensity = f * 0.38;
-        wallFillRightRef.current.color.set('#cbbcf6');
+        wallFillRightRef.current.color.set(isCobaltVeil650 ? '#a7f3d0' : '#cbbcf6');
       } else if (isKakatiyaDolby) {
         wallFillRightRef.current.intensity = f * 0.46;
         wallFillRightRef.current.color.set('#ffd59e');
@@ -266,7 +267,9 @@ export const CinemaLightingRig: React.FC<CinemaLightingRigProps> = ({
     : isBeach
       ? '#c2b280'
       : isCobaltVeil
-        ? '#544236'
+        ? isCobaltVeil650
+          ? '#2a3433'
+          : '#544236'
         : isKakatiyaDolby
           ? '#463529'
           : isDeccanDolby
