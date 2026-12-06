@@ -1021,6 +1021,7 @@ export const CinemaScreen: React.FC<CinemaScreenProps> = ({
         uBrightness: { value: 0.34 },
         uRepeat: { value: new THREE.Vector2(1, 1) },
         uOffset: { value: new THREE.Vector2(0, 0) },
+        uFitScale: { value: new THREE.Vector2(1, 1) },
         uIsVideo: { value: 0 },
         uScreenXFitRatio: { value: 1.0 },
         uScreenXFrontWidth: { value: effectiveScreenWidth },
@@ -1040,6 +1041,7 @@ export const CinemaScreen: React.FC<CinemaScreenProps> = ({
         uniform float uBrightness;
         uniform vec2 uRepeat;
         uniform vec2 uOffset;
+        uniform vec2 uFitScale;
         uniform float uIsVideo;
         uniform float uScreenXFitRatio;
         uniform float uScreenXFrontWidth;
@@ -1107,6 +1109,14 @@ export const CinemaScreen: React.FC<CinemaScreenProps> = ({
                 : (uOffset.x + uRepeat.x + panDist * uRepeat.x);
               float rawV = vUv.y * uRepeat.y + uOffset.y;
               linearRgb = sampleScreenXWing(rawU, rawV);
+            }
+          } else if (uIsVideo > 0.5 && (uFitScale.x < 0.999 || uFitScale.y < 0.999)) {
+            vec2 fitUv = (vUv - 0.5) / max(uFitScale, vec2(0.01)) + 0.5;
+            if (fitUv.x < 0.0 || fitUv.x > 1.0 || fitUv.y < 0.0 || fitUv.y > 1.0) {
+              linearRgb = vec3(0.001);
+            } else {
+              vec2 mappedUv = fitUv * uRepeat + uOffset;
+              linearRgb = srgbToLinear(texture2D(uMap, clamp(mappedUv, 0.001, 0.999)).rgb);
             }
           } else {
             vec2 mappedUv = vUv * uRepeat + uOffset;
@@ -1214,6 +1224,8 @@ export const CinemaScreen: React.FC<CinemaScreenProps> = ({
       Boolean(backupSrcStr) &&
       (backupHasData || uploadedDeckRef.current[standbyKey]);
 
+    const nowMs = performance.now();
+
     let activeTex: THREE.Texture = standbyTexture;
     let activeVideo: HTMLVideoElement | null = null;
     if (showState === 'SHOW_PLAYING' || showState === 'SHOW_COMPLETED') {
@@ -1227,7 +1239,6 @@ export const CinemaScreen: React.FC<CinemaScreenProps> = ({
     }
 
     const isVideo = activeTex !== standbyTexture;
-    const nowMs = performance.now();
 
     // Exact 1:1 decoded frame upload: relies on THREE.VideoTexture's built-in rVFC plus decoded-frame counter check
     // so texImage2D never stalls by re-uploading identical frames on 60/120Hz displays.
@@ -1486,6 +1497,10 @@ export const CinemaScreen: React.FC<CinemaScreenProps> = ({
         isVideo ? uvOffsetX : 0,
         isVideo ? uvOffsetY : 0,
       );
+      shaderMatRef.current.uniforms.uFitScale.value.set(
+        isVideo ? scaleX : 1,
+        isVideo ? scaleY : 1,
+      );
     }
 
     isVideoActiveRef.current = isVideo;
@@ -1589,11 +1604,7 @@ export const CinemaScreen: React.FC<CinemaScreenProps> = ({
     }
 
     if (surfaceMeshRef.current) {
-      surfaceMeshRef.current.scale.set(
-        isVideo ? scaleX : 1,
-        isVideo ? scaleY : 1,
-        1,
-      );
+      surfaceMeshRef.current.scale.set(1, 1, 1);
     }
   });
 

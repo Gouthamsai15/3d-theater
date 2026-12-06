@@ -1154,12 +1154,12 @@ const IndoorCinemaSpeakers: React.FC<CinemaSpeakersProps> = ({
     }
 
     if (isCobaltHorizonImax) {
-      // 6 sleek matte-black tilted IMAX surround speakers per side stepping smoothly upward along the stadium rake
+      // 6 sleek matte-black tilted IMAX surround speakers per side mounted cleanly in the upper wall band above the neon IMAX® frame
       const countPerSide = 6;
       const zStart = Math.max(frontZ + 5.4, config.firstRowZ - 1.2);
       const zEnd = Math.min(backZ - 2.6, config.firstRowZ + (config.seatingRows - 1) * config.rowSpacing + 0.4);
-      const yLow = Math.max(4.4, H * 0.3);
-      const yHigh = Math.min(H - 2.2, topTierY + 2.15);
+      const yLow = Math.max(11.15, H * 0.74);
+      const yHigh = Math.min(H - 1.55, Math.max(topTierY + 4.3, H * 0.85));
       for (let i = 0; i < countPerSide; i++) {
         const t = countPerSide > 1 ? i / (countPerSide - 1) : 0.5;
         const spkZ = THREE.MathUtils.lerp(zStart, zEnd, t);
@@ -1182,12 +1182,12 @@ const IndoorCinemaSpeakers: React.FC<CinemaSpeakersProps> = ({
     }
 
     if (isModernMultiplex || isVolcanicCopper2d || isImaxLaser) {
-      // Symmetrical horizontal rows of black surrounds mounted along the upper side walls
+      // Symmetrical horizontal rows of black surrounds mounted along the upper side walls cleanly above the signage band
       const countPerSide = L > 32 ? 7 : 6;
       const zStart = Math.max(frontZ + 4.8, config.firstRowZ - 2.2);
       const zEnd = Math.min(backZ - 2.8, config.firstRowZ + (config.seatingRows - 1) * config.rowSpacing + 0.6);
       const upperWallY = isImaxLaser
-        ? Math.min(H - 1.95, Math.max(topTierY + 2.35, H * 0.72))
+        ? Math.min(H - 1.55, Math.max(topTierY + 4.4, H * 0.835))
         : Math.min(H - 1.75, Math.max(topTierY + 2.0, H * 0.69));
       for (let i = 0; i < countPerSide; i++) {
         const t = i / (countPerSide - 1);

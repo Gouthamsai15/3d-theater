@@ -159,6 +159,7 @@ export const VirtualCinemaPage: React.FC = () => {
 
   const currentItem = playlist[currentPlaybackIndex] || null;
 
+
   const getActiveVideoEl = useCallback((): HTMLVideoElement | null => {
     return activeDeckRef.current === 'A' ? deckARef.current : deckBRef.current;
   }, []);
@@ -174,6 +175,8 @@ export const VirtualCinemaPage: React.FC = () => {
 
   const createDeckElement = useCallback((host: HTMLElement) => {
     const vid = document.createElement('video');
+    vid.controls = false;
+    vid.crossOrigin = 'anonymous';
     vid.playsInline = true;
     vid.setAttribute('playsinline', '');
     vid.setAttribute('webkit-playsinline', '');
@@ -1082,9 +1085,9 @@ export const VirtualCinemaPage: React.FC = () => {
         showState === 'SHOW_PLAYING'
       ) {
         e.preventDefault();
+        const delta = e.code === 'ArrowLeft' ? -10 : 10;
         const vid = getActiveVideoEl();
         if (!vid) return;
-        const delta = e.code === 'ArrowLeft' ? -10 : 10;
         const maxDur = Number.isFinite(vid.duration) && vid.duration > 0 ? vid.duration : duration;
         const upperBound = maxDur > 0.25 ? maxDur - 0.05 : Math.max(0, maxDur);
         const nextTime = Math.max(0, Math.min(upperBound, (vid.currentTime || 0) + delta));
@@ -1219,11 +1222,11 @@ export const VirtualCinemaPage: React.FC = () => {
   };
 
   const handleSeek = (e: React.ChangeEvent<HTMLInputElement> | React.FormEvent<HTMLInputElement>) => {
-    const vid = getActiveVideoEl();
-    if (!vid) return;
     const target = e.currentTarget;
     const nextTime = parseFloat(target.value);
     if (!Number.isFinite(nextTime)) return;
+    const vid = getActiveVideoEl();
+    if (!vid) return;
     vid.currentTime = nextTime;
     lastUiTimeRef.current = nextTime;
     setCurrentTime(nextTime);

@@ -152,8 +152,9 @@ export const ConfirmationPage: React.FC = () => {
                     Playlist
                   </h2>
                   <p className="text-[11px] sm:text-xs text-neutral-400 mt-0.5">
-                    {playlist.length} {playlist.length === 1 ? 'video' : 'videos'} ·{' '}
-                    {formatDuration(totalDuration)} · {formatFileSize(totalBytes)}
+                    {playlist.length} {playlist.length === 1 ? 'video' : 'videos'}
+                    {totalDuration > 0 ? ` · ${formatDuration(totalDuration)}` : ''}
+                    {totalBytes > 0 ? ` · ${formatFileSize(totalBytes)}` : ''}
                   </p>
                 </div>
                 <CheckCircle2 className="h-4 w-4 sm:h-5 sm:w-5 text-emerald-400 shrink-0" />
@@ -171,6 +172,7 @@ export const ConfirmationPage: React.FC = () => {
                           <img
                             src={item.thumbnailUrl}
                             alt={item.fileName}
+                            referrerPolicy="no-referrer"
                             className="h-full w-full object-cover"
                           />
                         ) : (

@@ -219,7 +219,7 @@ export const CinemaAuditoriumCanvas: React.FC<CinemaAuditoriumCanvasProps> = Rea
   const fourDxActive = Boolean(config.supports4dxEffects && fourDxSettings.enabled);
 
   return (
-    <div className="relative h-full w-full bg-[#030305] touch-none select-none">
+    <div className="relative z-[1] h-full w-full touch-none select-none bg-[#030305]">
       {contextLost && (
         <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-black/90 p-6 text-center">
           <p className="font-display text-2xl text-[#F4F1EA]">Graphics Context Interrupted</p>
@@ -234,6 +234,7 @@ export const CinemaAuditoriumCanvas: React.FC<CinemaAuditoriumCanvasProps> = Rea
         shadows={!webglInfo.isSoftwareGl && graphicsQuality === 'high' && !isMobile && !isFullscreen}
         dpr={dpr}
         gl={{
+          alpha: false,
           antialias: !webglInfo.isSoftwareGl && graphicsQuality !== 'low',
           stencil: false,
           powerPreference: 'high-performance',
@@ -374,7 +375,9 @@ export const CinemaAuditoriumCanvas: React.FC<CinemaAuditoriumCanvasProps> = Rea
 
         {config.theaterId === 'beach_bioluminescent' &&
           !webglInfo.isSoftwareGl &&
-          graphicsQuality !== 'low' && <BioluminescentBloomComposer />}
+          graphicsQuality !== 'low' && (
+            <BioluminescentBloomComposer />
+          )}
       </Canvas>
     </div>
   );

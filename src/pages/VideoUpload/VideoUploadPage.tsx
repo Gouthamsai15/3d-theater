@@ -176,7 +176,8 @@ export const VideoUploadPage: React.FC = () => {
               {selectedTheaterConfig.theaterName} · Seat {selectedSeat.id}
             </p>
             <p className="font-mono-tabular">
-              {formatDuration(totalDurationSeconds)} · {formatFileSize(totalBytes)}
+              {formatDuration(totalDurationSeconds)}
+              {totalBytes > 0 ? ` · ${formatFileSize(totalBytes)}` : ''}
             </p>
           </div>
         </div>
@@ -270,9 +271,8 @@ export const VideoUploadPage: React.FC = () => {
 
         {/* Main Workspace Split */}
         <div className="mt-4 sm:mt-8 grid grid-cols-1 gap-4 sm:gap-8 lg:grid-cols-12 lg:items-start">
-          {/* Left: Dropzone + Playlist Sequence */}
+          {/* Left: Drag & Drop File Dropzone + Playlist Sequence */}
           <div className="lg:col-span-7 space-y-4 sm:space-y-6">
-            {/* Drag-and-drop File Dropzone */}
             <div
               onDragOver={(e) => {
                 e.preventDefault();
@@ -285,7 +285,7 @@ export const VideoUploadPage: React.FC = () => {
                 handleFilesSelected(e.dataTransfer.files);
               }}
               onClick={() => !processingLabel && fileInputRef.current?.click()}
-              className={`rounded-lg sm:rounded-xl border-2 border-dashed p-4 sm:p-8 text-center transition-colors cursor-pointer ${
+              className={`rounded-lg sm:rounded-xl border-2 border-dashed p-5 sm:p-10 text-center transition-colors cursor-pointer ${
                 isDraggingFiles
                   ? 'border-[#D4AF37] bg-[#D4AF37]/10'
                   : 'border-white/15 bg-[#0E0F13] hover:border-[#D4AF37]/60'
@@ -365,6 +365,7 @@ export const VideoUploadPage: React.FC = () => {
                               <img
                                 src={item.thumbnailUrl}
                                 alt={item.fileName}
+                                referrerPolicy="no-referrer"
                                 className="h-full w-full object-cover"
                               />
                             ) : (
@@ -459,7 +460,7 @@ export const VideoUploadPage: React.FC = () => {
 
             {activePreview ? (
               <div className="space-y-2 sm:space-y-3">
-                <div className="overflow-hidden rounded-lg border border-white/10 bg-black aspect-video">
+                <div className="relative overflow-hidden rounded-lg border border-white/10 bg-black aspect-video">
                   <video
                     key={activePreview.objectUrl}
                     src={activePreview.objectUrl}

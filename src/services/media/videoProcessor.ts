@@ -22,12 +22,14 @@ function inferVideoMimeType(file: File): string {
 const activeObjectUrls = new Set<string>();
 
 export function trackObjectUrl(url: string): string {
-  activeObjectUrls.add(url);
+  if (url.startsWith('blob:')) {
+    activeObjectUrls.add(url);
+  }
   return url;
 }
 
 export function revokeTrackedObjectUrl(url: string | null | undefined): void {
-  if (!url) return;
+  if (!url || !url.startsWith('blob:')) return;
   if (activeObjectUrls.has(url)) {
     activeObjectUrls.delete(url);
   }
