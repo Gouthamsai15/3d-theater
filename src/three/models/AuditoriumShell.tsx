@@ -426,10 +426,12 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
   const isMandap2d = sideLightStyle === 'indian_mandap_jali';
   const isParametricObsidian = sideLightStyle === 'parametric_obsidian_waves';
   const isCobaltHorizonImax = sideLightStyle === 'imax_cobalt_wave';
+  const isReference400Imax = sideLightStyle === 'imax_wood_qrd_400';
   const isZeroStageImax =
     sideLightStyle === 'imax_cobalt_wave' ||
     sideLightStyle === 'aurora_ribbon_waves' ||
-    sideLightStyle === 'horizon_tier_strips';
+    sideLightStyle === 'horizon_tier_strips' ||
+    isReference400Imax;
   const isTreeOfLifeImax = sideLightStyle === 'imax_tree_of_life';
   const isCrimson4dx = sideLightStyle === 'crimson_velocity_4dx';
   const isArctic4dx = sideLightStyle === 'arctic_parametric_fins';
@@ -596,10 +598,10 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
     const carpetMat = applyScreenBounceToMaterial(
       new THREE.MeshStandardMaterial({
         map: textures.carpetMap,
-        bumpMap: textures.carpetBumpMap,
-        bumpScale: 0.015,
-        roughness: 0.94,
-        metalness: 0.02,
+        bumpMap: isReference400Imax ? undefined : textures.carpetBumpMap,
+        bumpScale: isReference400Imax ? 0 : 0.015,
+        roughness: isReference400Imax ? 0.25 : 0.94,
+        metalness: isReference400Imax ? 0.16 : 0.02,
       }),
       screenBounceUniforms,
     );
@@ -633,19 +635,22 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
           ceilingLightStyle === 'espresso_biophilic_atmos' ||
           ceilingLightStyle === 'imax_starlight_coves'
             ? '#ffffff'
-            : ceilingLightStyle === 'monolithic_acoustic_plaster'
-              ? '#030406'
-              : ceilingLightStyle === 'espresso_tray_atmos'
-                ? isDolbyVeil650
-                  ? '#111418'
-                  : '#140e0a'
-                : ceilingLightStyle === 'kakatiya_starlight_gold'
-                  ? '#050608'
-                  : ceilingLightStyle === 'deccan_monsoon_canopy'
-                    ? '#06090b'
-                    : environmentProfile.ceilingColor,
+            : ceilingLightStyle === 'imax_acoustic_clouds'
+              ? '#050608'
+              : ceilingLightStyle === 'monolithic_acoustic_plaster'
+                ? '#030406'
+                : ceilingLightStyle === 'espresso_tray_atmos'
+                  ? isDolbyVeil650
+                    ? '#111418'
+                    : '#140e0a'
+                  : ceilingLightStyle === 'kakatiya_starlight_gold'
+                    ? '#050608'
+                    : ceilingLightStyle === 'deccan_monsoon_canopy'
+                      ? '#06090b'
+                      : environmentProfile.ceilingColor,
         roughness:
-          ceilingLightStyle === 'monolithic_acoustic_plaster'
+          ceilingLightStyle === 'monolithic_acoustic_plaster' ||
+          ceilingLightStyle === 'imax_acoustic_clouds'
             ? 0.99
             : ceilingLightStyle === 'kakatiya_starlight_gold' || ceilingLightStyle === 'deccan_monsoon_canopy'
               ? 0.96
@@ -654,6 +659,7 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
                 : 0.9,
         metalness:
           ceilingLightStyle === 'monolithic_acoustic_plaster' ||
+          ceilingLightStyle === 'imax_acoustic_clouds' ||
           ceilingLightStyle === 'kakatiya_starlight_gold' ||
           ceilingLightStyle === 'deccan_monsoon_canopy'
             ? 0.0
@@ -665,26 +671,28 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
     );
     const trimMetalMat = applyScreenBounceToMaterial(
       new THREE.MeshStandardMaterial({
-        color: isModernMultiplex
-          ? '#242832'
-          : isBiophilicMoss
-            ? '#231b16'
-            : environmentProfile.architectureStyle === 'private' ||
-                sideLightStyle === 'brass_torchieres' ||
-                sideLightStyle === 'art_deco_stepped_fins' ||
-                sideLightStyle === 'art_deco_navy_sunburst'
-              ? '#b89446'
-              : '#323744',
-        roughness: isModernMultiplex || isBiophilicMoss ? 0.48 : 0.28,
-        metalness: isModernMultiplex ? 0.62 : isBiophilicMoss ? 0.35 : 0.84,
+        color: isReference400Imax
+          ? '#111419'
+          : isModernMultiplex
+            ? '#242832'
+            : isBiophilicMoss
+              ? '#231b16'
+              : environmentProfile.architectureStyle === 'private' ||
+                  sideLightStyle === 'brass_torchieres' ||
+                  sideLightStyle === 'art_deco_stepped_fins' ||
+                  sideLightStyle === 'art_deco_navy_sunburst'
+                ? '#b89446'
+                : '#323744',
+        roughness: isReference400Imax ? 0.28 : isModernMultiplex || isBiophilicMoss ? 0.48 : 0.28,
+        metalness: isReference400Imax ? 0.86 : isModernMultiplex ? 0.62 : isBiophilicMoss ? 0.35 : 0.84,
       }),
       screenBounceUniforms,
     );
     const nosingMat = applyScreenBounceToMaterial(
       new THREE.MeshStandardMaterial({
-        color: '#1b1d24',
-        roughness: 0.36,
-        metalness: 0.72,
+        color: isReference400Imax ? '#101318' : '#1b1d24',
+        roughness: isReference400Imax ? 0.3 : 0.36,
+        metalness: isReference400Imax ? 0.84 : 0.72,
       }),
       screenBounceUniforms,
     );
@@ -1940,9 +1948,9 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
                   >
                     <boxGeometry args={[isDeccanDolby ? 2.14 : isDolbyVeil ? 1.44 : isPrivateChampagne || isPrivateVolcanic ? 1.36 : isKinetic4dx ? 1.34 : isScreenX || isBiophilicMoss || isArctic4dx || isTreeOfLifeImax ? 1.14 : 0.88, isDolbyVeil || isTreeOfLifeImax ? 0.012 : isKinetic4dx ? 0.016 : isDeccanDolby ? 0.009 : 0.014, isDolbyVeil || isTreeOfLifeImax ? 0.014 : isKinetic4dx ? 0.028 : isDeccanDolby ? 0.020 : 0.026]} />
                     <meshStandardMaterial
-                      color={isDeccanDolby ? '#f2cfa0' : isTreeOfLifeImax ? '#ffd28a' : lightingProfile.stepLightColor}
-                      emissive={isDeccanDolby ? '#d4a36a' : lightingProfile.stepLightColor}
-                      emissiveIntensity={isDeccanDolby ? stepEmissiveIntensity * 0.95 : isKinetic4dx || isDolbyVeil ? stepEmissiveIntensity * 1.45 : isTreeOfLifeImax ? stepEmissiveIntensity * 0.9 : stepEmissiveIntensity}
+                      color={isDeccanDolby ? '#f2cfa0' : isTreeOfLifeImax ? '#ffd28a' : isReference400Imax ? '#ffb370' : lightingProfile.stepLightColor}
+                      emissive={isDeccanDolby ? '#d4a36a' : isReference400Imax ? '#ff914d' : lightingProfile.stepLightColor}
+                      emissiveIntensity={isDeccanDolby ? stepEmissiveIntensity * 0.95 : isReference400Imax ? Math.min(0.24, stepEmissiveIntensity * 0.28) : isKinetic4dx || isDolbyVeil ? stepEmissiveIntensity * 1.45 : isTreeOfLifeImax ? stepEmissiveIntensity * 0.9 : stepEmissiveIntensity}
                       toneMapped={false}
                       roughness={0.22}
                     />
@@ -1995,8 +2003,8 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
                 </group>
               )}
 
-              {/* End-of-Row Light Totems Showing Row Letter on Pillar Housing & Floor (Omitted on Dolby Kakatiya Heritage, The Deccan, Tree of Life IMAX & Kinetic 4DX clean stepped aisles) */}
-              {!isKakatiyaDolby && !isDeccanDolby && !isKinetic4dx && !isTreeOfLifeImax && rowMarkerTextures[tier.row] && totemFloorTextures[tier.row] && (() => {
+              {/* End-of-Row Light Totems Showing Row Letter on Pillar Housing & Floor (Omitted on Dolby Kakatiya Heritage, The Deccan, Tree of Life IMAX, Reference 400 IMAX & Kinetic 4DX clean stepped aisles) */}
+              {!isKakatiyaDolby && !isDeccanDolby && !isKinetic4dx && !isTreeOfLifeImax && !isReference400Imax && rowMarkerTextures[tier.row] && totemFloorTextures[tier.row] && (() => {
                 const totemSide =
                   config.aisleAfterSeats.length === 0
                     ? ax < 0
@@ -2127,6 +2135,7 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
               {(isIce ||
                 isModernMultiplex ||
                 sideLightStyle === 'imax_cobalt_wave' ||
+                isReference400Imax ||
                 isCrimson4dx ||
                 isArctic4dx ||
                 isThunder4dx ||
@@ -2140,18 +2149,18 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
                 isKakatiyaDolby ||
                 isTreeOfLifeImax) &&
                 [
-                  isKakatiyaDolby ? -0.78 : isDolbyVeil ? -0.72 : isPrivateVolcanic || isMandap2d ? -0.66 : isMultiplexScreenX || isParametricObsidian || isTreeOfLifeImax ? -0.64 : isScreenX ? -0.58 : isKinetic4dx ? -0.68 : -0.46,
-                  isKakatiyaDolby ? 0.78 : isDolbyVeil ? 0.72 : isPrivateVolcanic || isMandap2d ? 0.66 : isMultiplexScreenX || isParametricObsidian || isTreeOfLifeImax ? 0.64 : isScreenX ? 0.58 : isKinetic4dx ? 0.68 : 0.46,
+                  isKakatiyaDolby ? -0.78 : isDolbyVeil ? -0.72 : isPrivateVolcanic || isMandap2d ? -0.66 : isMultiplexScreenX || isParametricObsidian || isTreeOfLifeImax ? -0.64 : isScreenX ? -0.58 : isKinetic4dx ? -0.68 : isReference400Imax ? -0.43 : -0.46,
+                  isKakatiyaDolby ? 0.78 : isDolbyVeil ? 0.72 : isPrivateVolcanic || isMandap2d ? 0.66 : isMultiplexScreenX || isParametricObsidian || isTreeOfLifeImax ? 0.64 : isScreenX ? 0.58 : isKinetic4dx ? 0.68 : isReference400Imax ? 0.43 : 0.46,
                 ].map((ex, ei) => (
                   <mesh
                     key={`aisle-edge-${tier.row}-${aIdx}-${ei}`}
                     position={[ax + ex, tier.y + 0.015, tier.z]}
                   >
-                    <boxGeometry args={[isDolbyVeil || isKakatiyaDolby || isDeccanDolby || isTreeOfLifeImax ? 0.012 : isMultiplexScreenX || isMandap2d || isParametricObsidian ? 0.026 : isScreenX ? 0.016 : 0.026, isDolbyVeil || isKakatiyaDolby || isDeccanDolby || isTreeOfLifeImax ? 0.008 : 0.014, Math.max(0.4, tier.depth - 0.02)]} />
+                    <boxGeometry args={[isReference400Imax || isDolbyVeil || isKakatiyaDolby || isDeccanDolby || isTreeOfLifeImax ? 0.012 : isMultiplexScreenX || isMandap2d || isParametricObsidian ? 0.026 : isScreenX ? 0.016 : 0.026, isReference400Imax || isDolbyVeil || isKakatiyaDolby || isDeccanDolby || isTreeOfLifeImax ? 0.008 : 0.014, Math.max(0.4, tier.depth - 0.02)]} />
                     <meshStandardMaterial
-                      color={lightingProfile.stepLightColor}
-                      emissive={lightingProfile.stepLightColor}
-                      emissiveIntensity={stepEmissiveIntensity * (isDeccanDolby ? 1.05 : isTreeOfLifeImax ? 0.75 : isDolbyVeil || isKakatiyaDolby ? 1.45 : isMultiplexScreenX || isMandap2d || isParametricObsidian ? 1.15 : isScreenX ? 0.72 : 0.94)}
+                      color={isReference400Imax ? '#7f1d1d' : lightingProfile.stepLightColor}
+                      emissive={isReference400Imax ? '#dc2626' : lightingProfile.stepLightColor}
+                      emissiveIntensity={isReference400Imax ? Math.min(0.22, stepEmissiveIntensity * 0.28) : stepEmissiveIntensity * (isDeccanDolby ? 1.05 : isTreeOfLifeImax ? 0.75 : isDolbyVeil || isKakatiyaDolby ? 1.45 : isMultiplexScreenX || isMandap2d || isParametricObsidian ? 1.15 : isScreenX ? 0.72 : 0.94)}
                       toneMapped={false}
                       roughness={0.22}
                     />
@@ -3495,6 +3504,7 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
         !isExoskeleton4dx &&
         !isArctic4dx &&
         !isTreeOfLifeImax &&
+        !isReference400Imax &&
         [-1, 1].map((side) =>
           Array.from({ length: 4 }, (_, si) => {
             const slatX = side * (boothWinW / 2 + 1.55 + si * 0.42);
@@ -3548,6 +3558,7 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
             !isExoskeleton4dx &&
             !isArctic4dx &&
             !isTreeOfLifeImax &&
+            !isReference400Imax &&
             [-1, 1].map((pside) => {
               const px = pside * Math.min(2.25, W * 0.22);
               if (Math.abs(px - portal.portalX) - 0.54 <= portal.portalW * 0.5) {
@@ -6030,6 +6041,68 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
               );
             }),
           )}
+        </group>
+      )}
+
+      {/* IMAX Reference 400 Ceiling: Dark Matte Plenum + Suspended Matte-Black Acoustic Clouds Framed in Anodized Aluminum (Zero Visible Wires) */}
+      {ceilingLightStyle === 'imax_acoustic_clouds' && (
+        <group>
+          {/* Concealed Continuous Matte-Black Anodized Acoustic Cloud Grid Frame */}
+          {[-W * 0.22, W * 0.22].map((colX, ci) =>
+            Array.from({ length: 4 }, (_, zi) => {
+              const cz = THREE.MathUtils.lerp(
+                Math.max(frontZ + 3.4, firstRowZ - 1.4),
+                Math.min(backZ - 2.6, firstRowZ + (seatingRows - 1) * rowSpacing + 0.6),
+                zi / 3,
+              );
+              const cloudW = W * 0.36;
+              const cloudL = Math.max(2.6, (L - 6.8) / 4 - 0.35);
+              return (
+                <group
+                  key={`imax-cloud-${ci}-${zi}`}
+                  position={[colX, H - 0.42, cz]}
+                  rotation={[0.065, 0, 0]}
+                >
+                  {/* Concealed Upper Structural Plenum Mounts (Zero Visible Wires) */}
+                  <mesh position={[0, 0.22, 0]} material={materials.stageMat}>
+                    <boxGeometry args={[cloudW * 0.45, 0.36, cloudL * 0.35]} />
+                  </mesh>
+                  {/* Matte Black Acoustic Absorptive Cloud Panel */}
+                  <mesh material={materials.acousticPanelMat} receiveShadow castShadow>
+                    <boxGeometry args={[cloudW, 0.085, cloudL]} />
+                  </mesh>
+                  {/* Black Anodized Aluminum Perimeter Trim Around Acoustic Cloud */}
+                  <mesh position={[0, 0, cloudL * 0.5]} material={materials.trimMetalMat}>
+                    <boxGeometry args={[cloudW + 0.04, 0.095, 0.036]} />
+                  </mesh>
+                  <mesh position={[0, 0, -cloudL * 0.5]} material={materials.trimMetalMat}>
+                    <boxGeometry args={[cloudW + 0.04, 0.095, 0.036]} />
+                  </mesh>
+                  <mesh position={[-cloudW * 0.5, 0, 0]} material={materials.trimMetalMat}>
+                    <boxGeometry args={[0.036, 0.095, cloudL + 0.04]} />
+                  </mesh>
+                  <mesh position={[cloudW * 0.5, 0, 0]} material={materials.trimMetalMat}>
+                    <boxGeometry args={[0.036, 0.095, cloudL + 0.04]} />
+                  </mesh>
+                  {/* Dark Recessed Circular Speaker Pocket Trim Aligned With Overhead Speakers */}
+                  <mesh position={[0, -0.046, 0]} rotation={[Math.PI / 2, 0, 0]} material={materials.trimMetalMat}>
+                    <ringGeometry args={[0.24, 0.28, 24]} />
+                  </mesh>
+                </group>
+              );
+            }),
+          )}
+
+          {/* Perimeter Matte Black Anodized Acoustic Cloud Edge Baffles */}
+          {[-1, 1].map((side) => (
+            <mesh
+              key={`imax-cloud-side-beam-${side}`}
+              position={[side * (W * 0.44), H - 0.28, 0]}
+              material={materials.trimMetalMat}
+            >
+              <boxGeometry args={[0.22, 0.14, L - 1.2]} />
+            </mesh>
+          ))}
         </group>
       )}
 

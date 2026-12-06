@@ -567,11 +567,13 @@ const IndoorCinemaSpeakers: React.FC<CinemaSpeakersProps> = ({
   const isPrivateChampagne = config.sideLightStyle === 'champagne_fluted_oak_alcoves';
   const isCobaltHorizonImax = config.sideLightStyle === 'imax_cobalt_wave';
   const isTreeOfLifeImax = config.sideLightStyle === 'imax_tree_of_life';
+  const isReference400Imax = config.sideLightStyle === 'imax_wood_qrd_400';
   const isImaxLaser =
     config.sideLightStyle === 'imax_cobalt_wave' ||
     config.sideLightStyle === 'aurora_ribbon_waves' ||
     config.sideLightStyle === 'horizon_tier_strips' ||
-    isTreeOfLifeImax;
+    isTreeOfLifeImax ||
+    isReference400Imax;
   const isAuroraMinimal = config.sideLightStyle === 'aurora_ribbon_waves';
   const isAmberHorizontal = config.sideLightStyle === 'horizon_tier_strips';
   const isCrimson4dx = config.sideLightStyle === 'crimson_velocity_4dx';
@@ -1181,6 +1183,30 @@ const IndoorCinemaSpeakers: React.FC<CinemaSpeakersProps> = ({
       return getTreeOfLifeSideSpeakerPositions(config);
     }
 
+    if (isReference400Imax) {
+      // 6 dual-cabinet 12-channel IMAX surround speaker clusters per side wall ascending along the 30-deg rake
+      const countPerSide = 6;
+      const zStart = Math.max(frontZ + 4.8, config.firstRowZ - 0.8);
+      const zEnd = Math.min(backZ - 2.3, config.firstRowZ + (config.seatingRows - 1) * config.rowSpacing + 0.8);
+      const yLow = Math.max(6.85, H * 0.48);
+      const yHigh = Math.min(H - 1.55, Math.max(topTierY + 3.2, H * 0.84));
+      for (let i = 0; i < countPerSide; i++) {
+        const t = countPerSide > 1 ? i / (countPerSide - 1) : 0.5;
+        const spkZ = THREE.MathUtils.lerp(zStart, zEnd, t);
+        const spkY = THREE.MathUtils.lerp(yLow, yHigh, t);
+        ([-1, 1] as const).forEach((side) => {
+          arr.push({
+            x: side * (W / 2 - 0.44),
+            y: spkY,
+            z: spkZ,
+            side,
+            bayIdx: i,
+          });
+        });
+      }
+      return arr;
+    }
+
     if (isModernMultiplex || isVolcanicCopper2d || isImaxLaser) {
       // Symmetrical horizontal rows of black surrounds mounted along the upper side walls cleanly above the signage band
       const countPerSide = L > 32 ? 7 : 6;
@@ -1331,7 +1357,7 @@ const IndoorCinemaSpeakers: React.FC<CinemaSpeakersProps> = ({
       });
     });
     return arr;
-  }, [isPrivateVolcanic, isPrivateChampagne, isDolbyMediumLuxury, isCobaltVeilDolby, isKakatiyaDolby, isDeccanDolby, isIce, isScreenX, isMandap2d, isParametricObsidian, isBiophilicMoss, isArtDecoSunburst, isModernMultiplex, isVolcanicCopper2d, isCobaltHorizonImax, isTreeOfLifeImax, isImaxLaser, isCrimson4dx, isArctic4dx, isThunder4dx, isExoskeleton4dx, isKinetic4dx, config, wallBayZs, frontZ, backZ, H, topTierY, W, L]);
+  }, [isPrivateVolcanic, isPrivateChampagne, isDolbyMediumLuxury, isCobaltVeilDolby, isKakatiyaDolby, isDeccanDolby, isIce, isScreenX, isMandap2d, isParametricObsidian, isBiophilicMoss, isArtDecoSunburst, isModernMultiplex, isVolcanicCopper2d, isCobaltHorizonImax, isTreeOfLifeImax, isReference400Imax, isImaxLaser, isCrimson4dx, isArctic4dx, isThunder4dx, isExoskeleton4dx, isKinetic4dx, config, wallBayZs, frontZ, backZ, H, topTierY, W, L]);
 
   // Rear-wall surround speakers: dedicated speakers flanking the projector booth window & back wall (omitted on concealed Deccan rear topography, private salons & ScreenX 3-wall halls)
   const rearSpeakerPositions = useMemo(() => {
@@ -1420,6 +1446,23 @@ const IndoorCinemaSpeakers: React.FC<CinemaSpeakersProps> = ({
     }
     if (isTreeOfLifeImax) {
       return getTreeOfLifeCeilingSpeakerPositions(config);
+    }
+    if (isReference400Imax) {
+      // 8 overhead height speakers recessed directly inside the matte-black ceiling acoustic clouds
+      const xs = [-W * 0.22, W * 0.22];
+      const zStart = Math.max(frontZ + 3.4, config.firstRowZ - 1.4);
+      const zEnd = Math.min(backZ - 2.6, config.firstRowZ + (config.seatingRows - 1) * config.rowSpacing + 0.6);
+      xs.forEach((x, xi) => {
+        for (let zi = 0; zi < 4; zi++) {
+          pts.push({
+            x,
+            y: H - 0.464,
+            z: THREE.MathUtils.lerp(zStart, zEnd, zi / 3),
+            side: xi === 0 ? -1 : 1,
+          });
+        }
+      });
+      return pts;
     }
     if (isExoskeleton4dx) {
       // 12 heavy-duty Dolby Atmos speaker pods clamped directly under the open matte-black industrial trusses
@@ -1680,7 +1723,7 @@ const IndoorCinemaSpeakers: React.FC<CinemaSpeakersProps> = ({
       });
     });
     return pts;
-  }, [isScreenX, isPrivateVolcanic, isPrivateChampagne, isDolbyMediumLuxury, isCobaltVeilDolby, isKakatiyaDolby, isDeccanDolby, isCobaltHorizonImax, isTreeOfLifeImax, isIce, isModernMultiplex, isVolcanicCopper2d, isMandap2d, isParametricObsidian, isBiophilicMoss, isImaxLaser, isAuroraMinimal, isAmberHorizontal, isCrimson4dx, isArctic4dx, isThunder4dx, isKinetic4dx, W, L, H, frontZ, backZ, config.ceilingLightStyle, config.firstRowZ, config.seatingRows, config.rowSpacing]);
+  }, [isScreenX, isPrivateVolcanic, isPrivateChampagne, isDolbyMediumLuxury, isCobaltVeilDolby, isKakatiyaDolby, isDeccanDolby, isCobaltHorizonImax, isTreeOfLifeImax, isReference400Imax, isIce, isModernMultiplex, isVolcanicCopper2d, isMandap2d, isParametricObsidian, isBiophilicMoss, isImaxLaser, isAuroraMinimal, isAmberHorizontal, isCrimson4dx, isArctic4dx, isThunder4dx, isKinetic4dx, W, L, H, frontZ, backZ, config.ceilingLightStyle, config.firstRowZ, config.seatingRows, config.rowSpacing]);
 
   // Front Proscenium / Behind-Screen Dual-18" Cinema Subwoofers + 3-Way Line-Array Towers (all bottom/front-of-screen speakers omitted across every theater to prevent clipping through floating or wall-to-wall screens)
   const frontTowerPositions = useMemo(() => {
@@ -1774,7 +1817,7 @@ const IndoorCinemaSpeakers: React.FC<CinemaSpeakersProps> = ({
         ))}
 
         {/* Subtle Cinema Power Status Badge LED (omitted on clean matte-black surround halls) */}
-        {!isBiophilicMoss && !isCobaltVeilDolby && !isKakatiyaDolby && !isDeccanDolby && !isCobaltHorizonImax && !isTreeOfLifeImax && !isExoskeleton4dx && !isArctic4dx && !isKinetic4dx && (
+        {!isBiophilicMoss && !isCobaltVeilDolby && !isKakatiyaDolby && !isDeccanDolby && !isCobaltHorizonImax && !isTreeOfLifeImax && !isReference400Imax && !isExoskeleton4dx && !isArctic4dx && !isKinetic4dx && (
           <mesh position={[0, -0.285, 0.186]} material={materials.statusLedMat}>
             <boxGeometry args={[0.045, 0.012, 0.008]} />
           </mesh>
@@ -1785,16 +1828,32 @@ const IndoorCinemaSpeakers: React.FC<CinemaSpeakersProps> = ({
 
   return (
     <group>
-      {/* Side-Wall Surround Speaker Arrays (Wall-Mounted or Recessed/Hidden in Wall Cavities) */}
-      {sideSpeakerPositions.map((sp, i) => (
-        <group
-          key={`side-surround-${i}`}
-          position={[sp.x, sp.y, sp.z]}
-          rotation={[0, sp.side === -1 ? Math.PI / 2 : -Math.PI / 2, 0]}
-        >
-          {renderSurroundUnit(`side-unit-${i}`, isArtDecoSunburst || isThunder4dx)}
-        </group>
-      ))}
+      {/* Side-Wall Surround Speaker Arrays (Wall-Mounted, Twin Clusters, or Recessed in Wall Cavities) */}
+      {sideSpeakerPositions.map((sp, i) =>
+        isReference400Imax ? (
+          <group
+            key={`side-surround-${i}`}
+            position={[sp.x, sp.y, sp.z]}
+            rotation={[0, sp.side === -1 ? Math.PI / 2 : -Math.PI / 2, 0]}
+          >
+            {/* Black Anodized Dual-Cabinet Cluster Mounting Spine (Zero Visible Wires) */}
+            <mesh position={[0, 0, 0.035]} scale={[1.45 * speakerScale, speakerScale, speakerScale]} geometry={geometries.yokeRearBarGeo} material={materials.darkSteelMat} />
+            {[-0.23 * speakerScale, 0.23 * speakerScale].map((cx, ci) => (
+              <group key={`ref400-cluster-${ci}`} position={[cx, 0, 0]} rotation={[0, ci === 0 ? 0.1 : -0.1, 0]} scale={0.82}>
+                {renderSurroundUnit(`side-cluster-${i}-${ci}`, false)}
+              </group>
+            ))}
+          </group>
+        ) : (
+          <group
+            key={`side-surround-${i}`}
+            position={[sp.x, sp.y, sp.z]}
+            rotation={[0, sp.side === -1 ? Math.PI / 2 : -Math.PI / 2, 0]}
+          >
+            {renderSurroundUnit(`side-unit-${i}`, isArtDecoSunburst || isThunder4dx)}
+          </group>
+        ),
+      )}
 
       {/* Rear-Wall Surround Speakers Flanking & Framing the Projection Booth */}
       {rearSpeakerPositions.map((sp, i) => (
@@ -1849,6 +1908,19 @@ const IndoorCinemaSpeakers: React.FC<CinemaSpeakersProps> = ({
                 material={materials.hornThroatMat}
               />
             </group>
+          </group>
+        ) : isReference400Imax ? (
+          <group
+            key={`atmos-ref400-cloud-${i}`}
+            position={[ap.x, ap.y, ap.z]}
+            rotation={[0.065, 0, 0]}
+          >
+            {/* Flush Recessed Coaxial Overhead Speaker Inside Matte-Black Acoustic Cloud */}
+            <mesh position={[0, 0.004, 0]} scale={[1.48, 1, 1.48]} geometry={geometries.flushCeilingTrimGeo} material={materials.metalTrimMat} />
+            <mesh position={[0, -0.001, 0]} scale={[1.64, 1, 1.64]} geometry={geometries.flushCeilingGrilleGeo} material={materials.baffleMat} />
+            <mesh position={[0, -0.008, 0]} scale={[0.72, 1, 0.72]} geometry={geometries.cobaltAtmosDriverRimGeo} material={materials.metalTrimMat} />
+            <mesh position={[0, -0.006, 0]} scale={[0.72, 1, 0.72]} geometry={geometries.cobaltAtmosDriverConeGeo} material={materials.coneMat} />
+            <mesh position={[0, -0.01, 0]} scale={[0.72, 1, 0.72]} geometry={geometries.cobaltAtmosTweeterGeo} material={materials.hornThroatMat} />
           </group>
         ) : isPrivateVolcanic || isPrivateChampagne || isIce || isScreenX || isMandap2d || isKinetic4dx || isTreeOfLifeImax ? (
           <group

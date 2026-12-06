@@ -1226,3 +1226,441 @@ export const ImaxSolarSideWalls: React.FC<ImaxWallDesignProps> = ({
     </group>
   );
 };
+
+// ============================================================================
+// THEATER 4: IMAX Reference 400 (Perforated Dark Wood Over 150mm Rockwool + Rear 1/3 QRD Wood Diffusers + Black Anodized Aluminum Trim)
+// ============================================================================
+function createPerforatedDarkWoodTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d')!;
+
+  // Rich dark stained oak/walnut veneer base
+  ctx.fillStyle = '#2a1a11';
+  ctx.fillRect(0, 0, 512, 512);
+
+  for (let x = 0; x < 512; x += 4) {
+    const wave = Math.sin(x * 0.085) * 8 + Math.cos(x * 0.21) * 4;
+    ctx.fillStyle =
+      x % 12 === 0
+        ? 'rgba(22, 13, 8, 0.38)'
+        : x % 8 === 0
+          ? 'rgba(72, 46, 28, 0.22)'
+          : 'rgba(38, 23, 14, 0.25)';
+    ctx.fillRect(x, 0, 3, 512);
+    if (x % 16 === 0) {
+      ctx.strokeStyle = 'rgba(18, 10, 6, 0.35)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(x + wave * 0.15, 0);
+      ctx.quadraticCurveTo(x - wave * 0.25, 256, x + wave * 0.12, 512);
+      ctx.stroke();
+    }
+  }
+
+  // Acoustic circular perforation matrix exposing deep black-olive rockwool backing cavity behind veneer
+  const pitch = 24;
+  for (let y = pitch * 0.5; y < 512; y += pitch) {
+    const rowIdx = Math.round(y / pitch);
+    const xShift = rowIdx % 2 === 0 ? 0 : pitch * 0.5;
+    for (let x = pitch * 0.5 + xShift; x < 512; x += pitch) {
+      ctx.fillStyle = '#070807';
+      ctx.beginPath();
+      ctx.arc(x, y, 5.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Subtle inner wood bevel shadow rim
+      ctx.strokeStyle = 'rgba(74, 48, 30, 0.32)';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.arc(x + 0.6, y + 0.6, 5.6, Math.PI * 0.1, Math.PI * 0.9);
+      ctx.stroke();
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(2, 3);
+  tex.anisotropy = 8;
+  return tex;
+}
+
+function createRockwoolAbsorberTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d')!;
+
+  ctx.fillStyle = '#181a17';
+  ctx.fillRect(0, 0, 512, 512);
+
+  // Subtle mineral-wool fibrous matte weave behind shadow fabric scrim
+  for (let i = 0; i < 6000; i++) {
+    const px = (i * 89 + (i % 17) * 19) % 512;
+    const py = (i * 149 + (i % 13) * 23) % 512;
+    ctx.fillStyle =
+      i % 5 === 0
+        ? 'rgba(42, 46, 38, 0.32)'
+        : i % 2 === 0
+          ? 'rgba(14, 15, 13, 0.45)'
+          : 'rgba(28, 30, 26, 0.35)';
+    ctx.fillRect(px, py, (i % 3) + 1.5, 1.5);
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(2, 2);
+  tex.anisotropy = 4;
+  return tex;
+}
+
+function createQrdOakTimberTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d')!;
+
+  ctx.fillStyle = '#382316';
+  ctx.fillRect(0, 0, 512, 512);
+
+  for (let x = 0; x < 512; x += 3) {
+    ctx.fillStyle =
+      x % 9 === 0
+        ? 'rgba(24, 14, 8, 0.42)'
+        : x % 6 === 0
+          ? 'rgba(84, 54, 34, 0.28)'
+          : 'rgba(48, 30, 19, 0.25)';
+    ctx.fillRect(x, 0, 2.5, 512);
+  }
+
+  for (let y = 0; y < 512; y += 64) {
+    ctx.strokeStyle = 'rgba(16, 9, 5, 0.25)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(512, y);
+    ctx.stroke();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(1, 2);
+  tex.anisotropy = 8;
+  return tex;
+}
+
+export const ImaxReference400SideWalls: React.FC<ImaxWallDesignProps> = ({
+  config,
+  topTierY,
+  screenBounceUniforms,
+}) => {
+  const { auditoriumWidth: W, auditoriumLength: L, auditoriumHeight: H } = config;
+  const frontZ = -L / 2;
+  const backZ = L / 2;
+
+  const usableZStart = frontZ + 0.55;
+  const usableZEnd = backZ - 0.55;
+  const usableLen = usableZEnd - usableZStart;
+  const splitZ = usableZStart + usableLen * (2 / 3); // Exact front 2/3 absorbers vs rear 1/3 QRD diffusers
+
+  const resources = useMemo(() => {
+    const perfWoodTex = createPerforatedDarkWoodTexture();
+    const rockwoolTex = createRockwoolAbsorberTexture();
+    const qrdOakTex = createQrdOakTimberTexture();
+
+    const matteWallBackingMat = applyScreenBounceToMaterial(
+      new THREE.MeshStandardMaterial({
+        color: '#07080a',
+        roughness: 0.96,
+        metalness: 0.02,
+      }),
+      screenBounceUniforms,
+    );
+
+    const anodizedTrimMat = applyScreenBounceToMaterial(
+      new THREE.MeshStandardMaterial({
+        color: '#111419',
+        roughness: 0.28,
+        metalness: 0.86,
+      }),
+      screenBounceUniforms,
+    );
+
+    const rockwoolMat = applyScreenBounceToMaterial(
+      new THREE.MeshStandardMaterial({
+        map: rockwoolTex,
+        color: '#ffffff',
+        roughness: 0.96,
+        metalness: 0.01,
+      }),
+      screenBounceUniforms,
+    );
+
+    const perfWoodMat = applyScreenBounceToMaterial(
+      new THREE.MeshStandardMaterial({
+        map: perfWoodTex,
+        color: '#ffffff',
+        roughness: 0.58,
+        metalness: 0.04,
+      }),
+      screenBounceUniforms,
+    );
+
+    const qrdWoodMat = applyScreenBounceToMaterial(
+      new THREE.MeshStandardMaterial({
+        map: qrdOakTex,
+        color: '#ffffff',
+        roughness: 0.56,
+        metalness: 0.05,
+      }),
+      screenBounceUniforms,
+    );
+
+    return {
+      perfWoodTex,
+      rockwoolTex,
+      qrdOakTex,
+      matteWallBackingMat,
+      anodizedTrimMat,
+      rockwoolMat,
+      perfWoodMat,
+      qrdWoodMat,
+    };
+  }, [screenBounceUniforms]);
+
+  useEffect(() => {
+    return () => {
+      resources.perfWoodTex.dispose();
+      resources.rockwoolTex.dispose();
+      resources.qrdOakTex.dispose();
+      resources.matteWallBackingMat.dispose();
+      resources.anodizedTrimMat.dispose();
+      resources.rockwoolMat.dispose();
+      resources.perfWoodMat.dispose();
+      resources.qrdWoodMat.dispose();
+    };
+  }, [resources]);
+
+  // Front 2/3: 6 alternating bays combining 150mm rockwool absorptive panels & perforated dark wood grilles
+  const frontBayCount = 6;
+  const frontSpan = splitZ - usableZStart;
+  const frontBayW = frontSpan / frontBayCount;
+
+  // Rear 1/3: QRD wooden diffusers built with N=7 quadratic residue well sequence [0, 1, 4, 2, 2, 4, 1]
+  const qrdSequence = [0, 1, 4, 2, 2, 4, 1];
+  const rearBayCount = 3;
+  const rearSpan = usableZEnd - splitZ;
+  const rearBayW = rearSpan / rearBayCount;
+  const wellsPerBay = qrdSequence.length;
+  const wellWidth = (rearBayW - 0.16) / wellsPerBay;
+
+  const panelYBot = 0.65;
+  const panelYTop = H - 0.55;
+  const panelH = panelYTop - panelYBot;
+  const panelMidY = (panelYBot + panelYTop) * 0.5;
+  const splitRowY = THREE.MathUtils.lerp(panelYBot, panelYTop, 0.44);
+  const lowerBandH = splitRowY - panelYBot - 0.08;
+  const lowerBandMidY = (panelYBot + splitRowY - 0.04) * 0.5;
+  const upperBandH = panelYTop - splitRowY - 0.08;
+  const upperBandMidY = (splitRowY + 0.04 + panelYTop) * 0.5;
+
+  const boothWinW = Math.min(4.8, W * 0.42);
+  const wingMinAbsX = boothWinW * 0.5 + 0.34;
+  const wingMaxAbsX = W * 0.5 - 0.32;
+  const wingW = Math.max(1.2, wingMaxAbsX - wingMinAbsX);
+
+  return (
+    <group>
+      {([-1, 1] as const).map((side) => {
+        const wallX = side * (W / 2 - 0.21);
+        const inDir = -side;
+
+        return (
+          <group key={`imax-ref400-wall-${side}`}>
+            {/* Matte Black Acoustic Perimeter Backing */}
+            <mesh position={[wallX + inDir * 0.015, H * 0.5, 0]} material={resources.matteWallBackingMat} receiveShadow>
+              <boxGeometry args={[0.03, H * 0.98, L * 0.98]} />
+            </mesh>
+
+            {/* Continuous Upper & Lower Black Anodized Aluminum Datum Trim Channels */}
+            <mesh position={[wallX + inDir * 0.18, panelYTop + 0.04, 0]} material={resources.anodizedTrimMat}>
+              <boxGeometry args={[0.06, 0.065, usableLen + 0.2]} />
+            </mesh>
+            <mesh position={[wallX + inDir * 0.18, panelYBot - 0.04, 0]} material={resources.anodizedTrimMat}>
+              <boxGeometry args={[0.06, 0.065, usableLen + 0.2]} />
+            </mesh>
+            <mesh position={[wallX + inDir * 0.17, splitRowY, usableZStart + frontSpan * 0.5]} material={resources.anodizedTrimMat}>
+              <boxGeometry args={[0.055, 0.055, frontSpan]} />
+            </mesh>
+
+            {/* FRONT TWO-THIRDS: Alternating 150mm Rockwool Absorptive Panels Behind Perforated Dark Wood Grilles */}
+            {Array.from({ length: frontBayCount }, (_, bi) => {
+              const bz = usableZStart + (bi + 0.5) * frontBayW;
+              const innerW = frontBayW - 0.1;
+
+              return (
+                <group key={`ref400-front-bay-${side}-${bi}`}>
+                  {/* Black Anodized Vertical Mullion Rail Between Bays */}
+                  <mesh
+                    position={[wallX + inDir * 0.175, panelMidY, usableZStart + bi * frontBayW]}
+                    material={resources.anodizedTrimMat}
+                  >
+                    <boxGeometry args={[0.06, panelH + 0.08, 0.055]} />
+                  </mesh>
+
+                  {[
+                    { midY: lowerBandMidY, bandH: lowerBandH, isPerforatedFront: bi % 2 === 0 },
+                    { midY: upperBandMidY, bandH: upperBandH, isPerforatedFront: bi % 2 === 1 },
+                  ].map((band, bandIdx) => (
+                    <group key={`band-${bandIdx}`} position={[wallX, band.midY, bz]}>
+                      {/* 150mm Thick Mineral Rockwool Absorptive Core */}
+                      <mesh
+                        position={[inDir * 0.095, 0, 0]}
+                        material={resources.rockwoolMat}
+                        receiveShadow
+                        castShadow
+                      >
+                        <boxGeometry args={[0.15, band.bandH, innerW]} />
+                      </mesh>
+
+                      {/* Perforated Dark Wood Grille Face Panel Sitting Directly Over 150mm Rockwool */}
+                      {band.isPerforatedFront ? (
+                        <group>
+                          <mesh
+                            position={[inDir * 0.182, 0, 0]}
+                            material={resources.perfWoodMat}
+                            receiveShadow
+                            castShadow
+                          >
+                            <boxGeometry args={[0.024, band.bandH - 0.04, innerW - 0.04]} />
+                          </mesh>
+                          {/* Black Anodized Aluminum Perimeter Frame Around Perforated Wood Grille */}
+                          <mesh position={[inDir * 0.188, band.bandH * 0.5 - 0.018, 0]} material={resources.anodizedTrimMat}>
+                            <boxGeometry args={[0.036, 0.036, innerW]} />
+                          </mesh>
+                          <mesh position={[inDir * 0.188, -band.bandH * 0.5 + 0.018, 0]} material={resources.anodizedTrimMat}>
+                            <boxGeometry args={[0.036, 0.036, innerW]} />
+                          </mesh>
+                        </group>
+                      ) : (
+                        /* Exposed Recessed Dark Rockwool Absorptive Cassette with Satin Black Anodized Reveals */
+                        <group>
+                          <mesh position={[inDir * 0.172, band.bandH * 0.5 - 0.016, 0]} material={resources.anodizedTrimMat}>
+                            <boxGeometry args={[0.042, 0.032, innerW]} />
+                          </mesh>
+                          <mesh position={[inDir * 0.172, -band.bandH * 0.5 + 0.016, 0]} material={resources.anodizedTrimMat}>
+                            <boxGeometry args={[0.042, 0.032, innerW]} />
+                          </mesh>
+                        </group>
+                      )}
+                    </group>
+                  ))}
+                </group>
+              );
+            })}
+
+            {/* Transition Black Anodized Aluminum Pilaster at Exact 2/3 -> 1/3 Split */}
+            <mesh position={[wallX + inDir * 0.185, panelMidY, splitZ]} material={resources.anodizedTrimMat}>
+              <boxGeometry args={[0.08, panelH + 0.12, 0.09]} />
+            </mesh>
+
+            {/* REAR ONE-THIRD: Quadratic-Residue (QRD) Wooden Acoustic Diffusers Framed in Black Anodized Aluminum */}
+            {Array.from({ length: rearBayCount }, (_, ri) => {
+              const bayStartZ = splitZ + ri * rearBayW;
+              const bayCenterZ = bayStartZ + rearBayW * 0.5;
+              const topTierHeightScale = ri >= 1 ? 0.62 : 0.78;
+              const qrdH = panelH * topTierHeightScale;
+              const qrdMidY = panelYTop - qrdH * 0.5 - 0.08;
+
+              return (
+                <group key={`ref400-qrd-bay-${side}-${ri}`}>
+                  {/* Black Anodized Aluminum Divider Mullion */}
+                  <mesh
+                    position={[wallX + inDir * 0.175, panelMidY, bayStartZ + rearBayW]}
+                    material={resources.anodizedTrimMat}
+                  >
+                    <boxGeometry args={[0.06, panelH + 0.08, 0.055]} />
+                  </mesh>
+
+                  {/* Lower Acoustic Rockwool Dado Clearing High Stadium Tiers */}
+                  <mesh
+                    position={[wallX + inDir * 0.095, (panelYBot + (qrdMidY - qrdH * 0.5 - 0.04)) * 0.5, bayCenterZ]}
+                    material={resources.rockwoolMat}
+                    receiveShadow
+                  >
+                    <boxGeometry args={[0.14, Math.max(0.5, qrdMidY - qrdH * 0.5 - 0.06 - panelYBot), rearBayW - 0.08]} />
+                  </mesh>
+
+                  {/* Horizontal Black Anodized Shelf Separating Dado From QRD Array */}
+                  <mesh
+                    position={[wallX + inDir * 0.175, qrdMidY - qrdH * 0.5 - 0.025, bayCenterZ]}
+                    material={resources.anodizedTrimMat}
+                  >
+                    <boxGeometry args={[0.065, 0.045, rearBayW - 0.06]} />
+                  </mesh>
+
+                  {/* Recessed Matte Acoustic Well Backing */}
+                  <mesh position={[wallX + inDir * 0.04, qrdMidY, bayCenterZ]} material={resources.matteWallBackingMat}>
+                    <boxGeometry args={[0.04, qrdH, rearBayW - 0.1]} />
+                  </mesh>
+
+                  {/* 3D Quadratic-Residue Stepped Oak Wells & Thin Anodized Aluminum Dividers */}
+                  {qrdSequence.map((residue, wi) => {
+                    const wz = bayStartZ + 0.09 + (wi + 0.5) * wellWidth;
+                    // Stepped well thickness calibrated from residue (0..4) -> 0.055m to 0.21m relief
+                    const stepDepth = 0.055 + residue * 0.038;
+                    return (
+                      <group key={`qrd-well-${wi}`} position={[wallX, qrdMidY, wz]}>
+                        <mesh
+                          position={[inDir * (0.04 + stepDepth * 0.5), 0, 0]}
+                          material={resources.qrdWoodMat}
+                          castShadow
+                          receiveShadow
+                        >
+                          <boxGeometry args={[stepDepth, qrdH - 0.06, wellWidth * 0.84]} />
+                        </mesh>
+                        {/* Thin Anodized Divider Fin Between QRD Wells */}
+                        {wi < wellsPerBay - 1 && (
+                          <mesh
+                            position={[inDir * 0.145, 0, wellWidth * 0.5]}
+                            material={resources.anodizedTrimMat}
+                          >
+                            <boxGeometry args={[0.19, qrdH - 0.04, 0.016]} />
+                          </mesh>
+                        )}
+                      </group>
+                    );
+                  })}
+                </group>
+              );
+            })}
+          </group>
+        );
+      })}
+
+      {/* Rear Wall Clean Acoustic Wings Flanking Double-Leaf Entrance Portal & Projection Booth */}
+      <group position={[0, 0, backZ - 0.2]}>
+        {([-1, 1] as const).map((wSide) => {
+          const wingCx = wSide * (wingMinAbsX + wingW * 0.5);
+          return (
+            <group key={`imax-ref400-rear-wing-${wSide}`}>
+              <mesh position={[wingCx, topTierY + (H - topTierY) * 0.5, 0.01]} material={resources.rockwoolMat} receiveShadow>
+                <boxGeometry args={[wingW, Math.max(2, H - topTierY - 0.25), 0.05]} />
+              </mesh>
+              <mesh position={[wingCx, topTierY + 0.18, 0.035]} material={resources.anodizedTrimMat}>
+                <boxGeometry args={[wingW, 0.045, 0.03]} />
+              </mesh>
+            </group>
+          );
+        })}
+      </group>
+    </group>
+  );
+};

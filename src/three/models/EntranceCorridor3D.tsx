@@ -279,6 +279,7 @@ export const EntranceCorridor3D: React.FC<EntranceCorridor3DProps> = ({
   onScanClick,
 }) => {
   const theme = useMemo(() => getCorridorThemeConfig(config), [config]);
+  const isReference400Imax = config.sideLightStyle === 'imax_wood_qrd_400';
   const isBeach = theme.isBeach;
   const beachVariant =
     config.theaterId === 'beach_bioluminescent' ? 'bioluminescent' : 'sunset';
@@ -788,13 +789,37 @@ export const EntranceCorridor3D: React.FC<EntranceCorridor3DProps> = ({
           </group>
         )}
 
+        {isReference400Imax && (
+          <group>
+            {/* Heavy Double-Leaf Sound-Isolated Acoustic Door Baffle Insets */}
+            <mesh position={[0, 0.28, 0]} material={materials.doorSecondaryMat} castShadow receiveShadow>
+              <boxGeometry args={[leafW * 0.78, leafH * 0.38, 0.092]} />
+            </mesh>
+            <mesh position={[0, -0.28, 0]} material={materials.doorSecondaryMat} castShadow receiveShadow>
+              <boxGeometry args={[leafW * 0.78, leafH * 0.34, 0.092]} />
+            </mesh>
+            {/* Center Acoustic Gasket Meeting Astragal Seal */}
+            <mesh position={[-side * (leafW * 0.485), 0, 0]} material={materials.metalMat}>
+              <boxGeometry args={[0.042, leafH * 0.96, 0.096]} />
+            </mesh>
+            {/* Bottom Acoustic Drop-Seal Sweep & Faint Red-Amber Threshold Micro-Strip */}
+            <mesh position={[0, -leafH * 0.455, 0]} material={materials.metalMat}>
+              <boxGeometry args={[leafW * 0.94, 0.045, 0.096]} />
+            </mesh>
+            <mesh position={[0, -leafH * 0.425, 0]} material={materials.accentGlowMat}>
+              <boxGeometry args={[leafW * 0.74, 0.01, 0.095]} />
+            </mesh>
+          </group>
+        )}
+
         {!isMandap &&
           !isDeco &&
           !is4dx &&
           !isScreenX &&
           !isIceDoor &&
           !isDolby &&
-          !isBeachDoor && (
+          !isBeachDoor &&
+          !isReference400Imax && (
             <group>
               <mesh position={[0, 0.32, 0]} material={materials.doorSecondaryMat}>
                 <boxGeometry args={[leafW * 0.66, leafH * 0.34, 0.088]} />

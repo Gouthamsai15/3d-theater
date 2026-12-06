@@ -411,6 +411,31 @@ export function getCorridorThemeConfig(config: TheaterConfiguration): CorridorTh
         gateTrimColor: '#ffaa44',
       };
 
+    case 'imax_wood_qrd_400':
+      return {
+        ...base,
+        corridorWidth: 3.8,
+        corridorHeight: 4.0,
+        wallPattern: 'imax_slanted',
+        primaryWallColor: '#101216',
+        secondaryWallColor: '#301f15',
+        trimColor: '#111419',
+        metalColor: '#252a34',
+        accentColor: '#dc2626',
+        secondaryAccentColor: '#f59e0b',
+        floorColor: '#16191e',
+        runnerColor: '#121519',
+        runnerBorderColor: '#b91c1c',
+        doorPrimaryColor: '#111418',
+        doorSecondaryColor: '#2b1b12',
+        doorHandleColor: '#9ca3af',
+        ticketBgPrimary: '#0b0d10',
+        ticketBgSecondary: '#2d1c13',
+        ticketAccent: '#ef4444',
+        gateBodyColor: '#0e1014',
+        gateTrimColor: '#b91c1c',
+      };
+
     case 'thunder_emerald_waves':
       return {
         ...base,

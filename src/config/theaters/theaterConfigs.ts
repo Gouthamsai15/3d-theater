@@ -11,6 +11,7 @@ import dolbyModernMultiplexImg from '../../assets/images/theater_dolby_modern_mu
 import imaxLaserImg from '../../assets/images/theater_imax_cobalt_laser_1794844907834.jpg';
 import imaxPolarAuroraImg from '../../assets/images/imax_polar_aurora_1794849799831.jpg';
 import imaxObsidianAmberImg from '../../assets/images/imax_obsidian_amber_1794849802072.jpg';
+import imaxReference400Img from '../../assets/images/imax_acoustic_reference_400_1796548383170.jpg';
 import heroCinemaImg from '../../assets/images/hero_cinema_auditorium_1794628140454.jpg';
 import walnutReserveImg from '../../assets/images/walnut_reserve_salon_1794889668670.jpg';
 import champagneIvoryImg from '../../assets/images/champagne_ivory_lounge_1794889668095.jpg';
@@ -47,7 +48,7 @@ export const THEATER_CATEGORIES: TheaterCategoryInfo[] = [
     name: 'IMAX Cinema',
     subtitle: 'Large Format Stadium',
     description:
-      'Colossal curved panoramic domes with steep stadium tiers, luxury recliner IMAX conversions, and 352-seat multi-aisle grand amphitheaters.',
+      'Colossal 1.90:1 curved Laser auditoriums spanning neon cobalt, aurora indigo, obsidian amber, and a 400-seat 30°-raked acoustic reference hall with 22m compound-curved silver screen, perforated wood rockwool panels, QRD diffusers, matte-black acoustic clouds, and black leather recliners.',
   },
   {
     categoryId: '4dx',
@@ -808,6 +809,85 @@ export const THEATER_CONFIGS: Record<TheaterId, TheaterConfiguration> = {
       'Matte graphite-black & deep ocean-teal acoustic bays separated by satin-black shadow gaps with bent warm-tungsten amber linear LED bars framing a solid ice-white/cyan IMAX® sign',
       'Symmetrical upper-wall row of black IMAX 12-channel surround speakers paired with stepped transverse ceiling beams, overhead speakers, pin-spots & subtle cyan perimeter cove lighting',
       '352 plush matte-black & deep-teal wide-arm stadium rockers over dark low-pile striped acoustic carpet with crisp warm-white LED step-edge aisle strips',
+    ],
+  },
+
+  imax_reference_400: {
+    theaterId: 'imax_reference_400',
+    categoryId: 'imax',
+    theaterName: 'IMAX Reference 400',
+    shortName: 'IMAX Acoustic 400',
+    ambienceName: 'Dark Oak, Polished Concrete & Anodized Black',
+    ambienceSwatches: ['#111317', '#3f281a', '#b91c1c'],
+    category: 'IMAX · 400-Seat Acoustic Reference Hall',
+    tagline: '400 black leather recliners at a 30° rake facing a 22m compound-curved micro-perforated silver screen.',
+    description:
+      'Ultra-wide 400-seat IMAX Laser reference auditorium anchored by an enormous 22m-wide 1.90:1 compound-curved micro-perforated silver screen filling the entire front wall for a 60-degree horizontal viewing angle from the top row. Steeply raked 30-degree stadium tiers carry rows of black leather reclining seats above a polished dark concrete floor, flanked by alternating 150mm rockwool absorptive panels behind perforated dark wood grilles in the front two-thirds, sculpted QRD wooden diffusers in the rear third, black anodized aluminum trim, 12-channel speaker clusters, matte-black ceiling acoustic clouds with recessed overhead speakers, double-leaf sound-isolated entrance doors, and faint warm 2700K red-amber aisle step illumination.',
+    previewImage: imaxReference400Img,
+    auditoriumWidth: 23.6,
+    auditoriumLength: 24.4,
+    auditoriumHeight: 14.4,
+    screenWidth: 22.0,
+    screenHeight: 11.58,
+    screenCurvature: 0.42,
+    screenPosition: [0, 6.25, -11.5],
+    seatingRows: 16,
+    seatsPerRow: 25,
+    seatSpacing: 0.82,
+    rowSpacing: 1.04,
+    rowElevationStep: 0.6,
+    firstRowZ: -8.05,
+    seatEyeOffsetY: 1.24,
+    aisleAfterSeats: [5, 20],
+    aisleGapWidth: 0.86,
+    premiumRows: [8, 9, 10, 11],
+    accessibleSeatIds: ['A1', 'A2', 'A24', 'A25'],
+    unavailableSeatIds: [],
+    seatModel: 'dolby_recliner',
+    seatPattern: 'straight',
+    seatWidthScale: 0.82,
+    sideLightStyle: 'imax_wood_qrd_400',
+    ceilingLightStyle: 'imax_acoustic_clouds',
+    wallBayCount: 6,
+    lightingProfile: {
+      wallColor: '#c2410c',
+      accentColor: '#b91c1c',
+      ceilingColor: '#1c1917',
+      stepLightColor: '#ff6b3d',
+      ambientOpenIntensity: 0.16,
+      mainOpenIntensity: 0.34,
+      wallOpenIntensity: 0.22,
+      stepOpenIntensity: 0.28,
+      screenGlowStrength: 2.65,
+    },
+    audioProfile: {
+      roomSizeLabel: 'IMAX 12-Channel Reference Acoustic Hall',
+      reverbDecay: 1.26,
+      lowShelfGainDb: 3.8,
+      highShelfGainDb: 1.5,
+      ambienceLevel: 0.12,
+      spatialSpread: 0.95,
+    },
+    environmentProfile: {
+      carpetColor: '#111316',
+      carpetAccentColor: '#1a1d22',
+      wallMaterialColor: '#0c0d10',
+      ceilingColor: '#060709',
+      seatPrimaryColor: '#0e1014',
+      seatTrimColor: '#16191f',
+      curtainColor: '#050608',
+      seatMaterialType: 'leather',
+      architectureStyle: 'imax',
+    },
+    screenSpecText: '22.0m × 11.58m (1.90:1) Compound-Curved Micro-Perforated Silver Screen · 60° Back-Row Horizontal FOV',
+    seatingArrangementText: '16 Steep 30° Stadium Tiers · 25 Black Leather Reclining Seats per Row (400 Seats)',
+    audioExperienceText: 'IMAX 12-Channel Side-Wall & Recessed Acoustic-Cloud Overhead Speaker Clusters',
+    lightingStyleText: 'Dark Matte Auditorium Lit by Volumetric Screen Glow, Perforated Wood & QRD Acoustic Walls & Faint 2700K/Red Aisle Glow',
+    features: [
+      'Massive 22m-wide 1.90:1 compound-curved micro-perforated silver screen filling the entire front wall for a 60° horizontal viewing angle from the rear row',
+      'Steeply raked 30° seating deck with 400 black leather reclining seats over a subtly reflective polished dark concrete floor & double-leaf sound-isolated rear doors',
+      'Front two-thirds alternating 150mm rockwool absorptive panels behind perforated dark wood grilles transitioning to quadratic-residue QRD wooden diffusers in the rear third with black anodized aluminum trim',
+      'Matte-black suspended ceiling acoustic clouds with recessed 12-channel overhead speaker clusters, zero exposed wiring, and barely-on faint warm 2700K red-amber aisle step lighting',
     ],
   },
 

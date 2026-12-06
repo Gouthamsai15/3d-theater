@@ -65,12 +65,16 @@ function buildCurvedScreenGeometry(
   arcAngle: number,
   segmentsX = 48,
   segmentsY = 12,
+  verticalArcAngle = 0,
 ): THREE.BufferGeometry {
-  if (arcAngle <= 0.01) {
+  if (arcAngle <= 0.01 && verticalArcAngle <= 0.01) {
     return new THREE.PlaneGeometry(width, height, 4, 4);
   }
 
-  const radius = width / arcAngle;
+  const hasHoriz = arcAngle > 0.01;
+  const hasVert = verticalArcAngle > 0.01;
+  const radiusX = hasHoriz ? width / arcAngle : 0;
+  const radiusY = hasVert ? height / verticalArcAngle : 0;
   const geom = new THREE.BufferGeometry();
   const positions: number[] = [];
   const normals: number[] = [];
@@ -79,14 +83,23 @@ function buildCurvedScreenGeometry(
 
   for (let iy = 0; iy <= segmentsY; iy++) {
     const v = iy / segmentsY;
-    const y = (v - 0.5) * height;
+    const phi = hasVert ? (v - 0.5) * verticalArcAngle : 0;
+    const y = hasVert ? Math.sin(phi) * radiusY : (v - 0.5) * height;
+    const zY = hasVert ? radiusY - Math.cos(phi) * radiusY : 0;
+
     for (let ix = 0; ix <= segmentsX; ix++) {
       const u = ix / segmentsX;
-      const theta = (u - 0.5) * arcAngle;
-      const x = Math.sin(theta) * radius;
-      const z = radius - Math.cos(theta) * radius;
-      positions.push(x, y, z);
-      normals.push(-Math.sin(theta), 0, Math.cos(theta));
+      const theta = hasHoriz ? (u - 0.5) * arcAngle : 0;
+      const x = hasHoriz ? Math.sin(theta) * radiusX : (u - 0.5) * width;
+      const zX = hasHoriz ? radiusX - Math.cos(theta) * radiusX : 0;
+
+      const nxRaw = -Math.sin(theta) * Math.cos(phi);
+      const nyRaw = -Math.cos(theta) * Math.sin(phi);
+      const nzRaw = Math.cos(theta) * Math.cos(phi);
+      const nLen = Math.hypot(nxRaw, nyRaw, nzRaw) || 1;
+
+      positions.push(x, y, zX + zY);
+      normals.push(nxRaw / nLen, nyRaw / nLen, nzRaw / nLen);
       uvs.push(u, v);
     }
   }
@@ -235,10 +248,12 @@ export const CinemaScreen: React.FC<CinemaScreenProps> = ({
     supportsIcePanels,
     sideLightStyle,
   } = config;
+  const isReference400Imax = sideLightStyle === 'imax_wood_qrd_400';
   const isZeroStageImax =
     sideLightStyle === 'imax_cobalt_wave' ||
     sideLightStyle === 'aurora_ribbon_waves' ||
-    sideLightStyle === 'horizon_tier_strips';
+    sideLightStyle === 'horizon_tier_strips' ||
+    isReference400Imax;
   const isTreeOfLifeImax = sideLightStyle === 'imax_tree_of_life';
   const isCrimson4dx = sideLightStyle === 'crimson_velocity_4dx';
   const isArctic4dx = sideLightStyle === 'arctic_parametric_fins';
@@ -519,6 +534,9 @@ export const CinemaScreen: React.FC<CinemaScreenProps> = ({
     };
   }, [videoElementB]);
 
+  const verticalCurvature = isReference400Imax ? 0.14 : 0;
+  const frameSegY = isReference400Imax ? 12 : 4;
+
   const outerFrameGeo = useMemo(
     () =>
       buildCurvedScreenGeometry(
@@ -552,9 +570,10 @@ export const CinemaScreen: React.FC<CinemaScreenProps> = ({
                       : 0.46),
         screenCurvature,
         48,
-        4,
+        frameSegY,
+        verticalCurvature,
       ),
-    [screenWidth, screenHeight, screenCurvature, isZeroStageImax, isTreeOfLifeImax, isDolbyFloating, isIceFlagship, isIceCobalt, isIceAmber, isKinetic4dx, isVolcanicCopper2d, isPrivateVolcanic, isPrivateChampagne],
+    [screenWidth, screenHeight, screenCurvature, frameSegY, verticalCurvature, isZeroStageImax, isTreeOfLifeImax, isDolbyFloating, isIceFlagship, isIceCobalt, isIceAmber, isKinetic4dx, isVolcanicCopper2d, isPrivateVolcanic, isPrivateChampagne],
   );
 
   const velvetMaskGeo = useMemo(
@@ -564,9 +583,10 @@ export const CinemaScreen: React.FC<CinemaScreenProps> = ({
         screenHeight + (isDolbyFloating ? 0.02 : isIceFlagship ? 0.035 : isZeroStageImax || isTreeOfLifeImax || isIceCobalt || isKinetic4dx ? 0.04 : isIceAmber ? 0.08 : isPrivateChampagne || isPrivateVolcanic ? 0.07 : 0.24),
         screenCurvature,
         48,
-        4,
+        frameSegY,
+        verticalCurvature,
       ),
-    [screenWidth, screenHeight, screenCurvature, isZeroStageImax, isTreeOfLifeImax, isDolbyFloating, isIceFlagship, isIceCobalt, isIceAmber, isKinetic4dx, isPrivateChampagne, isPrivateVolcanic],
+    [screenWidth, screenHeight, screenCurvature, frameSegY, verticalCurvature, isZeroStageImax, isTreeOfLifeImax, isDolbyFloating, isIceFlagship, isIceCobalt, isIceAmber, isKinetic4dx, isPrivateChampagne, isPrivateVolcanic],
   );
 
   const brassTrimGeo = useMemo(
@@ -578,8 +598,8 @@ export const CinemaScreen: React.FC<CinemaScreenProps> = ({
   );
 
   const screenGeo = useMemo(
-    () => buildCurvedScreenGeometry(effectiveScreenWidth, screenHeight, screenCurvature, 48, 12),
-    [effectiveScreenWidth, screenHeight, screenCurvature],
+    () => buildCurvedScreenGeometry(effectiveScreenWidth, screenHeight, screenCurvature, 48, 12, verticalCurvature),
+    [effectiveScreenWidth, screenHeight, screenCurvature, verticalCurvature],
   );
 
   const silverBezelGeo = useMemo(
@@ -1027,6 +1047,7 @@ export const CinemaScreen: React.FC<CinemaScreenProps> = ({
         uScreenXFrontWidth: { value: effectiveScreenWidth },
         uHdrBloomMode: { value: isBioluminescentBeach && !isSoftwareGl ? 1.0 : 0.0 },
         uToneMappingExposure: { value: 1.05 },
+        uSilverMicroPerf: { value: isReference400Imax ? 1.0 : 0.0 },
       },
       vertexShader: `
         varying vec2 vUv;
@@ -1047,6 +1068,7 @@ export const CinemaScreen: React.FC<CinemaScreenProps> = ({
         uniform float uScreenXFrontWidth;
         uniform float uHdrBloomMode;
         uniform float uToneMappingExposure;
+        uniform float uSilverMicroPerf;
 
         vec3 srgbToLinear(vec3 c) {
           vec3 lo = c / 12.92;
@@ -1128,7 +1150,16 @@ export const CinemaScreen: React.FC<CinemaScreenProps> = ({
           float radial = dot(centered, centered);
           float projectorFalloff = 1.0 - radial * 0.025;
 
-          vec3 finalCol = linearRgb * uBrightness * projectorFalloff;
+          // Subtle high-gain micro-perforated silver screen acoustic weave & sweet-spot sheen
+          float silverGain = 1.0;
+          if (uSilverMicroPerf > 0.5) {
+            float perfWave = sin(vUv.x * 3400.0) * sin(vUv.y * 1800.0);
+            float perfDimple = 1.0 - 0.014 * smoothstep(0.55, 0.98, perfWave);
+            float highGainBoost = mix(0.985, 1.055, exp(-radial * 3.8));
+            silverGain = perfDimple * highGainBoost;
+          }
+
+          vec3 finalCol = linearRgb * uBrightness * projectorFalloff * silverGain;
           if (uHdrBloomMode > 0.5) {
             // Convert target sRGB appearance through inverse ACES so OutputPass reproduces exact cinema image with zero bloom halo
             vec3 desiredSrgb = linearToSrgb(finalCol);
@@ -1142,7 +1173,7 @@ export const CinemaScreen: React.FC<CinemaScreenProps> = ({
     });
     shaderMatRef.current = mat;
     return mat;
-  }, [standbyTexture, effectiveScreenWidth, isBioluminescentBeach, isSoftwareGl]);
+  }, [standbyTexture, effectiveScreenWidth, isBioluminescentBeach, isSoftwareGl, isReference400Imax]);
 
   useEffect(() => {
     return () => {
@@ -1489,6 +1520,7 @@ export const CinemaScreen: React.FC<CinemaScreenProps> = ({
       shaderMatRef.current.uniforms.uScreenXFrontWidth.value = effectiveScreenWidth;
       shaderMatRef.current.uniforms.uHdrBloomMode.value =
         isBioluminescentBeach && !isSoftwareGl ? 1.0 : 0.0;
+      shaderMatRef.current.uniforms.uSilverMicroPerf.value = isReference400Imax ? 1.0 : 0.0;
       shaderMatRef.current.uniforms.uRepeat.value.set(
         isVideo ? uvRepeatX : 1,
         isVideo ? uvRepeatY : 1,

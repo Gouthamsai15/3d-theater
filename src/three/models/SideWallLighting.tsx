@@ -29,6 +29,7 @@ import { TreeOfLifeImaxWalls } from './TreeOfLifeImaxArchitecture';
 import {
   ImaxAuroraSideWalls,
   ImaxCobaltSideWalls,
+  ImaxReference400SideWalls,
   ImaxSolarSideWalls,
 } from './imaxSideWallDesigns';
 
@@ -6187,6 +6188,16 @@ export const SideWallLighting: React.FC<SideWallLightingProps> = ({
       {/* IMAX Obsidian Amber: Matte Graphite & Ocean-Teal Acoustic Walls with Bent Warm-Amber LED Bars & Solid Ice-Cyan IMAX® */}
       {sideLightStyle === 'horizon_tier_strips' && (
         <ImaxSolarSideWalls
+          config={config}
+          topTierY={topTierY}
+          lightFactor={lightFactor}
+          screenBounceUniforms={screenBounceUniforms}
+        />
+      )}
+
+      {/* IMAX Reference 400: Front 2/3 Perforated Dark Wood Over 150mm Rockwool + Rear 1/3 QRD Wooden Diffusers */}
+      {sideLightStyle === 'imax_wood_qrd_400' && (
+        <ImaxReference400SideWalls
           config={config}
           topTierY={topTierY}
           lightFactor={lightFactor}

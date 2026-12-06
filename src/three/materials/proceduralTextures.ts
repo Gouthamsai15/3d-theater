@@ -396,6 +396,35 @@ export function createCarpetTexture(
       ctx.fillRect(x, 0, 5, 512);
     }
     ctx.globalAlpha = 1;
+  } else if (sideLightStyle === 'imax_wood_qrd_400') {
+    // Polished dark charcoal architectural concrete floor with subtle trowel clouds & control-joint grid
+    ctx.fillStyle = '#121418';
+    ctx.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 4800; i++) {
+      const px = (i * 97 + (i % 13) * 19) % 512;
+      const py = (i * 151 + (i % 11) * 23) % 512;
+      const r = 1.2 + (i % 5) * 0.6;
+      ctx.fillStyle =
+        i % 7 === 0
+          ? 'rgba(42, 46, 54, 0.28)'
+          : i % 3 === 0
+            ? 'rgba(26, 29, 34, 0.34)'
+            : 'rgba(10, 11, 14, 0.42)';
+      ctx.fillRect(px, py, r, r);
+    }
+    ctx.strokeStyle = 'rgba(6, 7, 10, 0.65)';
+    ctx.lineWidth = 2;
+    for (let g = 0; g <= 512; g += 128) {
+      ctx.beginPath();
+      ctx.moveTo(g, 0);
+      ctx.lineTo(g, 512);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(0, g);
+      ctx.lineTo(512, g);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
   } else if (sideLightStyle === 'aurora_ribbon_waves') {
     // Dark low-pile geometric-patterned acoustic carpet for IMAX Polar Aurora
     ctx.globalAlpha = 0.36;
@@ -1232,6 +1261,25 @@ export function createAcousticWallTexture(
       ctx.fillRect(x, 0, 4, 512);
       ctx.fillStyle = '#2d1e15';
       ctx.fillRect(x + 4, 0, 8, 512);
+    }
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(4, 1);
+    tex.anisotropy = 8;
+    return tex;
+  }
+
+  if (sideLightStyle === 'imax_wood_qrd_400') {
+    // Deep matte-obsidian acoustic backing canvas for rear/perimeter walls
+    ctx.fillStyle = '#0c0d10';
+    ctx.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 3200; i++) {
+      const px = (i * 83) % 512;
+      const py = (i * 149) % 512;
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(28,30,36,0.22)' : 'rgba(5,6,8,0.45)';
+      ctx.fillRect(px, py, 2, 2);
     }
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
@@ -3381,11 +3429,33 @@ export function createStandbyScreenTexture(
     if (architectureStyle === 'imax') {
       const isAurora = sideLightStyle === 'aurora_ribbon_waves';
       const isAmber = sideLightStyle === 'horizon_tier_strips';
-      const primaryGlow = isAurora ? '#34d399' : isAmber ? '#f59e0b' : '#38bdf8';
-      const secondaryGlow = isAurora ? '#38bdf8' : isAmber ? '#fbbf24' : '#60a5fa';
+      const isReference400 = sideLightStyle === 'imax_wood_qrd_400';
+      const primaryGlow = isReference400
+        ? '#f97316'
+        : isAurora
+          ? '#34d399'
+          : isAmber
+            ? '#f59e0b'
+            : '#38bdf8';
+      const secondaryGlow = isReference400
+        ? '#ef4444'
+        : isAurora
+          ? '#38bdf8'
+          : isAmber
+            ? '#fbbf24'
+            : '#60a5fa';
 
       const bgGrad = ctx.createRadialGradient(cx, cy, 30, cx, cy, 1180);
-      bgGrad.addColorStop(0, isAurora ? '#0b2626' : isAmber ? '#241608' : '#081a38');
+      bgGrad.addColorStop(
+        0,
+        isReference400
+          ? '#1e130c'
+          : isAurora
+            ? '#0b2626'
+            : isAmber
+              ? '#241608'
+              : '#081a38',
+      );
       bgGrad.addColorStop(0.45, '#060912');
       bgGrad.addColorStop(1, '#020205');
       ctx.fillStyle = bgGrad;
@@ -3401,16 +3471,20 @@ export function createStandbyScreenTexture(
       ctx.globalAlpha = 1;
 
       drawTitleBlock(
-        'IMAX WITH LASER · LARGE FORMAT',
+        isReference400
+          ? 'IMAX REFERENCE · ACOUSTIC HALL'
+          : 'IMAX WITH LASER · LARGE FORMAT',
         theaterName || 'IMAX CINEMA',
         categoryLabel || 'PANORAMIC STADIUM EXPERIENCE',
         '#FFFFFF',
         secondaryGlow,
-        isAurora
-          ? 'rgba(52, 211, 153, 0.55)'
-          : isAmber
-            ? 'rgba(245, 158, 11, 0.55)'
-            : 'rgba(56, 189, 248, 0.58)',
+        isReference400
+          ? 'rgba(239, 68, 68, 0.52)'
+          : isAurora
+            ? 'rgba(52, 211, 153, 0.55)'
+            : isAmber
+              ? 'rgba(245, 158, 11, 0.55)'
+              : 'rgba(56, 189, 248, 0.58)',
         false,
       );
       return;
