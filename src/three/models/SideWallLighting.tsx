@@ -374,6 +374,7 @@ interface SideWallLightingProps {
   wallLedTheme?: FourDxWallLedTheme;
   effectLightIntensity?: number;
   isPlaying?: boolean;
+  isShowStarted?: boolean;
   fourDxTelemetryRef?: React.MutableRefObject<FourDxLiveTelemetry>;
   trimMetalMat: THREE.Material;
   acousticPanelMat: THREE.Material;
@@ -622,6 +623,7 @@ export const SideWallLighting: React.FC<SideWallLightingProps> = ({
   wallLedTheme = 'idle',
   effectLightIntensity = 0.85,
   isPlaying = false,
+  isShowStarted = false,
   fourDxTelemetryRef,
   trimMetalMat,
   acousticPanelMat,
@@ -6171,6 +6173,7 @@ export const SideWallLighting: React.FC<SideWallLightingProps> = ({
           config={config}
           topTierY={topTierY}
           lightFactor={lightFactor}
+          isShowStarted={isShowStarted}
           screenBounceUniforms={screenBounceUniforms}
         />
       )}
@@ -6181,6 +6184,7 @@ export const SideWallLighting: React.FC<SideWallLightingProps> = ({
           config={config}
           topTierY={topTierY}
           lightFactor={lightFactor}
+          isShowStarted={isShowStarted}
           screenBounceUniforms={screenBounceUniforms}
         />
       )}
@@ -6191,6 +6195,7 @@ export const SideWallLighting: React.FC<SideWallLightingProps> = ({
           config={config}
           topTierY={topTierY}
           lightFactor={lightFactor}
+          isShowStarted={isShowStarted}
           screenBounceUniforms={screenBounceUniforms}
         />
       )}

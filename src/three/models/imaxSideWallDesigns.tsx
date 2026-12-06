@@ -1,5 +1,6 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
+import { useFrame } from '@react-three/fiber';
 import { TheaterConfiguration } from '../../types/cinema';
 import {
   applyScreenBounceToMaterial,
@@ -12,6 +13,7 @@ interface ImaxWallDesignProps {
   config: TheaterConfiguration;
   topTierY: number;
   lightFactor: number;
+  isShowStarted?: boolean;
   screenBounceUniforms?: ScreenBounceUniforms;
 }
 
@@ -593,6 +595,7 @@ export const ImaxCobaltSideWalls: React.FC<ImaxWallDesignProps> = ({
   config,
   topTierY,
   lightFactor,
+  isShowStarted = false,
   screenBounceUniforms,
 }) => {
   const { auditoriumWidth: W, auditoriumLength: L, auditoriumHeight: H } = config;
@@ -685,12 +688,44 @@ export const ImaxCobaltSideWalls: React.FC<ImaxWallDesignProps> = ({
     };
   }, [screenBounceUniforms]);
 
+  const glowFactorRef = useRef(isShowStarted ? 0 : lightFactor);
+
   useEffect(() => {
-    const glowLevel = 0.025 + lightFactor * 1.78;
-    resources.leftDisplayMat.emissiveIntensity = glowLevel;
-    resources.rightDisplayMat.emissiveIntensity = glowLevel;
-    resources.rearCoveCoreMat.emissiveIntensity = lightFactor * 1.55;
-  }, [resources, lightFactor]);
+    const initial = isShowStarted ? 0 : lightFactor;
+    glowFactorRef.current = initial;
+    const isVisible = initial > 0.002;
+    resources.leftDisplayMat.emissiveIntensity = initial * 1.78;
+    resources.rightDisplayMat.emissiveIntensity = initial * 1.78;
+    resources.leftDisplayMat.opacity = initial > 0 ? Math.min(1, initial * 1.15) : 0;
+    resources.rightDisplayMat.opacity = initial > 0 ? Math.min(1, initial * 1.15) : 0;
+    resources.leftDisplayMat.visible = isVisible;
+    resources.rightDisplayMat.visible = isVisible;
+    resources.rearCoveCoreMat.emissiveIntensity = initial * 1.55;
+    resources.rearCoveCoreMat.visible = isVisible;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resources]);
+
+  useFrame((_, delta) => {
+    const target = isShowStarted ? 0 : lightFactor;
+    const next = THREE.MathUtils.damp(
+      glowFactorRef.current,
+      target,
+      target <= 0.005 ? 7.5 : 3.2,
+      Math.min(delta, 0.1),
+    );
+    const g = next < 0.003 && target <= 0.003 ? 0 : next;
+    glowFactorRef.current = g;
+    const isVisible = g > 0.002;
+    const opacity = g > 0 ? Math.min(1, g * 1.15) : 0;
+    resources.leftDisplayMat.emissiveIntensity = g * 1.78;
+    resources.rightDisplayMat.emissiveIntensity = g * 1.78;
+    resources.leftDisplayMat.opacity = opacity;
+    resources.rightDisplayMat.opacity = opacity;
+    resources.leftDisplayMat.visible = isVisible;
+    resources.rightDisplayMat.visible = isVisible;
+    resources.rearCoveCoreMat.emissiveIntensity = g * 1.55;
+    resources.rearCoveCoreMat.visible = isVisible;
+  });
 
   useEffect(() => {
     return () => {
@@ -828,6 +863,7 @@ export const ImaxAuroraSideWalls: React.FC<ImaxWallDesignProps> = ({
   config,
   topTierY,
   lightFactor,
+  isShowStarted = false,
   screenBounceUniforms,
 }) => {
   const { auditoriumWidth: W, auditoriumLength: L, auditoriumHeight: H } = config;
@@ -911,11 +947,40 @@ export const ImaxAuroraSideWalls: React.FC<ImaxWallDesignProps> = ({
     };
   }, [screenBounceUniforms]);
 
+  const glowFactorRef = useRef(isShowStarted ? 0 : lightFactor);
+
   useEffect(() => {
-    const glowLevel = 0.025 + lightFactor * 1.72;
-    resources.leftDisplayMat.emissiveIntensity = glowLevel;
-    resources.rightDisplayMat.emissiveIntensity = glowLevel;
-  }, [resources, lightFactor]);
+    const initial = isShowStarted ? 0 : lightFactor;
+    glowFactorRef.current = initial;
+    const isVisible = initial > 0.002;
+    resources.leftDisplayMat.emissiveIntensity = initial * 1.72;
+    resources.rightDisplayMat.emissiveIntensity = initial * 1.72;
+    resources.leftDisplayMat.opacity = initial > 0 ? Math.min(1, initial * 1.15) : 0;
+    resources.rightDisplayMat.opacity = initial > 0 ? Math.min(1, initial * 1.15) : 0;
+    resources.leftDisplayMat.visible = isVisible;
+    resources.rightDisplayMat.visible = isVisible;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resources]);
+
+  useFrame((_, delta) => {
+    const target = isShowStarted ? 0 : lightFactor;
+    const next = THREE.MathUtils.damp(
+      glowFactorRef.current,
+      target,
+      target <= 0.005 ? 7.5 : 3.2,
+      Math.min(delta, 0.1),
+    );
+    const g = next < 0.003 && target <= 0.003 ? 0 : next;
+    glowFactorRef.current = g;
+    const isVisible = g > 0.002;
+    const opacity = g > 0 ? Math.min(1, g * 1.15) : 0;
+    resources.leftDisplayMat.emissiveIntensity = g * 1.72;
+    resources.rightDisplayMat.emissiveIntensity = g * 1.72;
+    resources.leftDisplayMat.opacity = opacity;
+    resources.rightDisplayMat.opacity = opacity;
+    resources.leftDisplayMat.visible = isVisible;
+    resources.rightDisplayMat.visible = isVisible;
+  });
 
   useEffect(() => {
     return () => {
@@ -1008,6 +1073,7 @@ export const ImaxSolarSideWalls: React.FC<ImaxWallDesignProps> = ({
   config,
   topTierY,
   lightFactor,
+  isShowStarted = false,
   screenBounceUniforms,
 }) => {
   const { auditoriumWidth: W, auditoriumLength: L, auditoriumHeight: H } = config;
@@ -1082,11 +1148,40 @@ export const ImaxSolarSideWalls: React.FC<ImaxWallDesignProps> = ({
     };
   }, [screenBounceUniforms]);
 
+  const glowFactorRef = useRef(isShowStarted ? 0 : lightFactor);
+
   useEffect(() => {
-    const glowLevel = 0.025 + lightFactor * 1.78;
-    resources.leftDisplayMat.emissiveIntensity = glowLevel;
-    resources.rightDisplayMat.emissiveIntensity = glowLevel;
-  }, [resources, lightFactor]);
+    const initial = isShowStarted ? 0 : lightFactor;
+    glowFactorRef.current = initial;
+    const isVisible = initial > 0.002;
+    resources.leftDisplayMat.emissiveIntensity = initial * 1.78;
+    resources.rightDisplayMat.emissiveIntensity = initial * 1.78;
+    resources.leftDisplayMat.opacity = initial > 0 ? Math.min(1, initial * 1.15) : 0;
+    resources.rightDisplayMat.opacity = initial > 0 ? Math.min(1, initial * 1.15) : 0;
+    resources.leftDisplayMat.visible = isVisible;
+    resources.rightDisplayMat.visible = isVisible;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resources]);
+
+  useFrame((_, delta) => {
+    const target = isShowStarted ? 0 : lightFactor;
+    const next = THREE.MathUtils.damp(
+      glowFactorRef.current,
+      target,
+      target <= 0.005 ? 7.5 : 3.2,
+      Math.min(delta, 0.1),
+    );
+    const g = next < 0.003 && target <= 0.003 ? 0 : next;
+    glowFactorRef.current = g;
+    const isVisible = g > 0.002;
+    const opacity = g > 0 ? Math.min(1, g * 1.15) : 0;
+    resources.leftDisplayMat.emissiveIntensity = g * 1.78;
+    resources.rightDisplayMat.emissiveIntensity = g * 1.78;
+    resources.leftDisplayMat.opacity = opacity;
+    resources.rightDisplayMat.opacity = opacity;
+    resources.leftDisplayMat.visible = isVisible;
+    resources.rightDisplayMat.visible = isVisible;
+  });
 
   useEffect(() => {
     return () => {

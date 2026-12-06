@@ -276,6 +276,7 @@ export const CinemaAuditoriumCanvas: React.FC<CinemaAuditoriumCanvasProps> = Rea
           config={config}
           lightFactor={lightFactor}
           isPlaying={isActivelyPlaying}
+          isShowStarted={showState === 'SHOW_STARTING' || isActivelyPlaying}
           fourDxTelemetryRef={fourDxTelemetryRef}
           screenBounceUniforms={screenBounceUniforms}
           screenBounceRef={screenBounceRef}

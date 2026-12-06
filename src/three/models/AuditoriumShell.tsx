@@ -31,6 +31,7 @@ interface AuditoriumShellProps {
   effectLightIntensity?: number;
   motionTestActive?: boolean;
   isPlaying?: boolean;
+  isShowStarted?: boolean;
   fourDxTelemetryRef?: React.MutableRefObject<FourDxLiveTelemetry>;
   screenBounceUniforms?: ScreenBounceUniforms;
   screenBounceRef?: React.MutableRefObject<ScreenBounceSample>;
@@ -392,6 +393,7 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
   effectLightIntensity = 0.85,
   motionTestActive = false,
   isPlaying = false,
+  isShowStarted = false,
   fourDxTelemetryRef,
   screenBounceUniforms,
   screenBounceRef,
@@ -4394,6 +4396,7 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
         wallLedTheme={wallLedTheme}
         effectLightIntensity={effectLightIntensity}
         isPlaying={isPlaying}
+        isShowStarted={isShowStarted}
         fourDxTelemetryRef={fourDxTelemetryRef}
         trimMetalMat={materials.trimMetalMat}
         acousticPanelMat={materials.acousticPanelMat}
