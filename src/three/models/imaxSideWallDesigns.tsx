@@ -143,12 +143,13 @@ function drawRegisteredSymbol(
   radius: number,
   color: string,
   glowColor: string,
+  glowBlur?: number,
 ) {
   ctx.save();
   ctx.strokeStyle = color;
   ctx.fillStyle = color;
   ctx.shadowColor = glowColor;
-  ctx.shadowBlur = Math.max(4, radius * 0.5);
+  ctx.shadowBlur = glowBlur !== undefined ? glowBlur : Math.max(4, radius * 0.5);
   ctx.lineWidth = Math.max(2, radius * 0.16);
   ctx.beginPath();
   ctx.arc(cx, cy, radius, 0, Math.PI * 2);
@@ -176,6 +177,7 @@ function drawHollowImaxWordmark(
     midWidth: number;
     coreColor: string;
     coreWidth: number;
+    coreBlur?: number;
     registered?: boolean;
   },
 ) {
@@ -213,9 +215,17 @@ function drawHollowImaxWordmark(
     return rightEdgeX;
   };
 
-  strokeWordmark(options.haloColor, options.haloWidth, options.haloColor, options.haloBlur);
+  if (options.haloWidth > 0) {
+    strokeWordmark(options.haloColor, options.haloWidth, options.haloColor, options.haloBlur);
+  }
   strokeWordmark(options.midColor, options.midWidth, options.midColor, options.midBlur);
-  const rightEdgeX = strokeWordmark(options.coreColor, options.coreWidth, 'rgba(255,255,255,0.6)', 3);
+  const coreBlur = options.coreBlur ?? 3;
+  const rightEdgeX = strokeWordmark(
+    options.coreColor,
+    options.coreWidth,
+    coreBlur > 0 ? 'rgba(255,255,255,0.6)' : 'transparent',
+    coreBlur,
+  );
 
   if (options.registered) {
     const rRadius = Math.max(12, height * 0.072);
@@ -225,7 +235,8 @@ function drawHollowImaxWordmark(
       y + rRadius * 1.15,
       rRadius,
       options.coreColor,
-      options.midColor,
+      options.midBlur > 0 ? options.midColor : 'transparent',
+      options.midBlur > 0 ? undefined : 0,
     );
   }
 }
@@ -239,6 +250,7 @@ function drawSolidImaxWordmark(
   options: {
     topColor: string;
     botColor: string;
+    midStopColor?: string;
     glowColor: string;
     glowBlur: number;
     edgeColor: string;
@@ -252,17 +264,20 @@ function drawSolidImaxWordmark(
   ctx.beginPath();
   const { rightEdgeX } = traceImaxLetters(ctx, x, y, width, height, true);
 
-  // Outer glow pass
-  ctx.shadowColor = options.glowColor;
-  ctx.shadowBlur = options.glowBlur;
-  ctx.fillStyle = options.topColor;
-  ctx.fill('evenodd');
+  if (options.glowBlur > 0) {
+    // Outer glow pass
+    ctx.shadowColor = options.glowColor;
+    ctx.shadowBlur = options.glowBlur;
+    ctx.fillStyle = options.topColor;
+    ctx.fill('evenodd');
+  }
 
-  // Crisp subtle vertical cool gradient fill
-  ctx.shadowBlur = 4;
+  // Crisp subtle vertical gradient fill
+  ctx.shadowBlur = options.glowBlur > 0 ? 4 : 0;
+  ctx.shadowColor = options.glowBlur > 0 ? options.glowColor : 'transparent';
   const grad = ctx.createLinearGradient(0, y, 0, y + height);
   grad.addColorStop(0, options.topColor);
-  grad.addColorStop(0.65, '#f0f9ff');
+  grad.addColorStop(0.65, options.midStopColor ?? '#f0f9ff');
   grad.addColorStop(1, options.botColor);
   ctx.fillStyle = grad;
   ctx.fill('evenodd');
@@ -280,7 +295,8 @@ function drawSolidImaxWordmark(
       y + rRadius * 1.05,
       rRadius,
       options.topColor,
-      options.glowColor,
+      options.glowBlur > 0 ? options.glowColor : 'transparent',
+      options.glowBlur > 0 ? undefined : 0,
     );
   }
 }
@@ -296,11 +312,16 @@ function finalizeCanvasTexture(canvas: HTMLCanvasElement): THREE.CanvasTexture {
   return tex;
 }
 
+type SignageTextureMode = 'glow' | 'physical';
+
 /**
  * Theater 1 (IMAX Cobalt Horizon) — Reference Image 3:
  * Closed beveled royal-cobalt neon perimeter outline framing hollow electric-cyan IMAX® lettering.
  */
-function createImaxCobaltNeonTexture(screenSide: ScreenSide): THREE.CanvasTexture {
+function createImaxCobaltNeonTexture(
+  screenSide: ScreenSide,
+  mode: SignageTextureMode = 'glow',
+): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = TEX_W;
   canvas.height = TEX_H;
@@ -327,48 +348,80 @@ function createImaxCobaltNeonTexture(screenSide: ScreenSide): THREE.CanvasTextur
     ctx.closePath();
   };
 
-  // Multi-pass Royal Cobalt (#2563eb / #60a5fa) neon border glow
   ctx.save();
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
 
-  traceFrame();
-  ctx.strokeStyle = 'rgba(37, 99, 235, 0.34)';
-  ctx.lineWidth = 30;
-  ctx.shadowColor = '#2563eb';
-  ctx.shadowBlur = 28;
-  ctx.stroke();
+  if (mode === 'glow') {
+    traceFrame();
+    ctx.strokeStyle = 'rgba(37, 99, 235, 0.34)';
+    ctx.lineWidth = 30;
+    ctx.shadowColor = '#2563eb';
+    ctx.shadowBlur = 28;
+    ctx.stroke();
 
-  traceFrame();
-  ctx.strokeStyle = '#3b82f6';
-  ctx.lineWidth = 12;
-  ctx.shadowColor = '#2563eb';
-  ctx.shadowBlur = 14;
-  ctx.stroke();
+    traceFrame();
+    ctx.strokeStyle = '#3b82f6';
+    ctx.lineWidth = 12;
+    ctx.shadowColor = '#2563eb';
+    ctx.shadowBlur = 14;
+    ctx.stroke();
 
-  traceFrame();
-  ctx.strokeStyle = '#bfdbfe';
-  ctx.lineWidth = 4.2;
-  ctx.shadowColor = '#60a5fa';
-  ctx.shadowBlur = 5;
-  ctx.stroke();
+    traceFrame();
+    ctx.strokeStyle = '#bfdbfe';
+    ctx.lineWidth = 4.2;
+    ctx.shadowColor = '#60a5fa';
+    ctx.shadowBlur = 5;
+    ctx.stroke();
+  } else {
+    traceFrame();
+    ctx.strokeStyle = '#3b4a62';
+    ctx.lineWidth = 11;
+    ctx.stroke();
+
+    traceFrame();
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 4.2;
+    ctx.stroke();
+  }
   ctx.restore();
 
-  // Centered Electric-Cyan (#22d3ee) hollow neon IMAX® inside the flat bottom zone
+  // Centered Electric-Cyan (#22d3ee) hollow neon IMAX® (or crisp brushed satin-silver housing when unlit)
   const logoCenterU = 0.295;
   const logoCenterX = toCanvasX(logoCenterU, screenSide);
   const logoCenterY = toCanvasY(0.555);
-  drawHollowImaxWordmark(ctx, logoCenterX, logoCenterY, TEX_W * 0.39, TEX_H * 0.37, {
-    haloColor: 'rgba(34, 211, 238, 0.34)',
-    haloBlur: 26,
-    haloWidth: 24,
-    midColor: '#22d3ee',
-    midBlur: 12,
-    midWidth: 11,
-    coreColor: '#cffafe',
-    coreWidth: 3.6,
-    registered: true,
-  });
+  drawHollowImaxWordmark(
+    ctx,
+    logoCenterX,
+    logoCenterY,
+    TEX_W * 0.39,
+    TEX_H * 0.37,
+    mode === 'glow'
+      ? {
+          haloColor: 'rgba(34, 211, 238, 0.34)',
+          haloBlur: 26,
+          haloWidth: 24,
+          midColor: '#22d3ee',
+          midBlur: 12,
+          midWidth: 11,
+          coreColor: '#cffafe',
+          coreWidth: 3.6,
+          coreBlur: 3,
+          registered: true,
+        }
+      : {
+          haloColor: 'transparent',
+          haloBlur: 0,
+          haloWidth: 0,
+          midColor: '#52657d',
+          midBlur: 0,
+          midWidth: 10.5,
+          coreColor: '#cbd5e1',
+          coreWidth: 4.0,
+          coreBlur: 0,
+          registered: true,
+        },
+  );
 
   return finalizeCanvasTexture(canvas);
 }
@@ -378,7 +431,10 @@ function createImaxCobaltNeonTexture(screenSide: ScreenSide): THREE.CanvasTextur
  * Giant hollow outlined ice-white IMAX lettering (cobalt halo), top dashed LED bar row,
  * vertical front-margin short dash column, and 3 stepped lower dashed LED rows above stadium tiers.
  */
-function createImaxAuroraDashedTexture(screenSide: ScreenSide): THREE.CanvasTexture {
+function createImaxAuroraDashedTexture(
+  screenSide: ScreenSide,
+  mode: SignageTextureMode = 'glow',
+): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = TEX_W;
   canvas.height = TEX_H;
@@ -391,28 +447,41 @@ function createImaxAuroraDashedTexture(screenSide: ScreenSide): THREE.CanvasText
     const r = thickness * 0.48;
 
     ctx.save();
-    // Cobalt outer halo
-    ctx.fillStyle = 'rgba(37, 99, 235, 0.55)';
-    ctx.shadowColor = '#2563eb';
-    ctx.shadowBlur = 22;
-    ctx.beginPath();
-    ctx.roundRect(left - 2, cy - thickness * 0.72, w + 4, thickness * 1.44, r * 1.4);
-    ctx.fill();
+    if (mode === 'glow') {
+      // Cobalt outer halo
+      ctx.fillStyle = 'rgba(37, 99, 235, 0.55)';
+      ctx.shadowColor = '#2563eb';
+      ctx.shadowBlur = 22;
+      ctx.beginPath();
+      ctx.roundRect(left - 2, cy - thickness * 0.72, w + 4, thickness * 1.44, r * 1.4);
+      ctx.fill();
 
-    // Ice-white (#f0f9ff) luminous fixture bar
-    ctx.fillStyle = '#f0f9ff';
-    ctx.shadowColor = '#93c5fd';
-    ctx.shadowBlur = 8;
-    ctx.beginPath();
-    ctx.roundRect(left, cy - thickness * 0.5, w, thickness, r);
-    ctx.fill();
+      // Ice-white (#f0f9ff) luminous fixture bar
+      ctx.fillStyle = '#f0f9ff';
+      ctx.shadowColor = '#93c5fd';
+      ctx.shadowBlur = 8;
+      ctx.beginPath();
+      ctx.roundRect(left, cy - thickness * 0.5, w, thickness, r);
+      ctx.fill();
 
-    // Bright center filament
-    ctx.shadowBlur = 0;
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.roundRect(left + 2, cy - thickness * 0.24, Math.max(2, w - 4), thickness * 0.48, r * 0.6);
-    ctx.fill();
+      // Bright center filament
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.roundRect(left + 2, cy - thickness * 0.24, Math.max(2, w - 4), thickness * 0.48, r * 0.6);
+      ctx.fill();
+    } else {
+      // Unlit physical frosted-acrylic LED bar housing
+      ctx.fillStyle = '#5b687c';
+      ctx.beginPath();
+      ctx.roundRect(left, cy - thickness * 0.5, w, thickness, r);
+      ctx.fill();
+
+      ctx.fillStyle = '#a8b4c4';
+      ctx.beginPath();
+      ctx.roundRect(left + 2, cy - thickness * 0.24, Math.max(2, w - 4), thickness * 0.48, r * 0.6);
+      ctx.fill();
+    }
     ctx.restore();
   };
 
@@ -456,17 +525,31 @@ function createImaxAuroraDashedTexture(screenSide: ScreenSide): THREE.CanvasText
     toCanvasY(0.415),
     TEX_W * 0.8,
     TEX_H * 0.4,
-    {
-      haloColor: 'rgba(37, 99, 235, 0.46)',
-      haloBlur: 24,
-      haloWidth: 20,
-      midColor: '#60a5fa',
-      midBlur: 10,
-      midWidth: 9.5,
-      coreColor: '#f0f9ff',
-      coreWidth: 5.5,
-      registered: false,
-    },
+    mode === 'glow'
+      ? {
+          haloColor: 'rgba(37, 99, 235, 0.46)',
+          haloBlur: 24,
+          haloWidth: 20,
+          midColor: '#60a5fa',
+          midBlur: 10,
+          midWidth: 9.5,
+          coreColor: '#f0f9ff',
+          coreWidth: 5.5,
+          coreBlur: 3,
+          registered: false,
+        }
+      : {
+          haloColor: 'transparent',
+          haloBlur: 0,
+          haloWidth: 0,
+          midColor: '#56647a',
+          midBlur: 0,
+          midWidth: 9.5,
+          coreColor: '#cbd5e1',
+          coreWidth: 5.5,
+          coreBlur: 0,
+          registered: false,
+        },
   );
 
   // 4. Three stepped horizontal dashed rows beneath IMAX clearing stadium slope
@@ -482,7 +565,10 @@ function createImaxAuroraDashedTexture(screenSide: ScreenSide): THREE.CanvasText
  * Two continuous bent warm-amber (#f59e0b / #fef3c7) linear LED bars framing
  * a solid cool ice-white / soft-cyan (#e0f2fe / #22d3ee) IMAX® wordmark near the screen.
  */
-function createImaxObsidianAmberTexture(screenSide: ScreenSide): THREE.CanvasTexture {
+function createImaxObsidianAmberTexture(
+  screenSide: ScreenSide,
+  mode: SignageTextureMode = 'glow',
+): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = TEX_W;
   canvas.height = TEX_H;
@@ -517,26 +603,38 @@ function createImaxObsidianAmberTexture(screenSide: ScreenSide): THREE.CanvasTex
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
 
-    trace();
-    ctx.strokeStyle = 'rgba(245, 158, 11, 0.36)';
-    ctx.lineWidth = 30;
-    ctx.shadowColor = '#f59e0b';
-    ctx.shadowBlur = 28;
-    ctx.stroke();
+    if (mode === 'glow') {
+      trace();
+      ctx.strokeStyle = 'rgba(245, 158, 11, 0.36)';
+      ctx.lineWidth = 30;
+      ctx.shadowColor = '#f59e0b';
+      ctx.shadowBlur = 28;
+      ctx.stroke();
 
-    trace();
-    ctx.strokeStyle = '#fbbf24';
-    ctx.lineWidth = 13;
-    ctx.shadowColor = '#f59e0b';
-    ctx.shadowBlur = 12;
-    ctx.stroke();
+      trace();
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 13;
+      ctx.shadowColor = '#f59e0b';
+      ctx.shadowBlur = 12;
+      ctx.stroke();
 
-    trace();
-    ctx.strokeStyle = '#fef3c7';
-    ctx.lineWidth = 5;
-    ctx.shadowColor = '#fde68a';
-    ctx.shadowBlur = 5;
-    ctx.stroke();
+      trace();
+      ctx.strokeStyle = '#fef3c7';
+      ctx.lineWidth = 5;
+      ctx.shadowColor = '#fde68a';
+      ctx.shadowBlur = 5;
+      ctx.stroke();
+    } else {
+      trace();
+      ctx.strokeStyle = '#6b635a';
+      ctx.lineWidth = 12;
+      ctx.stroke();
+
+      trace();
+      ctx.strokeStyle = '#a8a29e';
+      ctx.lineWidth = 5;
+      ctx.stroke();
+    }
     ctx.restore();
   };
 
@@ -550,14 +648,25 @@ function createImaxObsidianAmberTexture(screenSide: ScreenSide): THREE.CanvasTex
     toCanvasY(0.675),
     TEX_W * 0.325,
     TEX_H * 0.245,
-    {
-      topColor: '#ffffff',
-      botColor: '#bae6fd',
-      glowColor: '#22d3ee',
-      glowBlur: 18,
-      edgeColor: '#a5f3fc',
-      registered: true,
-    },
+    mode === 'glow'
+      ? {
+          topColor: '#ffffff',
+          botColor: '#bae6fd',
+          midStopColor: '#f0f9ff',
+          glowColor: '#22d3ee',
+          glowBlur: 18,
+          edgeColor: '#a5f3fc',
+          registered: true,
+        }
+      : {
+          topColor: '#cbd5e1',
+          botColor: '#7c8b9e',
+          midStopColor: '#94a3b8',
+          glowColor: 'transparent',
+          glowBlur: 0,
+          edgeColor: '#e2e8f0',
+          registered: true,
+        },
   );
 
   return finalizeCanvasTexture(canvas);
@@ -612,8 +721,10 @@ export const ImaxCobaltSideWalls: React.FC<ImaxWallDesignProps> = ({
   const panelCenterY = (panelYBot + panelYTop) * 0.5;
 
   const resources = useMemo(() => {
-    const texLeftWall = createImaxCobaltNeonTexture('right'); // left wall faces +X -> screen is on right
-    const texRightWall = createImaxCobaltNeonTexture('left'); // right wall faces -X -> screen is on left
+    const texLeftPhysical = createImaxCobaltNeonTexture('right', 'physical');
+    const texRightPhysical = createImaxCobaltNeonTexture('left', 'physical');
+    const texLeftGlow = createImaxCobaltNeonTexture('right', 'glow'); // left wall faces +X -> screen is on right
+    const texRightGlow = createImaxCobaltNeonTexture('left', 'glow'); // right wall faces -X -> screen is on left
 
     const obsidianPanelMat = applyScreenBounceToMaterial(
       new THREE.MeshStandardMaterial({
@@ -648,7 +759,25 @@ export const ImaxCobaltSideWalls: React.FC<ImaxWallDesignProps> = ({
       screenBounceUniforms,
     );
 
-    const makeNeonDisplayMat = (tex: THREE.CanvasTexture) =>
+    const makePhysicalSignMat = (tex: THREE.CanvasTexture) =>
+      applyScreenBounceToMaterial(
+        new THREE.MeshStandardMaterial({
+          map: tex,
+          color: '#ffffff',
+          emissive: '#000000',
+          emissiveIntensity: 0,
+          roughness: 0.34,
+          metalness: 0.28,
+          transparent: true,
+          depthWrite: false,
+          polygonOffset: true,
+          polygonOffsetFactor: -1,
+          polygonOffsetUnits: -1,
+        }),
+        screenBounceUniforms,
+      );
+
+    const makeNeonGlowMat = (tex: THREE.CanvasTexture) =>
       new THREE.MeshStandardMaterial({
         map: tex,
         emissive: '#ffffff',
@@ -658,32 +787,43 @@ export const ImaxCobaltSideWalls: React.FC<ImaxWallDesignProps> = ({
         metalness: 0.0,
         transparent: true,
         depthWrite: false,
+        blending: THREE.AdditiveBlending,
         polygonOffset: true,
-        polygonOffsetFactor: -1,
-        polygonOffsetUnits: -1,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2,
         toneMapped: false,
       });
 
-    const leftDisplayMat = makeNeonDisplayMat(texLeftWall);
-    const rightDisplayMat = makeNeonDisplayMat(texRightWall);
+    const leftPhysicalMat = makePhysicalSignMat(texLeftPhysical);
+    const rightPhysicalMat = makePhysicalSignMat(texRightPhysical);
+    const leftGlowMat = makeNeonGlowMat(texLeftGlow);
+    const rightGlowMat = makeNeonGlowMat(texRightGlow);
 
-    const rearCoveCoreMat = new THREE.MeshStandardMaterial({
-      color: '#dbeafe',
-      emissive: '#2563eb',
-      emissiveIntensity: 1.55,
-      roughness: 0.2,
-      toneMapped: false,
-    });
+    const rearCoveCoreMat = applyScreenBounceToMaterial(
+      new THREE.MeshStandardMaterial({
+        color: '#475569',
+        emissive: '#2563eb',
+        emissiveIntensity: 1.55,
+        roughness: 0.28,
+        metalness: 0.2,
+        toneMapped: false,
+      }),
+      screenBounceUniforms,
+    );
 
     return {
-      texLeftWall,
-      texRightWall,
+      texLeftPhysical,
+      texRightPhysical,
+      texLeftGlow,
+      texRightGlow,
       obsidianPanelMat,
       charcoalPanelMat,
       navyDadoMat,
       revealTrimMat,
-      leftDisplayMat,
-      rightDisplayMat,
+      leftPhysicalMat,
+      rightPhysicalMat,
+      leftGlowMat,
+      rightGlowMat,
       rearCoveCoreMat,
     };
   }, [screenBounceUniforms]);
@@ -693,15 +833,14 @@ export const ImaxCobaltSideWalls: React.FC<ImaxWallDesignProps> = ({
   useEffect(() => {
     const initial = isShowStarted ? 0 : lightFactor;
     glowFactorRef.current = initial;
-    const isVisible = initial > 0.002;
-    resources.leftDisplayMat.emissiveIntensity = initial * 1.78;
-    resources.rightDisplayMat.emissiveIntensity = initial * 1.78;
-    resources.leftDisplayMat.opacity = initial > 0 ? Math.min(1, initial * 1.15) : 0;
-    resources.rightDisplayMat.opacity = initial > 0 ? Math.min(1, initial * 1.15) : 0;
-    resources.leftDisplayMat.visible = isVisible;
-    resources.rightDisplayMat.visible = isVisible;
+    const isGlowVisible = initial > 0.002;
+    resources.leftGlowMat.emissiveIntensity = initial * 1.78;
+    resources.rightGlowMat.emissiveIntensity = initial * 1.78;
+    resources.leftGlowMat.opacity = initial > 0 ? Math.min(1, initial * 1.15) : 0;
+    resources.rightGlowMat.opacity = initial > 0 ? Math.min(1, initial * 1.15) : 0;
+    resources.leftGlowMat.visible = isGlowVisible;
+    resources.rightGlowMat.visible = isGlowVisible;
     resources.rearCoveCoreMat.emissiveIntensity = initial * 1.55;
-    resources.rearCoveCoreMat.visible = isVisible;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resources]);
 
@@ -715,28 +854,31 @@ export const ImaxCobaltSideWalls: React.FC<ImaxWallDesignProps> = ({
     );
     const g = next < 0.003 && target <= 0.003 ? 0 : next;
     glowFactorRef.current = g;
-    const isVisible = g > 0.002;
-    const opacity = g > 0 ? Math.min(1, g * 1.15) : 0;
-    resources.leftDisplayMat.emissiveIntensity = g * 1.78;
-    resources.rightDisplayMat.emissiveIntensity = g * 1.78;
-    resources.leftDisplayMat.opacity = opacity;
-    resources.rightDisplayMat.opacity = opacity;
-    resources.leftDisplayMat.visible = isVisible;
-    resources.rightDisplayMat.visible = isVisible;
+    const isGlowVisible = g > 0.002;
+    const glowOpacity = g > 0 ? Math.min(1, g * 1.15) : 0;
+    resources.leftGlowMat.emissiveIntensity = g * 1.78;
+    resources.rightGlowMat.emissiveIntensity = g * 1.78;
+    resources.leftGlowMat.opacity = glowOpacity;
+    resources.rightGlowMat.opacity = glowOpacity;
+    resources.leftGlowMat.visible = isGlowVisible;
+    resources.rightGlowMat.visible = isGlowVisible;
     resources.rearCoveCoreMat.emissiveIntensity = g * 1.55;
-    resources.rearCoveCoreMat.visible = isVisible;
   });
 
   useEffect(() => {
     return () => {
-      resources.texLeftWall.dispose();
-      resources.texRightWall.dispose();
+      resources.texLeftPhysical.dispose();
+      resources.texRightPhysical.dispose();
+      resources.texLeftGlow.dispose();
+      resources.texRightGlow.dispose();
       resources.obsidianPanelMat.dispose();
       resources.charcoalPanelMat.dispose();
       resources.navyDadoMat.dispose();
       resources.revealTrimMat.dispose();
-      resources.leftDisplayMat.dispose();
-      resources.rightDisplayMat.dispose();
+      resources.leftPhysicalMat.dispose();
+      resources.rightPhysicalMat.dispose();
+      resources.leftGlowMat.dispose();
+      resources.rightGlowMat.dispose();
       resources.rearCoveCoreMat.dispose();
     };
   }, [resources]);
@@ -768,7 +910,8 @@ export const ImaxCobaltSideWalls: React.FC<ImaxWallDesignProps> = ({
       {([-1, 1] as const).map((side) => {
         const wallX = side * (W / 2 - 0.21);
         const inDir = -side;
-        const displayMat = side === -1 ? resources.leftDisplayMat : resources.rightDisplayMat;
+        const physicalMat = side === -1 ? resources.leftPhysicalMat : resources.rightPhysicalMat;
+        const glowMat = side === -1 ? resources.leftGlowMat : resources.rightGlowMat;
         const planeRotY = side === -1 ? Math.PI / 2 : -Math.PI / 2;
 
         return (
@@ -823,12 +966,22 @@ export const ImaxCobaltSideWalls: React.FC<ImaxWallDesignProps> = ({
               );
             })}
 
-            {/* Luminous Cobalt Beveled Frame + Hollow Electric-Cyan IMAX® Signage */}
+            {/* Physical Unlit Brushed-Satin IMAX® Words & Frame Housing (Always Stays Mounted) */}
             <mesh
-              position={[wallX + inDir * 0.078, panelCenterY, panelCenterZ]}
+              position={[wallX + inDir * 0.075, panelCenterY, panelCenterZ]}
               rotation={[0, planeRotY, 0]}
-              material={displayMat}
+              material={physicalMat}
               renderOrder={2}
+            >
+              <planeGeometry args={[panelSpanZ, panelSpanY]} />
+            </mesh>
+
+            {/* Internal Royal-Cobalt & Electric-Cyan LED Glow Layer (Turns 100% Off During Show) */}
+            <mesh
+              position={[wallX + inDir * 0.08, panelCenterY, panelCenterZ]}
+              rotation={[0, planeRotY, 0]}
+              material={glowMat}
+              renderOrder={3}
             >
               <planeGeometry args={[panelSpanZ, panelSpanY]} />
             </mesh>
@@ -880,8 +1033,10 @@ export const ImaxAuroraSideWalls: React.FC<ImaxWallDesignProps> = ({
   const panelCenterY = (panelYBot + panelYTop) * 0.5;
 
   const resources = useMemo(() => {
-    const texLeftWall = createImaxAuroraDashedTexture('right');
-    const texRightWall = createImaxAuroraDashedTexture('left');
+    const texLeftPhysical = createImaxAuroraDashedTexture('right', 'physical');
+    const texRightPhysical = createImaxAuroraDashedTexture('left', 'physical');
+    const texLeftGlow = createImaxAuroraDashedTexture('right', 'glow');
+    const texRightGlow = createImaxAuroraDashedTexture('left', 'glow');
 
     const indigoPanelMat = applyScreenBounceToMaterial(
       new THREE.MeshStandardMaterial({
@@ -916,7 +1071,25 @@ export const ImaxAuroraSideWalls: React.FC<ImaxWallDesignProps> = ({
       screenBounceUniforms,
     );
 
-    const makeDisplayMat = (tex: THREE.CanvasTexture) =>
+    const makePhysicalSignMat = (tex: THREE.CanvasTexture) =>
+      applyScreenBounceToMaterial(
+        new THREE.MeshStandardMaterial({
+          map: tex,
+          color: '#ffffff',
+          emissive: '#000000',
+          emissiveIntensity: 0,
+          roughness: 0.34,
+          metalness: 0.28,
+          transparent: true,
+          depthWrite: false,
+          polygonOffset: true,
+          polygonOffsetFactor: -1,
+          polygonOffsetUnits: -1,
+        }),
+        screenBounceUniforms,
+      );
+
+    const makeGlowDisplayMat = (tex: THREE.CanvasTexture) =>
       new THREE.MeshStandardMaterial({
         map: tex,
         emissive: '#ffffff',
@@ -926,24 +1099,31 @@ export const ImaxAuroraSideWalls: React.FC<ImaxWallDesignProps> = ({
         metalness: 0.0,
         transparent: true,
         depthWrite: false,
+        blending: THREE.AdditiveBlending,
         polygonOffset: true,
-        polygonOffsetFactor: -1,
-        polygonOffsetUnits: -1,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2,
         toneMapped: false,
       });
 
-    const leftDisplayMat = makeDisplayMat(texLeftWall);
-    const rightDisplayMat = makeDisplayMat(texRightWall);
+    const leftPhysicalMat = makePhysicalSignMat(texLeftPhysical);
+    const rightPhysicalMat = makePhysicalSignMat(texRightPhysical);
+    const leftGlowMat = makeGlowDisplayMat(texLeftGlow);
+    const rightGlowMat = makeGlowDisplayMat(texRightGlow);
 
     return {
-      texLeftWall,
-      texRightWall,
+      texLeftPhysical,
+      texRightPhysical,
+      texLeftGlow,
+      texRightGlow,
       indigoPanelMat,
       slateGreyPanelMat,
       brushedAluminumMat,
       recessedSeamMat,
-      leftDisplayMat,
-      rightDisplayMat,
+      leftPhysicalMat,
+      rightPhysicalMat,
+      leftGlowMat,
+      rightGlowMat,
     };
   }, [screenBounceUniforms]);
 
@@ -952,13 +1132,13 @@ export const ImaxAuroraSideWalls: React.FC<ImaxWallDesignProps> = ({
   useEffect(() => {
     const initial = isShowStarted ? 0 : lightFactor;
     glowFactorRef.current = initial;
-    const isVisible = initial > 0.002;
-    resources.leftDisplayMat.emissiveIntensity = initial * 1.72;
-    resources.rightDisplayMat.emissiveIntensity = initial * 1.72;
-    resources.leftDisplayMat.opacity = initial > 0 ? Math.min(1, initial * 1.15) : 0;
-    resources.rightDisplayMat.opacity = initial > 0 ? Math.min(1, initial * 1.15) : 0;
-    resources.leftDisplayMat.visible = isVisible;
-    resources.rightDisplayMat.visible = isVisible;
+    const isGlowVisible = initial > 0.002;
+    resources.leftGlowMat.emissiveIntensity = initial * 1.72;
+    resources.rightGlowMat.emissiveIntensity = initial * 1.72;
+    resources.leftGlowMat.opacity = initial > 0 ? Math.min(1, initial * 1.15) : 0;
+    resources.rightGlowMat.opacity = initial > 0 ? Math.min(1, initial * 1.15) : 0;
+    resources.leftGlowMat.visible = isGlowVisible;
+    resources.rightGlowMat.visible = isGlowVisible;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resources]);
 
@@ -972,26 +1152,30 @@ export const ImaxAuroraSideWalls: React.FC<ImaxWallDesignProps> = ({
     );
     const g = next < 0.003 && target <= 0.003 ? 0 : next;
     glowFactorRef.current = g;
-    const isVisible = g > 0.002;
-    const opacity = g > 0 ? Math.min(1, g * 1.15) : 0;
-    resources.leftDisplayMat.emissiveIntensity = g * 1.72;
-    resources.rightDisplayMat.emissiveIntensity = g * 1.72;
-    resources.leftDisplayMat.opacity = opacity;
-    resources.rightDisplayMat.opacity = opacity;
-    resources.leftDisplayMat.visible = isVisible;
-    resources.rightDisplayMat.visible = isVisible;
+    const isGlowVisible = g > 0.002;
+    const glowOpacity = g > 0 ? Math.min(1, g * 1.15) : 0;
+    resources.leftGlowMat.emissiveIntensity = g * 1.72;
+    resources.rightGlowMat.emissiveIntensity = g * 1.72;
+    resources.leftGlowMat.opacity = glowOpacity;
+    resources.rightGlowMat.opacity = glowOpacity;
+    resources.leftGlowMat.visible = isGlowVisible;
+    resources.rightGlowMat.visible = isGlowVisible;
   });
 
   useEffect(() => {
     return () => {
-      resources.texLeftWall.dispose();
-      resources.texRightWall.dispose();
+      resources.texLeftPhysical.dispose();
+      resources.texRightPhysical.dispose();
+      resources.texLeftGlow.dispose();
+      resources.texRightGlow.dispose();
       resources.indigoPanelMat.dispose();
       resources.slateGreyPanelMat.dispose();
       resources.brushedAluminumMat.dispose();
       resources.recessedSeamMat.dispose();
-      resources.leftDisplayMat.dispose();
-      resources.rightDisplayMat.dispose();
+      resources.leftPhysicalMat.dispose();
+      resources.rightPhysicalMat.dispose();
+      resources.leftGlowMat.dispose();
+      resources.rightGlowMat.dispose();
     };
   }, [resources]);
 
@@ -1003,7 +1187,8 @@ export const ImaxAuroraSideWalls: React.FC<ImaxWallDesignProps> = ({
       {([-1, 1] as const).map((side) => {
         const wallX = side * (W / 2 - 0.21);
         const inDir = -side;
-        const displayMat = side === -1 ? resources.leftDisplayMat : resources.rightDisplayMat;
+        const physicalMat = side === -1 ? resources.leftPhysicalMat : resources.rightPhysicalMat;
+        const glowMat = side === -1 ? resources.leftGlowMat : resources.rightGlowMat;
         const planeRotY = side === -1 ? Math.PI / 2 : -Math.PI / 2;
 
         return (
@@ -1050,12 +1235,22 @@ export const ImaxAuroraSideWalls: React.FC<ImaxWallDesignProps> = ({
               <boxGeometry args={[0.01, panelSpanY + 0.12, panelSpanZ + 0.18]} />
             </mesh>
 
-            {/* Giant Hollow Ice-White/Cobalt IMAX + Top & Stepped Lower Dashed LED Bars */}
+            {/* Physical Unlit Brushed-Satin IMAX Letters & Frosted Dash Bars (Always Stays Mounted) */}
             <mesh
-              position={[wallX + inDir * 0.072, panelCenterY, panelCenterZ]}
+              position={[wallX + inDir * 0.071, panelCenterY, panelCenterZ]}
               rotation={[0, planeRotY, 0]}
-              material={displayMat}
+              material={physicalMat}
               renderOrder={2}
+            >
+              <planeGeometry args={[panelSpanZ, panelSpanY]} />
+            </mesh>
+
+            {/* Internal Ice-White & Cobalt LED Glow Layer (Turns 100% Off During Show) */}
+            <mesh
+              position={[wallX + inDir * 0.076, panelCenterY, panelCenterZ]}
+              rotation={[0, planeRotY, 0]}
+              material={glowMat}
+              renderOrder={3}
             >
               <planeGeometry args={[panelSpanZ, panelSpanY]} />
             </mesh>
@@ -1090,8 +1285,10 @@ export const ImaxSolarSideWalls: React.FC<ImaxWallDesignProps> = ({
   const panelCenterY = (panelYBot + panelYTop) * 0.5;
 
   const resources = useMemo(() => {
-    const texLeftWall = createImaxObsidianAmberTexture('right');
-    const texRightWall = createImaxObsidianAmberTexture('left');
+    const texLeftPhysical = createImaxObsidianAmberTexture('right', 'physical');
+    const texRightPhysical = createImaxObsidianAmberTexture('left', 'physical');
+    const texLeftGlow = createImaxObsidianAmberTexture('right', 'glow');
+    const texRightGlow = createImaxObsidianAmberTexture('left', 'glow');
 
     const graphiteMat = applyScreenBounceToMaterial(
       new THREE.MeshStandardMaterial({
@@ -1118,7 +1315,25 @@ export const ImaxSolarSideWalls: React.FC<ImaxWallDesignProps> = ({
       screenBounceUniforms,
     );
 
-    const makeDisplayMat = (tex: THREE.CanvasTexture) =>
+    const makePhysicalSignMat = (tex: THREE.CanvasTexture) =>
+      applyScreenBounceToMaterial(
+        new THREE.MeshStandardMaterial({
+          map: tex,
+          color: '#ffffff',
+          emissive: '#000000',
+          emissiveIntensity: 0,
+          roughness: 0.32,
+          metalness: 0.28,
+          transparent: true,
+          depthWrite: false,
+          polygonOffset: true,
+          polygonOffsetFactor: -1,
+          polygonOffsetUnits: -1,
+        }),
+        screenBounceUniforms,
+      );
+
+    const makeGlowDisplayMat = (tex: THREE.CanvasTexture) =>
       new THREE.MeshStandardMaterial({
         map: tex,
         emissive: '#ffffff',
@@ -1128,23 +1343,30 @@ export const ImaxSolarSideWalls: React.FC<ImaxWallDesignProps> = ({
         metalness: 0.0,
         transparent: true,
         depthWrite: false,
+        blending: THREE.AdditiveBlending,
         polygonOffset: true,
-        polygonOffsetFactor: -1,
-        polygonOffsetUnits: -1,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2,
         toneMapped: false,
       });
 
-    const leftDisplayMat = makeDisplayMat(texLeftWall);
-    const rightDisplayMat = makeDisplayMat(texRightWall);
+    const leftPhysicalMat = makePhysicalSignMat(texLeftPhysical);
+    const rightPhysicalMat = makePhysicalSignMat(texRightPhysical);
+    const leftGlowMat = makeGlowDisplayMat(texLeftGlow);
+    const rightGlowMat = makeGlowDisplayMat(texRightGlow);
 
     return {
-      texLeftWall,
-      texRightWall,
+      texLeftPhysical,
+      texRightPhysical,
+      texLeftGlow,
+      texRightGlow,
       graphiteMat,
       oceanTealMat,
       shadowGapMat,
-      leftDisplayMat,
-      rightDisplayMat,
+      leftPhysicalMat,
+      rightPhysicalMat,
+      leftGlowMat,
+      rightGlowMat,
     };
   }, [screenBounceUniforms]);
 
@@ -1153,13 +1375,13 @@ export const ImaxSolarSideWalls: React.FC<ImaxWallDesignProps> = ({
   useEffect(() => {
     const initial = isShowStarted ? 0 : lightFactor;
     glowFactorRef.current = initial;
-    const isVisible = initial > 0.002;
-    resources.leftDisplayMat.emissiveIntensity = initial * 1.78;
-    resources.rightDisplayMat.emissiveIntensity = initial * 1.78;
-    resources.leftDisplayMat.opacity = initial > 0 ? Math.min(1, initial * 1.15) : 0;
-    resources.rightDisplayMat.opacity = initial > 0 ? Math.min(1, initial * 1.15) : 0;
-    resources.leftDisplayMat.visible = isVisible;
-    resources.rightDisplayMat.visible = isVisible;
+    const isGlowVisible = initial > 0.002;
+    resources.leftGlowMat.emissiveIntensity = initial * 1.78;
+    resources.rightGlowMat.emissiveIntensity = initial * 1.78;
+    resources.leftGlowMat.opacity = initial > 0 ? Math.min(1, initial * 1.15) : 0;
+    resources.rightGlowMat.opacity = initial > 0 ? Math.min(1, initial * 1.15) : 0;
+    resources.leftGlowMat.visible = isGlowVisible;
+    resources.rightGlowMat.visible = isGlowVisible;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resources]);
 
@@ -1173,25 +1395,29 @@ export const ImaxSolarSideWalls: React.FC<ImaxWallDesignProps> = ({
     );
     const g = next < 0.003 && target <= 0.003 ? 0 : next;
     glowFactorRef.current = g;
-    const isVisible = g > 0.002;
-    const opacity = g > 0 ? Math.min(1, g * 1.15) : 0;
-    resources.leftDisplayMat.emissiveIntensity = g * 1.78;
-    resources.rightDisplayMat.emissiveIntensity = g * 1.78;
-    resources.leftDisplayMat.opacity = opacity;
-    resources.rightDisplayMat.opacity = opacity;
-    resources.leftDisplayMat.visible = isVisible;
-    resources.rightDisplayMat.visible = isVisible;
+    const isGlowVisible = g > 0.002;
+    const glowOpacity = g > 0 ? Math.min(1, g * 1.15) : 0;
+    resources.leftGlowMat.emissiveIntensity = g * 1.78;
+    resources.rightGlowMat.emissiveIntensity = g * 1.78;
+    resources.leftGlowMat.opacity = glowOpacity;
+    resources.rightGlowMat.opacity = glowOpacity;
+    resources.leftGlowMat.visible = isGlowVisible;
+    resources.rightGlowMat.visible = isGlowVisible;
   });
 
   useEffect(() => {
     return () => {
-      resources.texLeftWall.dispose();
-      resources.texRightWall.dispose();
+      resources.texLeftPhysical.dispose();
+      resources.texRightPhysical.dispose();
+      resources.texLeftGlow.dispose();
+      resources.texRightGlow.dispose();
       resources.graphiteMat.dispose();
       resources.oceanTealMat.dispose();
       resources.shadowGapMat.dispose();
-      resources.leftDisplayMat.dispose();
-      resources.rightDisplayMat.dispose();
+      resources.leftPhysicalMat.dispose();
+      resources.rightPhysicalMat.dispose();
+      resources.leftGlowMat.dispose();
+      resources.rightGlowMat.dispose();
     };
   }, [resources]);
 
@@ -1236,7 +1462,8 @@ export const ImaxSolarSideWalls: React.FC<ImaxWallDesignProps> = ({
       {([-1, 1] as const).map((side) => {
         const wallX = side * (W / 2 - 0.21);
         const inDir = -side;
-        const displayMat = side === -1 ? resources.leftDisplayMat : resources.rightDisplayMat;
+        const physicalMat = side === -1 ? resources.leftPhysicalMat : resources.rightPhysicalMat;
+        const glowMat = side === -1 ? resources.leftGlowMat : resources.rightGlowMat;
         const planeRotY = side === -1 ? Math.PI / 2 : -Math.PI / 2;
 
         return (
@@ -1306,12 +1533,22 @@ export const ImaxSolarSideWalls: React.FC<ImaxWallDesignProps> = ({
               <boxGeometry args={[0.028, panelSpanY * 0.34, panelSpanZ * 0.365]} />
             </mesh>
 
-            {/* Luminous Warm-Amber Bent Light Bars + Cool Ice-Cyan Solid IMAX® Signage */}
+            {/* Physical Unlit Brushed-Satin IMAX® Words & Frosted Diffuser Bars (Always Stays Mounted) */}
             <mesh
-              position={[wallX + inDir * 0.078, panelCenterY, panelCenterZ]}
+              position={[wallX + inDir * 0.075, panelCenterY, panelCenterZ]}
               rotation={[0, planeRotY, 0]}
-              material={displayMat}
+              material={physicalMat}
               renderOrder={2}
+            >
+              <planeGeometry args={[panelSpanZ, panelSpanY]} />
+            </mesh>
+
+            {/* Internal Warm-Amber & Ice-Cyan LED Glow Layer (Turns 100% Off During Show) */}
+            <mesh
+              position={[wallX + inDir * 0.08, panelCenterY, panelCenterZ]}
+              rotation={[0, planeRotY, 0]}
+              material={glowMat}
+              renderOrder={3}
             >
               <planeGeometry args={[panelSpanZ, panelSpanY]} />
             </mesh>
