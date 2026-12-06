@@ -1937,7 +1937,7 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
                                   : materials.nosingMat
                       }
                   >
-                    <boxGeometry args={[isDeccanDolby ? 2.26 : isPrivateChampagne || isPrivateVolcanic || isDolbyVeil ? 1.5 : isKinetic4dx ? 1.42 : isScreenX || isMandap2d || isParametricObsidian || isBiophilicMoss || isArctic4dx || isTreeOfLifeImax ? 1.24 : 0.96, 0.022, 0.06]} />
+                    <boxGeometry args={[isDeccanDolby ? 2.26 : isPrivateChampagne || isPrivateVolcanic || isDolbyVeil ? 1.5 : isKinetic4dx || isReference400Imax ? 1.42 : isScreenX || isMandap2d || isParametricObsidian || isBiophilicMoss || isArctic4dx || isTreeOfLifeImax ? 1.24 : 0.96, 0.022, 0.06]} />
                   </mesh>
 
                   {/* Always-on recessed safety step LED line */}
@@ -1948,7 +1948,7 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
                       tier.z - tier.depth / 2 + (isPrivateChampagne || isPrivateVolcanic ? 0.018 : isDeccanDolby ? 0.022 : 0.026),
                     ]}
                   >
-                    <boxGeometry args={[isDeccanDolby ? 2.14 : isDolbyVeil ? 1.44 : isPrivateChampagne || isPrivateVolcanic ? 1.36 : isKinetic4dx ? 1.34 : isScreenX || isBiophilicMoss || isArctic4dx || isTreeOfLifeImax ? 1.14 : 0.88, isDolbyVeil || isTreeOfLifeImax ? 0.012 : isKinetic4dx ? 0.016 : isDeccanDolby ? 0.009 : 0.014, isDolbyVeil || isTreeOfLifeImax ? 0.014 : isKinetic4dx ? 0.028 : isDeccanDolby ? 0.020 : 0.026]} />
+                    <boxGeometry args={[isDeccanDolby ? 2.14 : isDolbyVeil ? 1.44 : isPrivateChampagne || isPrivateVolcanic ? 1.36 : isKinetic4dx || isReference400Imax ? 1.34 : isScreenX || isBiophilicMoss || isArctic4dx || isTreeOfLifeImax ? 1.14 : 0.88, isDolbyVeil || isTreeOfLifeImax ? 0.012 : isKinetic4dx ? 0.016 : isDeccanDolby ? 0.009 : 0.014, isDolbyVeil || isTreeOfLifeImax ? 0.014 : isKinetic4dx ? 0.028 : isDeccanDolby ? 0.020 : 0.026]} />
                     <meshStandardMaterial
                       color={isDeccanDolby ? '#f2cfa0' : isTreeOfLifeImax ? '#ffd28a' : isReference400Imax ? '#ffb370' : lightingProfile.stepLightColor}
                       emissive={isDeccanDolby ? '#d4a36a' : isReference400Imax ? '#ff914d' : lightingProfile.stepLightColor}
@@ -2151,8 +2151,8 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
                 isKakatiyaDolby ||
                 isTreeOfLifeImax) &&
                 [
-                  isKakatiyaDolby ? -0.78 : isDolbyVeil ? -0.72 : isPrivateVolcanic || isMandap2d ? -0.66 : isMultiplexScreenX || isParametricObsidian || isTreeOfLifeImax ? -0.64 : isScreenX ? -0.58 : isKinetic4dx ? -0.68 : isReference400Imax ? -0.43 : -0.46,
-                  isKakatiyaDolby ? 0.78 : isDolbyVeil ? 0.72 : isPrivateVolcanic || isMandap2d ? 0.66 : isMultiplexScreenX || isParametricObsidian || isTreeOfLifeImax ? 0.64 : isScreenX ? 0.58 : isKinetic4dx ? 0.68 : isReference400Imax ? 0.43 : 0.46,
+                  isKakatiyaDolby ? -0.78 : isDolbyVeil ? -0.72 : isPrivateVolcanic || isMandap2d ? -0.66 : isMultiplexScreenX || isParametricObsidian || isTreeOfLifeImax ? -0.64 : isScreenX ? -0.58 : isKinetic4dx || isReference400Imax ? -0.68 : -0.46,
+                  isKakatiyaDolby ? 0.78 : isDolbyVeil ? 0.72 : isPrivateVolcanic || isMandap2d ? 0.66 : isMultiplexScreenX || isParametricObsidian || isTreeOfLifeImax ? 0.64 : isScreenX ? 0.58 : isKinetic4dx || isReference400Imax ? 0.68 : 0.46,
                 ].map((ex, ei) => (
                   <mesh
                     key={`aisle-edge-${tier.row}-${aIdx}-${ei}`}
@@ -3108,15 +3108,26 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
           {[-1, 1].map((side) => (
             <mesh
               key={`imax-edge-seal-${side}`}
-              position={[side * (W / 2 - 0.3), H * 0.5, frontZ + 0.52]}
+              position={[
+                side * (W / 2 - (isReference400Imax ? 0.28 : 0.3)),
+                H * 0.5,
+                frontZ + (isReference400Imax ? 1.4 : 0.52),
+              ]}
               material={materials.stageMat}
             >
-              <boxGeometry args={[0.48, H, 0.56]} />
+              <boxGeometry
+                args={[isReference400Imax ? 0.44 : 0.48, H, isReference400Imax ? 2.6 : 0.56]}
+              />
             </mesh>
           ))}
-          <mesh position={[0, H - 0.14, frontZ + 0.52]} material={materials.stageMat}>
-            <boxGeometry args={[W, 0.28, 0.56]} />
+          <mesh position={[0, H - 0.14, frontZ + (isReference400Imax ? 1.35 : 0.52)]} material={materials.stageMat}>
+            <boxGeometry args={[W, 0.28, isReference400Imax ? 2.5 : 0.56]} />
           </mesh>
+          {isReference400Imax && (
+            <mesh position={[0, 0.18, frontZ + 1.35]} material={materials.stageMat}>
+              <boxGeometry args={[W, 0.36, 2.5]} />
+            </mesh>
+          )}
         </group>
       )}
 
