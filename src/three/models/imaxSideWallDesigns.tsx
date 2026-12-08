@@ -782,7 +782,7 @@ export const ImaxCobaltSideWalls: React.FC<ImaxWallDesignProps> = ({
         map: tex,
         emissive: '#ffffff',
         emissiveMap: tex,
-        emissiveIntensity: 1.75,
+        emissiveIntensity: 1.45,
         roughness: 0.25,
         metalness: 0.0,
         transparent: true,
@@ -791,7 +791,6 @@ export const ImaxCobaltSideWalls: React.FC<ImaxWallDesignProps> = ({
         polygonOffset: true,
         polygonOffsetFactor: -2,
         polygonOffsetUnits: -2,
-        toneMapped: false,
       });
 
     const leftPhysicalMat = makePhysicalSignMat(texLeftPhysical);
@@ -803,10 +802,9 @@ export const ImaxCobaltSideWalls: React.FC<ImaxWallDesignProps> = ({
       new THREE.MeshStandardMaterial({
         color: '#475569',
         emissive: '#2563eb',
-        emissiveIntensity: 1.55,
+        emissiveIntensity: 1.35,
         roughness: 0.28,
         metalness: 0.2,
-        toneMapped: false,
       }),
       screenBounceUniforms,
     );
@@ -834,13 +832,13 @@ export const ImaxCobaltSideWalls: React.FC<ImaxWallDesignProps> = ({
     const initial = isShowStarted ? 0 : lightFactor;
     glowFactorRef.current = initial;
     const isGlowVisible = initial > 0.002;
-    resources.leftGlowMat.emissiveIntensity = initial * 1.78;
-    resources.rightGlowMat.emissiveIntensity = initial * 1.78;
+    resources.leftGlowMat.emissiveIntensity = initial * 1.45;
+    resources.rightGlowMat.emissiveIntensity = initial * 1.45;
     resources.leftGlowMat.opacity = initial > 0 ? Math.min(1, initial * 1.15) : 0;
     resources.rightGlowMat.opacity = initial > 0 ? Math.min(1, initial * 1.15) : 0;
     resources.leftGlowMat.visible = isGlowVisible;
     resources.rightGlowMat.visible = isGlowVisible;
-    resources.rearCoveCoreMat.emissiveIntensity = initial * 1.55;
+    resources.rearCoveCoreMat.emissiveIntensity = initial * 1.35;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resources]);
 
@@ -856,13 +854,13 @@ export const ImaxCobaltSideWalls: React.FC<ImaxWallDesignProps> = ({
     glowFactorRef.current = g;
     const isGlowVisible = g > 0.002;
     const glowOpacity = g > 0 ? Math.min(1, g * 1.15) : 0;
-    resources.leftGlowMat.emissiveIntensity = g * 1.78;
-    resources.rightGlowMat.emissiveIntensity = g * 1.78;
+    resources.leftGlowMat.emissiveIntensity = g * 1.45;
+    resources.rightGlowMat.emissiveIntensity = g * 1.45;
     resources.leftGlowMat.opacity = glowOpacity;
     resources.rightGlowMat.opacity = glowOpacity;
     resources.leftGlowMat.visible = isGlowVisible;
     resources.rightGlowMat.visible = isGlowVisible;
-    resources.rearCoveCoreMat.emissiveIntensity = g * 1.55;
+    resources.rearCoveCoreMat.emissiveIntensity = g * 1.35;
   });
 
   useEffect(() => {
@@ -1094,7 +1092,7 @@ export const ImaxAuroraSideWalls: React.FC<ImaxWallDesignProps> = ({
         map: tex,
         emissive: '#ffffff',
         emissiveMap: tex,
-        emissiveIntensity: 1.72,
+        emissiveIntensity: 1.45,
         roughness: 0.24,
         metalness: 0.0,
         transparent: true,
@@ -1103,7 +1101,6 @@ export const ImaxAuroraSideWalls: React.FC<ImaxWallDesignProps> = ({
         polygonOffset: true,
         polygonOffsetFactor: -2,
         polygonOffsetUnits: -2,
-        toneMapped: false,
       });
 
     const leftPhysicalMat = makePhysicalSignMat(texLeftPhysical);
@@ -1133,8 +1130,8 @@ export const ImaxAuroraSideWalls: React.FC<ImaxWallDesignProps> = ({
     const initial = isShowStarted ? 0 : lightFactor;
     glowFactorRef.current = initial;
     const isGlowVisible = initial > 0.002;
-    resources.leftGlowMat.emissiveIntensity = initial * 1.72;
-    resources.rightGlowMat.emissiveIntensity = initial * 1.72;
+    resources.leftGlowMat.emissiveIntensity = initial * 1.45;
+    resources.rightGlowMat.emissiveIntensity = initial * 1.45;
     resources.leftGlowMat.opacity = initial > 0 ? Math.min(1, initial * 1.15) : 0;
     resources.rightGlowMat.opacity = initial > 0 ? Math.min(1, initial * 1.15) : 0;
     resources.leftGlowMat.visible = isGlowVisible;
@@ -1154,8 +1151,8 @@ export const ImaxAuroraSideWalls: React.FC<ImaxWallDesignProps> = ({
     glowFactorRef.current = g;
     const isGlowVisible = g > 0.002;
     const glowOpacity = g > 0 ? Math.min(1, g * 1.15) : 0;
-    resources.leftGlowMat.emissiveIntensity = g * 1.72;
-    resources.rightGlowMat.emissiveIntensity = g * 1.72;
+    resources.leftGlowMat.emissiveIntensity = g * 1.45;
+    resources.rightGlowMat.emissiveIntensity = g * 1.45;
     resources.leftGlowMat.opacity = glowOpacity;
     resources.rightGlowMat.opacity = glowOpacity;
     resources.leftGlowMat.visible = isGlowVisible;
@@ -1338,7 +1335,7 @@ export const ImaxSolarSideWalls: React.FC<ImaxWallDesignProps> = ({
         map: tex,
         emissive: '#ffffff',
         emissiveMap: tex,
-        emissiveIntensity: 1.78,
+        emissiveIntensity: 1.45,
         roughness: 0.22,
         metalness: 0.0,
         transparent: true,
@@ -1347,7 +1344,6 @@ export const ImaxSolarSideWalls: React.FC<ImaxWallDesignProps> = ({
         polygonOffset: true,
         polygonOffsetFactor: -2,
         polygonOffsetUnits: -2,
-        toneMapped: false,
       });
 
     const leftPhysicalMat = makePhysicalSignMat(texLeftPhysical);
@@ -1376,8 +1372,8 @@ export const ImaxSolarSideWalls: React.FC<ImaxWallDesignProps> = ({
     const initial = isShowStarted ? 0 : lightFactor;
     glowFactorRef.current = initial;
     const isGlowVisible = initial > 0.002;
-    resources.leftGlowMat.emissiveIntensity = initial * 1.78;
-    resources.rightGlowMat.emissiveIntensity = initial * 1.78;
+    resources.leftGlowMat.emissiveIntensity = initial * 1.45;
+    resources.rightGlowMat.emissiveIntensity = initial * 1.45;
     resources.leftGlowMat.opacity = initial > 0 ? Math.min(1, initial * 1.15) : 0;
     resources.rightGlowMat.opacity = initial > 0 ? Math.min(1, initial * 1.15) : 0;
     resources.leftGlowMat.visible = isGlowVisible;
@@ -1397,8 +1393,8 @@ export const ImaxSolarSideWalls: React.FC<ImaxWallDesignProps> = ({
     glowFactorRef.current = g;
     const isGlowVisible = g > 0.002;
     const glowOpacity = g > 0 ? Math.min(1, g * 1.15) : 0;
-    resources.leftGlowMat.emissiveIntensity = g * 1.78;
-    resources.rightGlowMat.emissiveIntensity = g * 1.78;
+    resources.leftGlowMat.emissiveIntensity = g * 1.45;
+    resources.rightGlowMat.emissiveIntensity = g * 1.45;
     resources.leftGlowMat.opacity = glowOpacity;
     resources.rightGlowMat.opacity = glowOpacity;
     resources.leftGlowMat.visible = isGlowVisible;

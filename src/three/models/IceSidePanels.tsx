@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { ShowState, TheaterConfiguration } from '../../types/cinema';
 import { getIceTheaterLayout } from './iceLayoutUtils';
+import type { ScreenBounceSample } from './CinemaScreen';
 
 interface IceSidePanelsProps {
   config: TheaterConfiguration;
@@ -12,6 +13,8 @@ interface IceSidePanelsProps {
   isVideoRef: React.MutableRefObject<boolean>;
   lightFactor: number;
   screenReflectionBrightness?: number;
+  screenBounceRef?: React.MutableRefObject<ScreenBounceSample>;
+  ambientFallbackEnabled?: boolean;
 }
 
 export const IceSidePanels: React.FC<IceSidePanelsProps> = ({
@@ -22,12 +25,15 @@ export const IceSidePanels: React.FC<IceSidePanelsProps> = ({
   isVideoRef,
   lightFactor,
   screenReflectionBrightness = 1,
+  screenBounceRef,
+  ambientFallbackEnabled = true,
 }) => {
   const layout = useMemo(() => getIceTheaterLayout(config), [config]);
   const { panelWidth, panelHeight, panels } = layout;
 
   const panelMaterialsRef = useRef<THREE.ShaderMaterial[]>([]);
   const projMixRef = useRef(0);
+  const fallbackMixRef = useRef(0);
 
   const geometries = useMemo(() => {
     const faceGeo = new THREE.PlaneGeometry(panelWidth, panelHeight, 1, 1);
@@ -76,6 +82,8 @@ export const IceSidePanels: React.FC<IceSidePanelsProps> = ({
           uPreShowColA: { value: colA.clone() },
           uPreShowColB: { value: colB.clone() },
           uPreShowColC: { value: colC.clone() },
+          uFallbackBlend: { value: 0 },
+          uBounceColor: { value: new THREE.Color(0.35, 0.55, 0.85) },
         },
         vertexShader: `
           varying vec2 vUv;
@@ -97,6 +105,8 @@ export const IceSidePanels: React.FC<IceSidePanelsProps> = ({
           uniform vec3 uPreShowColA;
           uniform vec3 uPreShowColB;
           uniform vec3 uPreShowColC;
+          uniform float uFallbackBlend;
+          uniform vec3 uBounceColor;
 
           vec3 decodeLinearLight(vec2 uvCoord) {
             vec3 enc = texture2D(uScreenLightTex, clamp(uvCoord, 0.02, 0.98)).rgb;
@@ -141,7 +151,20 @@ export const IceSidePanels: React.FC<IceSidePanelsProps> = ({
             float satinDiffusion = 0.985 + 0.015 * sin(vUv.y * 160.0);
 
             vec3 activeCol = blurCol * rearTapering * (0.36 + 0.64 * softEdges) * uBrightness * 1.32 * satinDiffusion;
-            vec3 finalCol = mix(preShowCol * satinDiffusion, activeCol, uProjMix);
+
+            // Dynamic Fallback / Pause Reactivity: gentle screen-palette aurora wave when paused or dimmed
+            float harmWave = 0.5 + 0.5 * sin(uTime * 0.72 - uPanelT * 3.1 + vUv.y * 2.4);
+            vec3 reactiveTint = mix(gradAB, uBounceColor, 0.62);
+            vec3 fallbackCol =
+              reactiveTint *
+              (0.18 + 0.22 * harmWave) *
+              vertWash *
+              (0.45 + 0.55 * softEdges) *
+              rearTapering *
+              satinDiffusion;
+
+            vec3 blendedActive = mix(activeCol, max(activeCol * 0.55, fallbackCol), uFallbackBlend);
+            vec3 finalCol = mix(preShowCol * satinDiffusion, blendedActive, uProjMix);
 
             gl_FragColor = vec4(finalCol, 1.0);
             #include <colorspace_fragment>
@@ -168,10 +191,25 @@ export const IceSidePanels: React.FC<IceSidePanelsProps> = ({
   useFrame(({ clock }, delta) => {
     const dt = Math.min(delta, 0.25);
     const t = clock.getElapsedTime();
-    const targetMix =
-      showState === 'SHOW_PLAYING' && isVideoRef.current ? (isPaused ? 0.48 : 1.0) : 0.0;
+    const isPlayingVideo = showState === 'SHOW_PLAYING' && isVideoRef.current;
+    const targetMix = isPlayingVideo
+      ? isPaused
+        ? ambientFallbackEnabled
+          ? 0.62
+          : 0.35
+        : 1.0
+      : 0.0;
     projMixRef.current = THREE.MathUtils.damp(projMixRef.current, targetMix, 3.0, dt);
 
+    const targetFallback =
+      ambientFallbackEnabled && isPlayingVideo
+        ? isPaused
+          ? 0.78
+          : 0.16
+        : 0.0;
+    fallbackMixRef.current = THREE.MathUtils.damp(fallbackMixRef.current, targetFallback, 3.2, dt);
+
+    const bounce = screenBounceRef?.current;
     const activeBrightness = Math.max(0.55, Math.min(1.45, screenReflectionBrightness));
     const pMats = panelMaterialsRef.current;
     for (let i = 0; i < pMats.length; i++) {
@@ -181,6 +219,10 @@ export const IceSidePanels: React.FC<IceSidePanelsProps> = ({
       m.uniforms.uProjMix.value = projMixRef.current;
       m.uniforms.uLightFactor.value = lightFactor;
       m.uniforms.uBrightness.value = activeBrightness;
+      m.uniforms.uFallbackBlend.value = fallbackMixRef.current;
+      if (bounce) {
+        m.uniforms.uBounceColor.value.setRGB(bounce.r, bounce.g, bounce.b);
+      }
     }
   });
 

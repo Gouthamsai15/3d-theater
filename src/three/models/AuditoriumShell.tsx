@@ -23,6 +23,7 @@ import { ScreenBounceSample } from './CinemaScreen';
 import { getPortalLayoutMetrics } from './corridorThemes';
 import { FourDxLiveTelemetry } from './fourDxTelemetry';
 import { TreeOfLifeImaxCeilingAndStage } from './TreeOfLifeImaxArchitecture';
+import { PlanarFloorReflector } from './PlanarFloorReflector';
 
 interface AuditoriumShellProps {
   config: TheaterConfiguration;
@@ -397,6 +398,7 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
   fourDxTelemetryRef,
   screenBounceUniforms,
   screenBounceRef,
+  isSoftwareGl = false,
 }) => {
   const {
     auditoriumWidth: W,
@@ -1292,9 +1294,11 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
   materials.entranceSignMat.opacity = 0.08 + lightFactor * 0.92;
   materials.translucentQuartzMat.emissiveIntensity = 0.34 + lightFactor * 0.64;
 
-  const stepEmissiveIntensity = isKinetic4dx ? 0.85 + effectLightIntensity * 0.75 : 1.45;
+  const stepEmissiveIntensity = isKinetic4dx
+    ? 0.95 + effectLightIntensity * 0.9
+    : 1.45;
   const rowBadgeOpacity = 0.65 + lightFactor * 0.35;
-  const wallAccentIntensity = lightFactor * 1.55;
+  const wallAccentIntensity = lightFactor * 1.65;
   const ceilingPuckIntensity = lightFactor * 2.2;
   const boothWorkLightIntensity = 0.06 + lightFactor * 0.52;
   const lensEmissiveIntensity = lightFactor < 0.25 ? 0.58 : 0.28;
@@ -1864,6 +1868,55 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
       >
         <boxGeometry args={[W, 0.1, Math.abs(firstRowZ - frontZ) + 1.5]} />
       </mesh>
+
+      {/* Real-Time Planar Floor Reflections on Polished Concrete, Wet Basalt, Marble & Flagship Stone Aprons */}
+      {!isSoftwareGl &&
+        (() => {
+          const isPolishedConcrete = isReference400Imax;
+          const isWetBasalt = isDeccanDolby;
+          const isLuxuryMarble =
+            environmentProfile.architectureStyle === 'private' || isParametricObsidian;
+          const isArchitecturalApron =
+            isZeroStageImax || isTreeOfLifeImax || isDolbyFloating || isIce || isScreenX;
+          if (!isPolishedConcrete && !isWetBasalt && !isLuxuryMarble && !isArchitecturalApron) {
+            return null;
+          }
+          const apronStartZ = isCrimson4dx
+            ? Math.max(frontZ + 0.4, screenPosition[2] + 1.85)
+            : isDolbyVeil
+              ? frontZ + 2.98
+              : isKakatiyaDolby
+                ? Math.max(frontZ + 0.4, screenPosition[2] + 1.25)
+                : Math.max(frontZ + 0.35, screenPosition[2] + 0.45);
+          const apronEndZ = firstRowZ - rowSpacing * 0.52 - 0.12;
+          const apronDepth = apronEndZ - apronStartZ;
+          if (apronDepth < 1.1) return null;
+          const apronY = isWetBasalt ? 0.02 : 0.005;
+          const reflectivity = isWetBasalt
+            ? 0.46
+            : isPolishedConcrete
+              ? 0.38
+              : isLuxuryMarble
+                ? 0.34
+                : 0.22;
+          const roughBlur = isWetBasalt ? 0.0045 : isPolishedConcrete ? 0.0075 : 0.0065;
+          const tintColor = isWetBasalt
+            ? '#c4ddd9'
+            : isPolishedConcrete
+              ? '#ced6e4'
+              : '#dce4f2';
+          return (
+            <PlanarFloorReflector
+              width={Math.max(4, W - 0.7)}
+              depth={apronDepth}
+              position={[0, apronY, (apronStartZ + apronEndZ) * 0.5]}
+              reflectivity={reflectivity}
+              roughBlur={roughBlur}
+              tintColor={tintColor}
+              textureSize={512}
+            />
+          );
+        })()}
 
       {/* Stepped Seating Tiers + Aluminum Stair Nosing + Micro Step LEDs + Row Badges */}
       {tiers.map((tier) => (

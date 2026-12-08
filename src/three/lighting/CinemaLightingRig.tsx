@@ -1,9 +1,10 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { AuditoriumLightingPreset, FourDxWallLedTheme, ShowState, TheaterConfiguration } from '../../types/cinema';
@@ -58,6 +59,12 @@ export const CinemaLightingRig: React.FC<CinemaLightingRigProps> = ({
   const wallFillRightRef = useRef<THREE.DirectionalLight>(null);
   const screenGlowRef = useRef<THREE.PointLight>(null);
   const screenHallBounceRef = useRef<THREE.PointLight>(null);
+  const houseSpotRef = useRef<THREE.SpotLight>(null);
+  const houseSpotTarget = useMemo(() => {
+    const obj = new THREE.Object3D();
+    obj.position.set(0, 1.4, -auditoriumLength * 0.08);
+    return obj;
+  }, [auditoriumLength]);
 
   const lightFactorRef = useRef(1);
 
@@ -73,6 +80,12 @@ export const CinemaLightingRig: React.FC<CinemaLightingRigProps> = ({
       pmrem.dispose();
     };
   }, [gl, scene, isBeach]);
+
+  useEffect(() => {
+    if (houseSpotRef.current) {
+      houseSpotRef.current.target = houseSpotTarget;
+    }
+  }, [houseSpotTarget]);
 
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.25);
@@ -244,6 +257,18 @@ export const CinemaLightingRig: React.FC<CinemaLightingRigProps> = ({
         dt,
       );
     }
+
+    // Soft overhead architectural spot pool casting crisp micro-shadows during house-lights-up
+    if (houseSpotRef.current) {
+      const targetSpot = !isBeach && !isSoftwareGl ? f * (14.0 + lightingProfile.mainOpenIntensity * 8.0) : 0;
+      houseSpotRef.current.intensity = THREE.MathUtils.damp(
+        houseSpotRef.current.intensity,
+        targetSpot,
+        3.2,
+        dt,
+      );
+      houseSpotTarget.updateMatrixWorld();
+    }
   });
 
   const bgColor = isBioluminescentBeach
@@ -350,16 +375,48 @@ export const CinemaLightingRig: React.FC<CinemaLightingRigProps> = ({
         distance={auditoriumLength * 1.3}
         decay={1.8}
       />
+
+      {/* Overhead Soft Shadow-Casting Spot Pool for House-Lights-Up Architectural Micro-Shadows */}
+      {!isBeach && !isSoftwareGl && (
+        <>
+          <primitive object={houseSpotTarget} />
+          <spotLight
+            ref={houseSpotRef}
+            position={[0, Math.max(4.5, auditoriumHeight - 0.55), auditoriumLength * 0.14]}
+            color={lightingProfile.wallColor}
+            intensity={18}
+            distance={auditoriumLength * 1.4}
+            angle={0.92}
+            penumbra={0.72}
+            decay={1.45}
+            castShadow={!isFullscreen}
+            shadow-mapSize-width={1024}
+            shadow-mapSize-height={1024}
+            shadow-bias={-0.0004}
+            shadow-normalBias={0.025}
+          />
+        </>
+      )}
     </>
   );
 };
 
-export const BioluminescentBloomComposer: React.FC = () => {
+interface CinemaPostProcessingComposerProps {
+  mode: 'bioluminescent' | 'indoor';
+  enableAo?: boolean;
+}
+
+export const CinemaPostProcessingComposer: React.FC<CinemaPostProcessingComposerProps> = ({
+  mode,
+  enableAo = false,
+}) => {
   const { gl, scene, camera, size } = useThree();
   const composerRef = useRef<{
     composer: EffectComposer;
     rt: THREE.WebGLRenderTarget;
-    bloomPass: UnrealBloomPass;
+    bloomPass: UnrealBloomPass | null;
+    gtaoPass: GTAOPass | null;
+    outputPass: OutputPass;
   } | null>(null);
 
   useEffect(() => {
@@ -377,39 +434,108 @@ export const BioluminescentBloomComposer: React.FC = () => {
     composer.setSize(size.width, size.height);
 
     const renderPass = new RenderPass(scene, camera);
-    const bloomPass = new UnrealBloomPass(
-      new THREE.Vector2(w, h),
-      0.3, // strength
-      0.34, // radius
-      2.18, // threshold (strictly above inverse-ACES screen ceiling <= 2.11)
-    );
-    const outputPass = new OutputPass();
-
     composer.addPass(renderPass);
-    composer.addPass(bloomPass);
+
+    let gtaoPass: GTAOPass | null = null;
+    if (enableAo && mode === 'indoor') {
+      const aoW = Math.max(256, Math.floor(w * 0.65));
+      const aoH = Math.max(256, Math.floor(h * 0.65));
+      gtaoPass = new GTAOPass(scene, camera, aoW, aoH);
+      gtaoPass.output = GTAOPass.OUTPUT.Default;
+      gtaoPass.blendIntensity = 0.44;
+      gtaoPass.updateGtaoMaterial({
+        radius: 0.46,
+        distanceExponent: 1.55,
+        thickness: 0.95,
+        distanceFallOff: 0.92,
+        scale: 1.15,
+        samples: 10,
+      });
+      gtaoPass.updatePdMaterial({
+        lumaPhi: 10,
+        depthPhi: 2,
+        normalPhi: 3,
+        radius: 4,
+        rings: 2,
+        samples: 8,
+      });
+
+      // Prevent transparent volumetric beams, reflectors & billboards from casting solid AO shadows
+      const baseGtao = gtaoPass as GTAOPass & {
+        _visibilityCache: THREE.Object3D[];
+        _overrideVisibility: () => void;
+      };
+      baseGtao._overrideVisibility = function () {
+        const cache = this._visibilityCache;
+        scene.traverse((object: THREE.Object3D) => {
+          if (!object.visible) return;
+          const asMesh = object as THREE.Mesh & { isPoints?: boolean; isLine?: boolean; isLine2?: boolean; isReflector?: boolean };
+          let hideForAo = Boolean(
+            asMesh.isPoints ||
+              asMesh.isLine ||
+              asMesh.isLine2 ||
+              asMesh.isReflector ||
+              object.userData?.noAo,
+          );
+          if (!hideForAo && asMesh.isMesh && asMesh.material) {
+            const mat = Array.isArray(asMesh.material) ? asMesh.material[0] : asMesh.material;
+            if (mat && (mat.depthWrite === false || mat.blending === THREE.AdditiveBlending)) {
+              hideForAo = true;
+            }
+          }
+          if (hideForAo) {
+            object.visible = false;
+            cache.push(object);
+          }
+        });
+      };
+
+      composer.addPass(gtaoPass);
+    }
+
+    const bloomPass =
+      mode === 'bioluminescent'
+        ? new UnrealBloomPass(
+            new THREE.Vector2(w, h),
+            0.3, // delicate crisp glow strictly on bioluminescent highlights without screen halo
+            0.34,
+            2.18, // strictly above inverse-ACES screen ceiling <= 2.11
+          )
+        : null;
+
+    if (bloomPass) {
+      composer.addPass(bloomPass);
+    }
+
+    const outputPass = new OutputPass();
     composer.addPass(outputPass);
 
-    composerRef.current = { composer, rt, bloomPass };
+    composerRef.current = { composer, rt, bloomPass, gtaoPass, outputPass };
 
     return () => {
       composerRef.current = null;
+      gtaoPass?.dispose();
+      bloomPass?.dispose();
+      outputPass.dispose();
       composer.dispose();
       rt.dispose();
     };
-    // Build once per renderer/scene/camera instance; resize handled below
+    // Build once per mode/AO toggle/renderer/scene/camera instance; resize handled below
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gl, scene, camera]);
+  }, [gl, scene, camera, mode, enableAo]);
 
   useEffect(() => {
     const entry = composerRef.current;
     if (!entry) return;
     const dpr = gl.getPixelRatio();
+    const w = Math.max(1, Math.floor(size.width * dpr));
+    const h = Math.max(1, Math.floor(size.height * dpr));
     entry.composer.setPixelRatio(dpr);
     entry.composer.setSize(size.width, size.height);
-    entry.bloomPass.resolution.set(
-      Math.max(1, Math.floor(size.width * dpr)),
-      Math.max(1, Math.floor(size.height * dpr)),
-    );
+    entry.bloomPass?.resolution.set(w, h);
+    if (entry.gtaoPass) {
+      entry.gtaoPass.setSize(Math.max(256, Math.floor(w * 0.65)), Math.max(256, Math.floor(h * 0.65)));
+    }
   }, [gl, size.width, size.height]);
 
   useFrame(() => {
@@ -418,3 +544,8 @@ export const BioluminescentBloomComposer: React.FC = () => {
 
   return null;
 };
+
+export const BioluminescentBloomComposer: React.FC = () => (
+  <CinemaPostProcessingComposer mode="bioluminescent" enableAo={false} />
+);
+

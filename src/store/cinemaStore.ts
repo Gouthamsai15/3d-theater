@@ -35,6 +35,7 @@ interface StoredPreferences {
   audioSettings: AudioSettings;
   fourDxSettings: FourDxSettings;
   screenReflectionBrightness: number;
+  ambientWingsFallback: boolean;
 }
 
 function loadSavedPreferences(): Partial<StoredPreferences> {
@@ -108,6 +109,7 @@ export interface CinemaStoreState {
   audioSettings: AudioSettings;
   fourDxSettings: FourDxSettings;
   screenReflectionBrightness: number;
+  ambientWingsFallback: boolean;
 
   recoveryNotice: string | null;
   isSettingsOpen: boolean;
@@ -137,6 +139,7 @@ export interface CinemaStoreState {
   updateAudioSettings: (partial: Partial<AudioSettings>) => void;
   updateFourDxSettings: (partial: Partial<FourDxSettings>) => void;
   setScreenReflectionBrightness: (value: number) => void;
+  setAmbientWingsFallback: (enabled: boolean) => void;
   setSettingsOpen: (open: boolean) => void;
   dismissRecoveryNotice: () => void;
 
@@ -169,6 +172,7 @@ export const useCinemaStore = create<CinemaStoreState>((set, get) => ({
     typeof savedPrefs.screenReflectionBrightness === 'number'
       ? Math.max(0, Math.min(2, savedPrefs.screenReflectionBrightness))
       : 1.0,
+  ambientWingsFallback: savedPrefs.ambientWingsFallback ?? true,
 
   recoveryNotice: null,
   isSettingsOpen: false,
@@ -379,6 +383,7 @@ export const useCinemaStore = create<CinemaStoreState>((set, get) => ({
       audioSettings: state.audioSettings,
       fourDxSettings: state.fourDxSettings,
       screenReflectionBrightness: state.screenReflectionBrightness,
+      ambientWingsFallback: state.ambientWingsFallback,
     });
   },
 
@@ -391,6 +396,7 @@ export const useCinemaStore = create<CinemaStoreState>((set, get) => ({
       audioSettings: nextAudio,
       fourDxSettings: state.fourDxSettings,
       screenReflectionBrightness: state.screenReflectionBrightness,
+      ambientWingsFallback: state.ambientWingsFallback,
     });
   },
 
@@ -403,6 +409,7 @@ export const useCinemaStore = create<CinemaStoreState>((set, get) => ({
       audioSettings: state.audioSettings,
       fourDxSettings: next4dx,
       screenReflectionBrightness: state.screenReflectionBrightness,
+      ambientWingsFallback: state.ambientWingsFallback,
     });
   },
 
@@ -415,6 +422,19 @@ export const useCinemaStore = create<CinemaStoreState>((set, get) => ({
       audioSettings: state.audioSettings,
       fourDxSettings: state.fourDxSettings,
       screenReflectionBrightness: clamped,
+      ambientWingsFallback: state.ambientWingsFallback,
+    });
+  },
+
+  setAmbientWingsFallback: (ambientWingsFallback) => {
+    set({ ambientWingsFallback });
+    const state = get();
+    persistPreferences({
+      graphicsQuality: state.graphicsQuality,
+      audioSettings: state.audioSettings,
+      fourDxSettings: state.fourDxSettings,
+      screenReflectionBrightness: state.screenReflectionBrightness,
+      ambientWingsFallback,
     });
   },
 

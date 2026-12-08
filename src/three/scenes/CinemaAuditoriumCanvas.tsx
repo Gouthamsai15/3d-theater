@@ -24,8 +24,8 @@ import {
   FourDxLiveTelemetry,
 } from '../models/fourDxTelemetry';
 import {
-  BioluminescentBloomComposer,
   CinemaLightingRig,
+  CinemaPostProcessingComposer,
 } from '../lighting/CinemaLightingRig';
 import { createScreenBounceUniforms } from '../lighting/screenBounceShader';
 import { FirstPersonCameraRig, WalkDoorHudState } from '../cameras/FirstPersonCameraRig';
@@ -62,6 +62,7 @@ interface CinemaAuditoriumCanvasProps {
   fourDxSettings: FourDxSettings;
   audioSettings: AudioSettings;
   screenReflectionBrightness?: number;
+  ambientWingsFallback?: boolean;
   entranceComplete: boolean;
   onEntranceComplete: () => void;
   resetViewSignal: number;
@@ -97,6 +98,7 @@ export const CinemaAuditoriumCanvas: React.FC<CinemaAuditoriumCanvasProps> = Rea
   fourDxSettings,
   audioSettings,
   screenReflectionBrightness = 1,
+  ambientWingsFallback = true,
   entranceComplete,
   onEntranceComplete,
   resetViewSignal,
@@ -233,6 +235,17 @@ export const CinemaAuditoriumCanvas: React.FC<CinemaAuditoriumCanvasProps> = Rea
       ? fourDxSettings.cameraMotionIntensity
       : 0;
   const fourDxActive = Boolean(config.supports4dxEffects && fourDxSettings.enabled);
+  const useBioBloom =
+    config.theaterId === 'beach_bioluminescent' &&
+    !webglInfo.isSoftwareGl &&
+    graphicsQuality !== 'low';
+  const useContactAo =
+    config.categoryId !== 'beach' &&
+    !webglInfo.isSoftwareGl &&
+    graphicsQuality === 'high' &&
+    !isMobile &&
+    !isFullscreen;
+  const usePostComposer = useBioBloom || useContactAo;
 
   return (
     <div className="relative z-[1] h-full w-full touch-none select-none bg-[#030305]">
@@ -341,6 +354,8 @@ export const CinemaAuditoriumCanvas: React.FC<CinemaAuditoriumCanvasProps> = Rea
             isPaused={isPaused}
             isFullscreen={isFullscreen}
             isSoftwareGl={webglInfo.isSoftwareGl || graphicsQuality === 'low'}
+            hdrBloomActive={usePostComposer}
+            ambientWingsFallback={ambientWingsFallback}
             screenBrightnessRef={screenBrightnessRef}
             screenBounceRef={screenBounceRef}
             screenBounceUniforms={screenBounceUniforms}
@@ -398,11 +413,12 @@ export const CinemaAuditoriumCanvas: React.FC<CinemaAuditoriumCanvasProps> = Rea
           />
         )}
 
-        {config.theaterId === 'beach_bioluminescent' &&
-          !webglInfo.isSoftwareGl &&
-          graphicsQuality !== 'low' && (
-            <BioluminescentBloomComposer />
-          )}
+        {usePostComposer && (
+          <CinemaPostProcessingComposer
+            mode={useBioBloom ? 'bioluminescent' : 'indoor'}
+            enableAo={useContactAo}
+          />
+        )}
       </Canvas>
     </div>
   );

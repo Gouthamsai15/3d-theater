@@ -280,8 +280,8 @@ export const FourDxEffectsRig: React.FC<FourDxEffectsRigProps> = ({
             float vFade = smoothstep(0.0, 0.16, vUv.y) * smoothstep(1.0, 0.25, vUv.y);
             float shape = tongue * vFade;
 
-            vec3 coreCol = vec3(1.0, 0.88, 0.42);
-            vec3 midCol = vec3(1.0, 0.38, 0.06);
+            vec3 coreCol = vec3(1.25, 0.92, 0.45);
+            vec3 midCol = vec3(1.0, 0.42, 0.08);
             vec3 outerCol = vec3(0.75, 0.11, 0.02);
             vec3 col = mix(outerCol, midCol, smoothstep(0.15, 0.6, shape));
             col = mix(col, coreCol, smoothstep(0.62, 0.95, shape) * (1.0 - vUv.y * 0.6));

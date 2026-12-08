@@ -79,6 +79,8 @@ export const VirtualCinemaPage: React.FC = () => {
     updateFourDxSettings,
     screenReflectionBrightness,
     setScreenReflectionBrightness,
+    ambientWingsFallback,
+    setAmbientWingsFallback,
     screenFraming,
     setScreenFraming,
     resetShowSession,
@@ -1410,6 +1412,7 @@ export const VirtualCinemaPage: React.FC = () => {
         fourDxSettings={fourDxSettings}
         audioSettings={audioSettings}
         screenReflectionBrightness={screenReflectionBrightness}
+        ambientWingsFallback={ambientWingsFallback}
         entranceComplete={entranceComplete}
         onEntranceComplete={handleEntranceComplete}
         resetViewSignal={resetViewSignal}
@@ -1972,11 +1975,11 @@ export const VirtualCinemaPage: React.FC = () => {
             effectiveHudVisible ? 'opacity-100' : 'opacity-0 pointer-events-none'
           }`}
         >
-          {/* Audio & Screen Reflection Mixer Popover */}
+          {/* Audio & Lighting Mixer Popover */}
           {showMixerPopover && (
             <div className="mb-2 ml-auto w-full sm:w-80 rounded-xl border border-white/15 bg-[#0B0C10]/96 p-4 space-y-3 text-xs">
               <div className="flex items-center justify-between border-b border-white/10 pb-2">
-                <span className="font-semibold text-[#F4F1EA]">Audio &amp; Visual Mixer</span>
+                <span className="font-semibold text-[#F4F1EA]">Audio Mixer</span>
                 <button
                   type="button"
                   onClick={() => setShowMixerPopover(false)}
@@ -2059,6 +2062,18 @@ export const VirtualCinemaPage: React.FC = () => {
                   className="h-4 w-4 accent-[#D4AF37]"
                 />
               </label>
+              {(selectedTheaterConfig.supportsIcePanels ||
+                selectedTheaterConfig.supportsScreenX) && (
+                <label className="flex items-center justify-between border-t border-white/10 pt-2.5 text-xs text-neutral-300 cursor-pointer">
+                  <span>Ambient Side Wing Reactivity</span>
+                  <input
+                    type="checkbox"
+                    checked={ambientWingsFallback}
+                    onChange={(e) => setAmbientWingsFallback(e.target.checked)}
+                    className="h-4 w-4 accent-[#D4AF37]"
+                  />
+                </label>
+              )}
             </div>
           )}
 
@@ -2324,7 +2339,7 @@ export const VirtualCinemaPage: React.FC = () => {
                     setShowMixerPopover((v) => !v);
                     setShow4dxPopover(false);
                   }}
-                  title="Audio & Visual Mixer"
+                  title="Audio Mixer"
                   aria-label="Open audio mixer"
                   className="flex h-6 w-6 sm:h-9 sm:w-9 items-center justify-center rounded sm:rounded-md border border-white/10 text-neutral-300 hover:text-white cursor-pointer"
                 >

@@ -46,6 +46,8 @@ interface CinemaScreenProps {
   isPaused?: boolean;
   isFullscreen?: boolean;
   isSoftwareGl?: boolean;
+  hdrBloomActive?: boolean;
+  ambientWingsFallback?: boolean;
   screenBrightnessRef: React.MutableRefObject<number>;
   screenBounceRef?: React.MutableRefObject<ScreenBounceSample>;
   screenBounceUniforms?: ScreenBounceUniforms;
@@ -123,17 +125,42 @@ function buildCurvedScreenGeometry(
   return geom;
 }
 
+export function computeCurvedScreenPoint(
+  uMesh: number,
+  vMesh: number,
+  width: number,
+  height: number,
+  arcAngle: number,
+  verticalArcAngle = 0,
+): [number, number, number] {
+  const hasHoriz = arcAngle > 0.01;
+  const hasVert = verticalArcAngle > 0.01;
+  const radiusX = hasHoriz ? width / arcAngle : 0;
+  const radiusY = hasVert ? height / verticalArcAngle : 0;
+  const phi = hasVert ? (vMesh - 0.5) * verticalArcAngle : 0;
+  const y = hasVert ? Math.sin(phi) * radiusY : (vMesh - 0.5) * height;
+  const zY = hasVert ? radiusY - Math.cos(phi) * radiusY : 0;
+  const theta = hasHoriz ? (uMesh - 0.5) * arcAngle : 0;
+  const x = hasHoriz ? Math.sin(theta) * radiusX : (uMesh - 0.5) * width;
+  const zX = hasHoriz ? radiusX - Math.cos(theta) * radiusX : 0;
+  return [x, y, zX + zY];
+}
+
 /**
- * Builds a realistic 3D rectangular volumetric projector beam frustum from the
- * projection booth lens directly to the four edges of the cinema screen.
+ * Builds a realistic 3D volumetric projector beam frustum from the projection
+ * booth lens directly to the exact curved perimeter of the cinema screen.
  * Each vertex carries the corresponding screen UV so the volumetric rays match
- * the exact real-time video frame with zero randomness.
+ * the real-time video frame and hug curved IMAX / Dolby / ScreenX screens edge-to-edge.
  */
 function buildProjectorFrustumGeometry(
   lensPos: [number, number, number],
   screenPos: [number, number, number],
-  screenWidth: number,
-  screenHeight: number,
+  baseScreenWidth: number,
+  baseScreenHeight: number,
+  activeScaleX: number,
+  activeScaleY: number,
+  arcAngle: number,
+  verticalArcAngle = 0,
   innerScale = 1.0,
   baseLensHalfW = 0.19,
   baseLensHalfH = 0.11,
@@ -146,8 +173,6 @@ function buildProjectorFrustumGeometry(
 
   const lensHalfW = baseLensHalfW * innerScale;
   const lensHalfH = baseLensHalfH * innerScale;
-  const scrHalfW = (screenWidth * 0.5) * innerScale;
-  const scrHalfH = (screenHeight * 0.5) * innerScale;
 
   // 4 corners in CCW order looking from audience toward screen:
   // 0: Bottom-Left (u=0,v=0), 1: Bottom-Right (u=1,v=0), 2: Top-Right (u=1,v=1), 3: Top-Left (u=0,v=1)
@@ -159,7 +184,7 @@ function buildProjectorFrustumGeometry(
   ];
 
   const lengthSegs = 8;
-  const sideSubdivs = 4;
+  const sideSubdivs = arcAngle > 0.01 || verticalArcAngle > 0.01 ? 16 : 4;
 
   // Build 4 smooth frustum side panels (Bottom, Right, Top, Left)
   for (let side = 0; side < 4; side++) {
@@ -180,9 +205,19 @@ function buildProjectorFrustumGeometry(
         const ly = lensPos[1] + sySign * lensHalfH;
         const lz = lensPos[2];
 
-        const fx = screenPos[0] + sxSign * scrHalfW;
-        const fy = screenPos[1] + sySign * scrHalfH;
-        const fz = screenPos[2] + 0.04;
+        const uMesh = 0.5 + sxSign * 0.5 * activeScaleX * innerScale;
+        const vMesh = 0.5 + sySign * 0.5 * activeScaleY * innerScale;
+        const [px, py, pz] = computeCurvedScreenPoint(
+          uMesh,
+          vMesh,
+          baseScreenWidth,
+          baseScreenHeight,
+          arcAngle,
+          verticalArcAngle,
+        );
+        const fx = screenPos[0] + px;
+        const fy = screenPos[1] + py;
+        const fz = screenPos[2] + 0.032 + pz;
 
         positions.push(
           THREE.MathUtils.lerp(lx, fx, t),
@@ -226,6 +261,8 @@ export const CinemaScreen: React.FC<CinemaScreenProps> = ({
   isPaused = false,
   isFullscreen = false,
   isSoftwareGl = false,
+  hdrBloomActive,
+  ambientWingsFallback = true,
   screenBrightnessRef,
   screenBounceRef,
   screenBounceUniforms,
@@ -755,18 +792,23 @@ export const CinemaScreen: React.FC<CinemaScreenProps> = ({
     };
   }, [screenFraming, safeVideoAspect, screenAspect, isScreenX, effectiveScreenWidth]);
 
-  // Dual volumetric frustum geometries (supports Dual-Laser IMAX/Dolby twin optics + single laser rigs)
+  // Dual volumetric frustum geometries aligned to exact curved screen geometry
   const indoorBeamAssets = useMemo(() => {
     if (isBeach) return null;
     const lensHalfW = isDualLaser ? 0.14 : 0.18;
     const lensHalfH = isDualLaser ? 0.09 : 0.11;
+    const activeScaleX = scaleX * screenXFitRatio;
     const frustums = indoorLensOrigins.map((origin) => ({
       origin,
       outerGeo: buildProjectorFrustumGeometry(
         origin,
         screenPosition,
-        effectiveScreenWidth * scaleX,
-        screenHeight * scaleY,
+        effectiveScreenWidth,
+        screenHeight,
+        activeScaleX,
+        scaleY,
+        screenCurvature,
+        verticalCurvature,
         1.0,
         lensHalfW,
         lensHalfH,
@@ -774,8 +816,12 @@ export const CinemaScreen: React.FC<CinemaScreenProps> = ({
       innerGeo: buildProjectorFrustumGeometry(
         origin,
         screenPosition,
-        effectiveScreenWidth * scaleX,
-        screenHeight * scaleY,
+        effectiveScreenWidth,
+        screenHeight,
+        activeScaleX,
+        scaleY,
+        screenCurvature,
+        verticalCurvature,
         0.62,
         lensHalfW,
         lensHalfH,
@@ -791,6 +837,9 @@ export const CinemaScreen: React.FC<CinemaScreenProps> = ({
     screenHeight,
     scaleX,
     scaleY,
+    screenXFitRatio,
+    screenCurvature,
+    verticalCurvature,
   ]);
 
   const createBeamMaterial = (edgePow: number) =>
@@ -960,8 +1009,12 @@ export const CinemaScreen: React.FC<CinemaScreenProps> = ({
       outerGeo: buildProjectorFrustumGeometry(
         origin,
         screenPosition,
-        effectiveScreenWidth * scaleX,
-        screenHeight * scaleY,
+        effectiveScreenWidth,
+        screenHeight,
+        scaleX,
+        scaleY,
+        screenCurvature,
+        verticalCurvature,
         1.0,
         0.072,
         0.05,
@@ -969,8 +1022,12 @@ export const CinemaScreen: React.FC<CinemaScreenProps> = ({
       innerGeo: buildProjectorFrustumGeometry(
         origin,
         screenPosition,
-        effectiveScreenWidth * scaleX,
-        screenHeight * scaleY,
+        effectiveScreenWidth,
+        screenHeight,
+        scaleX,
+        scaleY,
+        screenCurvature,
+        verticalCurvature,
         0.64,
         0.072,
         0.05,
@@ -986,6 +1043,8 @@ export const CinemaScreen: React.FC<CinemaScreenProps> = ({
     screenHeight,
     scaleX,
     scaleY,
+    screenCurvature,
+    verticalCurvature,
   ]);
 
   const beachOuterBeamMaterial = useMemo(() => {
@@ -1033,7 +1092,10 @@ export const CinemaScreen: React.FC<CinemaScreenProps> = ({
     return dir.normalize();
   }, [isBeach, beachLensOrigins, indoorLensOrigins, screenPosition]);
 
-  // Unified cinema projection shader (exact sRGB decode + optical lens uniformity + optional inverse-ACES HDR calibration)
+  const resolvedHdrBloom =
+    hdrBloomActive !== undefined ? hdrBloomActive : isBioluminescentBeach && !isSoftwareGl;
+
+  // Unified cinema projection shader (exact sRGB decode + ScreenX smooth wrap + optional inverse-ACES HDR for composer OutputPass)
   const screenShaderMaterial = useMemo(() => {
     const mat = new THREE.ShaderMaterial({
       uniforms: {
@@ -1045,7 +1107,7 @@ export const CinemaScreen: React.FC<CinemaScreenProps> = ({
         uIsVideo: { value: 0 },
         uScreenXFitRatio: { value: 1.0 },
         uScreenXFrontWidth: { value: effectiveScreenWidth },
-        uHdrBloomMode: { value: isBioluminescentBeach && !isSoftwareGl ? 1.0 : 0.0 },
+        uHdrBloomMode: { value: resolvedHdrBloom ? 1.0 : 0.0 },
         uToneMappingExposure: { value: 1.05 },
         uSilverMicroPerf: { value: isReference400Imax ? 1.0 : 0.0 },
       },
@@ -1106,11 +1168,6 @@ export const CinemaScreen: React.FC<CinemaScreenProps> = ({
           return m <= 1.0 ? m : 2.0 - m;
         }
 
-        vec3 sampleScreenXWing(float rawU, float rawV) {
-          vec2 safeUv = vec2(clamp(mirrorCoord(rawU), 0.001, 0.999), clamp(rawV, 0.001, 0.999));
-          return srgbToLinear(texture2D(uMap, safeUv).rgb);
-        }
-
         void main() {
           vec3 linearRgb;
           if (uIsVideo > 0.5 && uScreenXFitRatio < 0.999) {
@@ -1119,7 +1176,8 @@ export const CinemaScreen: React.FC<CinemaScreenProps> = ({
             if (abs(dx) <= halfFit) {
               float centerU = 0.5 + dx / uScreenXFitRatio;
               vec2 mappedUv = vec2(centerU, vUv.y) * uRepeat + uOffset;
-              linearRgb = srgbToLinear(texture2D(uMap, mappedUv).rgb);
+              vec4 tex = texture2D(uMap, clamp(mappedUv, 0.001, 0.999));
+              linearRgb = srgbToLinear(tex.rgb);
             } else {
               float wingMeters = (abs(dx) - halfFit) * uScreenXFrontWidth;
               float nativeWidth = max(uScreenXFrontWidth * uScreenXFitRatio, 1.0);
@@ -1130,7 +1188,9 @@ export const CinemaScreen: React.FC<CinemaScreenProps> = ({
                 ? (uOffset.x - panDist * uRepeat.x)
                 : (uOffset.x + uRepeat.x + panDist * uRepeat.x);
               float rawV = vUv.y * uRepeat.y + uOffset.y;
-              linearRgb = sampleScreenXWing(rawU, rawV);
+              vec2 safeUv = vec2(clamp(mirrorCoord(rawU), 0.001, 0.999), clamp(rawV, 0.001, 0.999));
+              vec4 tex = texture2D(uMap, safeUv);
+              linearRgb = srgbToLinear(tex.rgb);
             }
           } else if (uIsVideo > 0.5 && (uFitScale.x < 0.999 || uFitScale.y < 0.999)) {
             vec2 fitUv = (vUv - 0.5) / max(uFitScale, vec2(0.01)) + 0.5;
@@ -1138,7 +1198,8 @@ export const CinemaScreen: React.FC<CinemaScreenProps> = ({
               linearRgb = vec3(0.001);
             } else {
               vec2 mappedUv = fitUv * uRepeat + uOffset;
-              linearRgb = srgbToLinear(texture2D(uMap, clamp(mappedUv, 0.001, 0.999)).rgb);
+              vec4 tex = texture2D(uMap, mappedUv);
+              linearRgb = srgbToLinear(tex.rgb);
             }
           } else {
             vec2 mappedUv = vUv * uRepeat + uOffset;
@@ -1161,7 +1222,7 @@ export const CinemaScreen: React.FC<CinemaScreenProps> = ({
 
           vec3 finalCol = linearRgb * uBrightness * projectorFalloff * silverGain;
           if (uHdrBloomMode > 0.5) {
-            // Convert target sRGB appearance through inverse ACES so OutputPass reproduces exact cinema image with zero bloom halo
+            // Convert target sRGB appearance through inverse ACES so OutputPass reproduces exact cinema image
             vec3 desiredSrgb = linearToSrgb(finalCol);
             gl_FragColor = vec4(inverseACESFilmic(desiredSrgb), 1.0);
           } else {
@@ -1173,7 +1234,7 @@ export const CinemaScreen: React.FC<CinemaScreenProps> = ({
     });
     shaderMatRef.current = mat;
     return mat;
-  }, [standbyTexture, effectiveScreenWidth, isBioluminescentBeach, isSoftwareGl, isReference400Imax]);
+  }, [standbyTexture, effectiveScreenWidth, resolvedHdrBloom, isReference400Imax]);
 
   useEffect(() => {
     return () => {
@@ -1518,8 +1579,7 @@ export const CinemaScreen: React.FC<CinemaScreenProps> = ({
       shaderMatRef.current.uniforms.uIsVideo.value = isVideo ? 1.0 : 0.0;
       shaderMatRef.current.uniforms.uScreenXFitRatio.value = isVideo ? screenXFitRatio : 1.0;
       shaderMatRef.current.uniforms.uScreenXFrontWidth.value = effectiveScreenWidth;
-      shaderMatRef.current.uniforms.uHdrBloomMode.value =
-        isBioluminescentBeach && !isSoftwareGl ? 1.0 : 0.0;
+      shaderMatRef.current.uniforms.uHdrBloomMode.value = resolvedHdrBloom ? 1.0 : 0.0;
       shaderMatRef.current.uniforms.uSilverMicroPerf.value = isReference400Imax ? 1.0 : 0.0;
       shaderMatRef.current.uniforms.uRepeat.value.set(
         isVideo ? uvRepeatX : 1,
@@ -1809,6 +1869,7 @@ export const CinemaScreen: React.FC<CinemaScreenProps> = ({
           standbyTexture={standbyTexture}
           isVideoRef={isVideoActiveRef}
           screenBrightnessRef={screenBrightnessRef}
+          screenBounceRef={screenBounceRef}
           uvRepeatRef={uvRepeatRef}
           uvOffsetRef={uvOffsetRef}
           scaleYRef={scaleYRef}
@@ -1817,6 +1878,8 @@ export const CinemaScreen: React.FC<CinemaScreenProps> = ({
           fitRatioRef={fitRatioRef}
           lightFactor={lightFactor}
           showState={showState}
+          isPaused={isPaused}
+          ambientFallbackEnabled={ambientWingsFallback}
         />
       )}
 
@@ -1830,6 +1893,8 @@ export const CinemaScreen: React.FC<CinemaScreenProps> = ({
           isVideoRef={isVideoActiveRef}
           lightFactor={lightFactor}
           screenReflectionBrightness={screenReflectionBrightness}
+          screenBounceRef={screenBounceRef}
+          ambientFallbackEnabled={ambientWingsFallback}
         />
       )}
 

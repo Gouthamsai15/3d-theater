@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { ShowState, TheaterConfiguration } from '../../types/cinema';
 import { createScreenXSideStandbyTexture } from '../materials/proceduralTextures';
+import type { ScreenBounceSample } from './CinemaScreen';
 
 interface ScreenXSideWallsProps {
   config: TheaterConfiguration;
@@ -10,6 +11,7 @@ interface ScreenXSideWallsProps {
   standbyTexture: THREE.Texture;
   isVideoRef: React.MutableRefObject<boolean>;
   screenBrightnessRef: React.MutableRefObject<number>;
+  screenBounceRef?: React.MutableRefObject<ScreenBounceSample>;
   uvRepeatRef: React.MutableRefObject<{ x: number; y: number }>;
   uvOffsetRef: React.MutableRefObject<{ x: number; y: number }>;
   scaleYRef: React.MutableRefObject<number>;
@@ -18,6 +20,8 @@ interface ScreenXSideWallsProps {
   fitRatioRef: React.MutableRefObject<number>;
   lightFactor: number;
   showState: ShowState;
+  isPaused?: boolean;
+  ambientFallbackEnabled?: boolean;
 }
 
 interface SpinePoint {
@@ -216,6 +220,7 @@ export const ScreenXSideWalls: React.FC<ScreenXSideWallsProps> = ({
   standbyTexture,
   isVideoRef,
   screenBrightnessRef,
+  screenBounceRef,
   uvRepeatRef,
   uvOffsetRef,
   scaleYRef,
@@ -224,6 +229,8 @@ export const ScreenXSideWalls: React.FC<ScreenXSideWallsProps> = ({
   fitRatioRef,
   lightFactor,
   showState,
+  isPaused = false,
+  ambientFallbackEnabled = true,
 }) => {
   const {
     screenWidth,
@@ -255,6 +262,7 @@ export const ScreenXSideWalls: React.FC<ScreenXSideWallsProps> = ({
   const leftMatRef = useRef<THREE.ShaderMaterial | null>(null);
   const rightMatRef = useRef<THREE.ShaderMaterial | null>(null);
   const showActiveBlendRef = useRef(0);
+  const fallbackBlendRef = useRef(0);
 
   const leftSideStandbyTexture = useMemo(
     () => createScreenXSideStandbyTexture(-1, isSilverBaffles),
@@ -416,6 +424,8 @@ export const ScreenXSideWalls: React.FC<ScreenXSideWallsProps> = ({
         uFitRatio: { value: 1.0 },
         uTime: { value: 0 },
         uIsSilverMatte: { value: isSilverBaffles ? 1 : 0 },
+        uFallbackBlend: { value: 0 },
+        uBounceColor: { value: new THREE.Color(0.4, 0.62, 0.9) },
       },
       vertexShader: `
         varying vec2 vUv;
@@ -442,6 +452,8 @@ export const ScreenXSideWalls: React.FC<ScreenXSideWallsProps> = ({
         uniform float uFitRatio;
         uniform float uTime;
         uniform float uIsSilverMatte;
+        uniform float uFallbackBlend;
+        uniform vec3 uBounceColor;
 
         vec3 srgbToLinear(vec3 c) {
           vec3 lo = c / 12.92;
@@ -530,6 +542,12 @@ export const ScreenXSideWalls: React.FC<ScreenXSideWallsProps> = ({
           vec3 activeCol = mix(blackLetterbox, wingVideoCol, inFrameY);
           vec3 activeLinear = activeCol * rearLuminanceTaper * rearEdgeFade * uBrightness * perforation;
 
+          // Dynamic Fallback Peripheral Atmosphere: gentle living aurora / bounce extension when paused or narrow video
+          float driftWave = 0.5 + 0.5 * sin(uTime * 0.65 - sMeters * 0.35 + vUv.y * 2.6);
+          float verticalSilk = exp(-pow(abs(vUv.y - 0.5) / 0.36, 2.0));
+          vec3 bounceWash = uBounceColor * (0.28 + 0.28 * driftWave) * verticalSilk * rearLuminanceTaper * rearEdgeFade * perforation;
+          activeLinear = mix(activeLinear, max(activeLinear * 0.52, bounceWash), uFallbackBlend);
+
           // ------------------------------------------------------------------
           // 2. PRE-SHOW / STANDBY SIDE WALL PROJECTION OR MATTE SILVER-GREY FABRIC
           // ------------------------------------------------------------------
@@ -606,6 +624,18 @@ export const ScreenXSideWalls: React.FC<ScreenXSideWallsProps> = ({
       rightMatRef.current.uniforms.uSideStandbyMap.value = rightSideStandbyTexture;
     }
 
+    const targetFallback =
+      ambientFallbackEnabled && showState === 'SHOW_PLAYING' && isVideo
+        ? isPaused
+          ? 0.65
+          : fitRatioRef.current >= 0.985
+            ? 0.24
+            : 0.0
+        : 0.0;
+    fallbackBlendRef.current = THREE.MathUtils.damp(fallbackBlendRef.current, targetFallback, 3.6, dt);
+
+    const bounce = screenBounceRef?.current;
+
     [leftMatRef.current, rightMatRef.current].forEach((mat) => {
       if (!mat) return;
       mat.uniforms.uMap.value = tex;
@@ -621,6 +651,10 @@ export const ScreenXSideWalls: React.FC<ScreenXSideWallsProps> = ({
       mat.uniforms.uFitRatio.value = isVideo ? fitRatioRef.current : 1.0;
       mat.uniforms.uTime.value = elapsed;
       mat.uniforms.uIsSilverMatte.value = isSilverBaffles ? 1.0 : 0.0;
+      mat.uniforms.uFallbackBlend.value = fallbackBlendRef.current;
+      if (bounce) {
+        mat.uniforms.uBounceColor.value.setRGB(bounce.r, bounce.g, bounce.b);
+      }
     });
   });
 
