@@ -49,7 +49,7 @@ interface SeatModelsProps {
   onHoverSeat?: (seatId: string | null) => void;
 }
 
-interface SeatPartOffsets {
+export interface SeatPartOffsets {
   cushionWidth: number;
   cushionHeight: number;
   cushionDepth: number;
@@ -76,7 +76,7 @@ interface SeatPartOffsets {
   is4dxPod?: boolean;
 }
 
-function getSeatProportions(model: SeatModelType, widthScale = 1): SeatPartOffsets {
+export function getSeatProportions(model: SeatModelType, widthScale = 1): SeatPartOffsets {
   const s = widthScale;
   switch (model) {
     case 'charcoal_moss_rocker':

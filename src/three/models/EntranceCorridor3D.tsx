@@ -16,6 +16,7 @@ interface EntranceCorridor3DProps {
   showState: ShowState;
   lightFactor: number;
   entranceComplete: boolean;
+  corridorLit?: boolean;
   corridorStateRef: React.MutableRefObject<CorridorAnimationState>;
   onScanClick: () => void;
 }
@@ -275,6 +276,7 @@ export const EntranceCorridor3D: React.FC<EntranceCorridor3DProps> = ({
   seatId,
   lightFactor,
   entranceComplete,
+  corridorLit = false,
   corridorStateRef,
   onScanClick,
 }) => {
@@ -554,10 +556,10 @@ export const EntranceCorridor3D: React.FC<EntranceCorridor3DProps> = ({
 
   // Scale corridor cove glow gently down once the doors shut behind you inside the hall
   useEffect(() => {
-    const k = entranceComplete ? 0.35 + lightFactor * 0.45 : 1.0;
+    const k = !entranceComplete || corridorLit ? 1.0 : 0.35 + lightFactor * 0.45;
     materials.accentGlowMat.emissiveIntensity = 1.15 * k;
     materials.secondaryGlowMat.emissiveIntensity = 0.85 * k;
-  }, [entranceComplete, lightFactor, materials]);
+  }, [entranceComplete, corridorLit, lightFactor, materials]);
 
   useEffect(() => {
     if (scannerHovered && !entranceComplete) {
@@ -1071,8 +1073,8 @@ export const EntranceCorridor3D: React.FC<EntranceCorridor3DProps> = ({
 
   return (
     <group>
-      {/* Active corridor local lighting only while entrance is running */}
-      {!entranceComplete && (
+      {/* Active corridor local lighting during entrance or when door opens in Walk mode */}
+      {(!entranceComplete || corridorLit) && (
         <>
           <pointLight
             position={[theme.portalX, floorY + (isBeach ? 2.4 : 2.85), gateZ + 0.5]}

@@ -408,7 +408,7 @@ function buildBeachTactileQuadsGeo(
   return geo;
 }
 
-const OUTER_HAMMOCK_SPOTS: readonly {
+export const OUTER_HAMMOCK_SPOTS: readonly {
   x: number;
   z: number;
   yaw: number;

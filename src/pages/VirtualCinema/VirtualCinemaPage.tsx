@@ -51,6 +51,7 @@ import {
   WalkInputState,
 } from '../../types/cinema';
 import { CorridorPhase } from '../../three/models/corridorThemes';
+import { WalkDoorHudState } from '../../three/cameras/FirstPersonCameraRig';
 import {
   TheaterWalkthroughTour,
   hasCompletedTheaterTour,
@@ -127,6 +128,12 @@ export const VirtualCinemaPage: React.FC = () => {
   );
   const [tourReopenedManually, setTourReopenedManually] = useState(false);
   const [hoveredSeatId, setHoveredSeatId] = useState<string | null>(null);
+  const [gazedSeatId, setGazedSeatId] = useState<string | null>(null);
+  const [walkDoorState, setWalkDoorState] = useState<WalkDoorHudState>({
+    nearPortal: false,
+    inCorridor: false,
+    doorOpen: false,
+  });
   const [seatShiftToast, setSeatShiftToast] = useState<string | null>(null);
 
   const [resetViewSignal, setResetViewSignal] = useState(0);
@@ -963,6 +970,7 @@ export const VirtualCinemaPage: React.FC = () => {
         toastTimerRef.current = window.setTimeout(() => setSeatShiftToast(null), 2200);
       }
       setHoveredSeatId(null);
+      setGazedSeatId(null);
       setViewMode('seat');
     },
     [selectedTheaterConfig, selectedSeat, theaterSeats, selectSeat],
@@ -1008,6 +1016,8 @@ export const VirtualCinemaPage: React.FC = () => {
       walkInputRef.current.forward = 0;
       walkInputRef.current.right = 0;
       walkInputRef.current.sprint = false;
+      setGazedSeatId(null);
+      setWalkDoorState({ nearPortal: false, inCorridor: false, doorOpen: false });
     }
   }, [viewMode]);
 
@@ -1081,6 +1091,15 @@ export const VirtualCinemaPage: React.FC = () => {
         updateAudioSettings({ muted: !audioSettingsRef.current.muted });
         bumpHudActivity();
       } else if (
+        (e.code === 'KeyG' || e.code === 'Enter') &&
+        entranceComplete &&
+        viewMode === 'walk' &&
+        gazedSeatId
+      ) {
+        e.preventDefault();
+        handleSelectSeatInShow(gazedSeatId);
+        bumpHudActivity();
+      } else if (
         (e.code === 'ArrowLeft' || e.code === 'ArrowRight') &&
         showState === 'SHOW_PLAYING'
       ) {
@@ -1102,6 +1121,8 @@ export const VirtualCinemaPage: React.FC = () => {
   }, [
     showState,
     entranceComplete,
+    viewMode,
+    gazedSeatId,
     sceneReady,
     corridorPhase,
     isTourBlockingShortcuts,
@@ -1112,6 +1133,7 @@ export const VirtualCinemaPage: React.FC = () => {
     getActiveVideoEl,
     bumpHudActivity,
     handleRequestScanTicket,
+    handleSelectSeatInShow,
   ]);
 
   // Fullscreen listener: re-verify continuous smooth video & audio playback after fullscreen transitions
@@ -1372,7 +1394,7 @@ export const VirtualCinemaPage: React.FC = () => {
         config={selectedTheaterConfig}
         seats={theaterSeats}
         selectedSeat={selectedSeat}
-        hoveredSeatId={hoveredSeatId}
+        hoveredSeatId={viewMode === 'walk' ? gazedSeatId : hoveredSeatId}
         onSelectSeat={handleSelectSeatInShow}
         onHoverSeat={setHoveredSeatId}
         videoElementA={deckAEl}
@@ -1395,6 +1417,8 @@ export const VirtualCinemaPage: React.FC = () => {
         scanTicketSignal={scanTicketSignal}
         onRequestScanTicket={handleRequestScanTicket}
         onCorridorPhaseChange={setCorridorPhase}
+        onGazeSeatChange={setGazedSeatId}
+        onWalkDoorStateChange={setWalkDoorState}
         walkInputRef={walkInputRef}
         hallPreset={hallPreset}
         hallPresetSignal={hallPresetSignal}
@@ -1538,18 +1562,73 @@ export const VirtualCinemaPage: React.FC = () => {
           </div>
         )}
 
-      {/* Mid-show Interactive Seat Hover Target */}
-      {entranceComplete && hoveredSeatId && hoveredSeatId !== selectedSeat.id && (
-        <div className="pointer-events-none absolute top-24 sm:top-16 left-1/2 z-20 -translate-x-1/2 rounded-lg border border-[#38bdf8]/45 bg-[#090A0E]/92 px-3.5 py-1.5 text-[11px] sm:text-xs text-[#bae6fd] whitespace-nowrap">
-          Seat <strong className="text-white">{hoveredSeatId}</strong>
+      {/* Minimal Static Center Gaze Reticle in Walk Mode */}
+      {entranceComplete && viewMode === 'walk' && !showCompleted && (
+        <div
+          aria-hidden="true"
+          className={`pointer-events-none fixed left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-1/2 rounded-full transition-colors duration-150 ${
+            gazedSeatId
+              ? 'h-2 w-2 border border-[#38bdf8] bg-[#38bdf8]/60'
+              : 'h-1.5 w-1.5 bg-white/35'
+          }`}
+        />
+      )}
+
+      {/* Walk Mode Gaze-to-Sit Prompt */}
+      {entranceComplete && viewMode === 'walk' && gazedSeatId && !showCompleted && (
+        <div
+          onPointerDown={(e) => e.stopPropagation()}
+          className="absolute top-24 sm:top-16 left-1/2 z-20 -translate-x-1/2"
+        >
+          <button
+            type="button"
+            onClick={() => handleSelectSeatInShow(gazedSeatId)}
+            className="inline-flex items-center gap-2 rounded-lg border border-[#38bdf8]/60 bg-[#090A0E]/94 px-4 py-1.5 text-xs font-medium text-[#e0f2fe] shadow-lg hover:border-[#38bdf8] hover:bg-[#0c1a28] cursor-pointer whitespace-nowrap"
+          >
+            <Armchair className="h-3.5 w-3.5 text-[#38bdf8]" />
+            <span>
+              {gazedSeatId === selectedSeat.id ? 'Return to Seat' : 'Sit in Seat'}{' '}
+              <strong className="font-mono-tabular text-white">{gazedSeatId}</strong>
+            </span>
+            <span className="hidden sm:inline rounded bg-white/10 px-1.5 py-0.5 font-mono-tabular text-[10px] text-[#7dd3fc]">
+              G
+            </span>
+          </button>
         </div>
       )}
 
-      {seatShiftToast && !hoveredSeatId && (
-        <div className="pointer-events-none absolute top-24 sm:top-16 left-1/2 z-20 -translate-x-1/2 rounded-lg border border-[#D4AF37]/45 bg-[#090A0E]/92 px-3.5 py-1.5 text-[11px] sm:text-xs text-[#E5C158] whitespace-nowrap">
-          {seatShiftToast}
-        </div>
-      )}
+      {/* Walk Mode Rear Entrance Door / Corridor Prompt */}
+      {entranceComplete &&
+        viewMode === 'walk' &&
+        (walkDoorState.nearPortal || walkDoorState.inCorridor) &&
+        !gazedSeatId &&
+        !showCompleted && (
+          <div className="pointer-events-none absolute top-24 sm:top-16 left-1/2 z-20 -translate-x-1/2 rounded-lg border border-[#D4AF37]/45 bg-[#090A0E]/92 px-3.5 py-1.5 text-[11px] sm:text-xs text-[#E5C158] whitespace-nowrap">
+            {walkDoorState.inCorridor
+              ? walkDoorState.nearPortal
+                ? 'Doors Open · Step Forward to Re-enter Hall'
+                : 'Entrance Corridor · Walk Back Toward Doors'
+              : 'Doors Opening · Walk Out to Corridor'}
+          </div>
+        )}
+
+      {/* Mid-show Interactive Seat Hover Target (Hall View) */}
+      {entranceComplete &&
+        viewMode !== 'walk' &&
+        hoveredSeatId &&
+        hoveredSeatId !== selectedSeat.id && (
+          <div className="pointer-events-none absolute top-24 sm:top-16 left-1/2 z-20 -translate-x-1/2 rounded-lg border border-[#38bdf8]/45 bg-[#090A0E]/92 px-3.5 py-1.5 text-[11px] sm:text-xs text-[#bae6fd] whitespace-nowrap">
+            Seat <strong className="text-white">{hoveredSeatId}</strong>
+          </div>
+        )}
+
+      {seatShiftToast &&
+        !hoveredSeatId &&
+        !(viewMode === 'walk' && (gazedSeatId || walkDoorState.nearPortal || walkDoorState.inCorridor)) && (
+          <div className="pointer-events-none absolute top-24 sm:top-16 left-1/2 z-20 -translate-x-1/2 rounded-lg border border-[#D4AF37]/45 bg-[#090A0E]/92 px-3.5 py-1.5 text-[11px] sm:text-xs text-[#E5C158] whitespace-nowrap">
+            {seatShiftToast}
+          </div>
+        )}
 
       {/* Autoplay Blocked Prompt */}
       {autoplayBlocked && (
@@ -1868,7 +1947,7 @@ export const VirtualCinemaPage: React.FC = () => {
             </button>
           </div>
           <span className="hidden sm:inline-block rounded-md border border-white/10 bg-[#090A0E]/82 px-2.5 py-1 text-[10px] tracking-wide text-neutral-300">
-            WASD Move · Shift Run · Drag Look
+            WASD Move · Shift Run · Drag Look · Look at Seat + G to Sit
           </span>
         </div>
       )}

@@ -28,7 +28,8 @@ import {
   CinemaLightingRig,
 } from '../lighting/CinemaLightingRig';
 import { createScreenBounceUniforms } from '../lighting/screenBounceShader';
-import { FirstPersonCameraRig } from '../cameras/FirstPersonCameraRig';
+import { FirstPersonCameraRig, WalkDoorHudState } from '../cameras/FirstPersonCameraRig';
+import { collectCollidableMeshes } from '../cameras/theaterColliders';
 import { EntranceCorridor3D } from '../models/EntranceCorridor3D';
 import {
   CorridorAnimationState,
@@ -68,6 +69,8 @@ interface CinemaAuditoriumCanvasProps {
   scanTicketSignal: number;
   onRequestScanTicket: () => void;
   onCorridorPhaseChange?: (phase: CorridorPhase) => void;
+  onGazeSeatChange?: (seatId: string | null) => void;
+  onWalkDoorStateChange?: (state: WalkDoorHudState) => void;
   walkInputRef?: React.MutableRefObject<WalkInputState>;
   hallPreset?: PreviewCameraPreset;
   hallPresetSignal?: number;
@@ -101,6 +104,8 @@ export const CinemaAuditoriumCanvas: React.FC<CinemaAuditoriumCanvasProps> = Rea
   scanTicketSignal,
   onRequestScanTicket,
   onCorridorPhaseChange,
+  onGazeSeatChange,
+  onWalkDoorStateChange,
   walkInputRef,
   hallPreset = 'overview',
   hallPresetSignal = 0,
@@ -108,6 +113,9 @@ export const CinemaAuditoriumCanvas: React.FC<CinemaAuditoriumCanvasProps> = Rea
 }) => {
   const webglInfo = useMemo(() => detectWebGLSupport(), []);
   const corridorStateRef = useRef<CorridorAnimationState>(createInitialCorridorState());
+  const collidableGroupRef = useRef<THREE.Group | null>(null);
+  const collidableMeshesRef = useRef<THREE.Object3D[]>([]);
+  const [corridorLit, setCorridorLit] = useState(false);
   const [contextLost, setContextLost] = useState(false);
   const [lightFactor, setLightFactor] = useState(1);
   const detectAnyFullscreen = () => {
@@ -165,6 +173,14 @@ export const CinemaAuditoriumCanvas: React.FC<CinemaAuditoriumCanvasProps> = Rea
       setLightFactor((prev) => (Math.abs(prev - f) > 0.02 || f === 0 || f === 1 ? f : prev));
     }
   }, []);
+
+  // Index solid collidable meshes once scene mounts/changes (used by Hall Orbit raycasting)
+  useEffect(() => {
+    const rafId = requestAnimationFrame(() => {
+      collidableMeshesRef.current = collectCollidableMeshes(collidableGroupRef.current);
+    });
+    return () => cancelAnimationFrame(rafId);
+  }, [config.theaterId, entranceComplete, seats]);
 
   if (!webglInfo.supported) {
     return (
@@ -272,65 +288,68 @@ export const CinemaAuditoriumCanvas: React.FC<CinemaAuditoriumCanvasProps> = Rea
           screenReflectionBrightness={screenReflectionBrightness}
         />
 
-        <AuditoriumShell
-          config={config}
-          lightFactor={lightFactor}
-          isPlaying={isActivelyPlaying}
-          isShowStarted={showState === 'SHOW_STARTING' || isActivelyPlaying}
-          fourDxTelemetryRef={fourDxTelemetryRef}
-          screenBounceUniforms={screenBounceUniforms}
-          screenBounceRef={screenBounceRef}
-          isSoftwareGl={webglInfo.isSoftwareGl || graphicsQuality === 'low'}
-        />
+        <group ref={collidableGroupRef}>
+          <AuditoriumShell
+            config={config}
+            lightFactor={lightFactor}
+            isPlaying={isActivelyPlaying}
+            isShowStarted={showState === 'SHOW_STARTING' || isActivelyPlaying}
+            fourDxTelemetryRef={fourDxTelemetryRef}
+            screenBounceUniforms={screenBounceUniforms}
+            screenBounceRef={screenBounceRef}
+            isSoftwareGl={webglInfo.isSoftwareGl || graphicsQuality === 'low'}
+          />
 
-        <EntranceCorridor3D
-          config={config}
-          seatId={selectedSeat.id}
-          showState={showState}
-          lightFactor={lightFactor}
-          entranceComplete={entranceComplete}
-          corridorStateRef={corridorStateRef}
-          onScanClick={onRequestScanTicket}
-        />
+          <EntranceCorridor3D
+            config={config}
+            seatId={selectedSeat.id}
+            showState={showState}
+            lightFactor={lightFactor}
+            entranceComplete={entranceComplete}
+            corridorLit={corridorLit}
+            corridorStateRef={corridorStateRef}
+            onScanClick={onRequestScanTicket}
+          />
 
-        <SeatModels
-          config={config}
-          seats={seats}
-          selectedSeatId={selectedSeat.id}
-          hoveredSeatId={hoveredSeatId}
-          fourDxVibration={active4dxVibration}
-          fourDxTelemetryRef={fourDxTelemetryRef}
-          isPlaying={isPlaying}
-          lightFactor={lightFactor}
-          viewMode={viewMode}
-          interactive={
-            entranceComplete && viewMode !== 'screen_full' && viewMode !== 'walk'
-          }
-          enableHover={!isMobile && entranceComplete && viewMode === 'hall'}
-          screenBounceUniforms={screenBounceUniforms}
-          onSelectSeat={onSelectSeat}
-          onHoverSeat={onHoverSeat}
-        />
+          <SeatModels
+            config={config}
+            seats={seats}
+            selectedSeatId={selectedSeat.id}
+            hoveredSeatId={hoveredSeatId}
+            fourDxVibration={active4dxVibration}
+            fourDxTelemetryRef={fourDxTelemetryRef}
+            isPlaying={isPlaying}
+            lightFactor={lightFactor}
+            viewMode={viewMode}
+            interactive={
+              entranceComplete && viewMode !== 'screen_full' && viewMode !== 'walk'
+            }
+            enableHover={!isMobile && entranceComplete && viewMode === 'hall'}
+            screenBounceUniforms={screenBounceUniforms}
+            onSelectSeat={onSelectSeat}
+            onHoverSeat={onHoverSeat}
+          />
 
-        <CinemaScreen
-          config={config}
-          videoElementA={videoElementA}
-          videoElementB={videoElementB}
-          activeDeck={activeDeck}
-          videoAspectRatio={videoAspectRatio}
-          screenFraming={screenFraming}
-          showState={showState}
-          isPaused={isPaused}
-          isFullscreen={isFullscreen}
-          isSoftwareGl={webglInfo.isSoftwareGl || graphicsQuality === 'low'}
-          screenBrightnessRef={screenBrightnessRef}
-          screenBounceRef={screenBounceRef}
-          screenBounceUniforms={screenBounceUniforms}
-          lightFactor={lightFactor}
-          screenReflectionBrightness={screenReflectionBrightness}
-          fourDxTelemetryRef={fourDxTelemetryRef}
-          fourDxActive={fourDxActive}
-        />
+          <CinemaScreen
+            config={config}
+            videoElementA={videoElementA}
+            videoElementB={videoElementB}
+            activeDeck={activeDeck}
+            videoAspectRatio={videoAspectRatio}
+            screenFraming={screenFraming}
+            showState={showState}
+            isPaused={isPaused}
+            isFullscreen={isFullscreen}
+            isSoftwareGl={webglInfo.isSoftwareGl || graphicsQuality === 'low'}
+            screenBrightnessRef={screenBrightnessRef}
+            screenBounceRef={screenBounceRef}
+            screenBounceUniforms={screenBounceUniforms}
+            lightFactor={lightFactor}
+            screenReflectionBrightness={screenReflectionBrightness}
+            fourDxTelemetryRef={fourDxTelemetryRef}
+            fourDxActive={fourDxActive}
+          />
+        </group>
 
         {config.supports4dxEffects && (
           <FourDxEffectsRig
@@ -346,6 +365,7 @@ export const CinemaAuditoriumCanvas: React.FC<CinemaAuditoriumCanvasProps> = Rea
 
         <FirstPersonCameraRig
           config={config}
+          seats={seats}
           seat={selectedSeat}
           viewMode={viewMode}
           entranceComplete={entranceComplete}
@@ -355,6 +375,10 @@ export const CinemaAuditoriumCanvas: React.FC<CinemaAuditoriumCanvasProps> = Rea
           scanTicketSignal={scanTicketSignal}
           corridorStateRef={corridorStateRef}
           onCorridorPhaseChange={onCorridorPhaseChange}
+          collidableMeshesRef={collidableMeshesRef}
+          onGazeSeatChange={onGazeSeatChange}
+          onWalkDoorStateChange={onWalkDoorStateChange}
+          onCorridorLitChange={setCorridorLit}
           isPlaying={isActivelyPlaying}
           isSoftwareGl={webglInfo.isSoftwareGl}
           fourDxCameraIntensity={active4dxCamera}

@@ -78,7 +78,7 @@ interface TorchSpec {
   phase: number;
 }
 
-const PALM_SPECS: PalmSpec[] = [
+export const PALM_SPECS: PalmSpec[] = [
   { x: -13.8, z: -8.6, scale: 1.08, leanX: 0.14, leanZ: 0.08, rotY: 0.4, phase: 0.2 },
   { x: -15.4, z: -3.2, scale: 1.18, leanX: 0.18, leanZ: -0.05, rotY: 1.8, phase: 1.1 },
   { x: -14.8, z: 3.8, scale: 0.96, leanX: 0.12, leanZ: 0.06, rotY: 2.7, phase: 2.4 },
@@ -95,7 +95,7 @@ const PALM_SPECS: PalmSpec[] = [
   { x: 6.8, z: 12.6, scale: 1.12, leanX: -0.05, leanZ: -0.11, rotY: 5.5, phase: 3.3 },
 ];
 
-const TORCH_SPECS: TorchSpec[] = [
+export const TORCH_SPECS: TorchSpec[] = [
   { x: -9.8, z: -7.6, hasLight: true, phase: 0.0 },
   { x: 9.8, z: -7.6, hasLight: true, phase: 1.3 },
   { x: -10.8, z: -2.2, hasLight: false, phase: 2.1 },
@@ -106,7 +106,7 @@ const TORCH_SPECS: TorchSpec[] = [
   { x: 8.6, z: 8.6, hasLight: false, phase: 1.8 },
 ];
 
-const FAIRY_POLES: [number, number][] = [
+export const FAIRY_POLES: [number, number][] = [
   [-11.2, -6.2],
   [-11.8, 0.2],
   [-10.4, 7.2],
@@ -123,7 +123,7 @@ const FAIRY_SPANS: [number, number][] = [
   [2, 5],
 ];
 
-const BOLLARD_POSITIONS: [number, number][] = [
+export const BOLLARD_POSITIONS: [number, number][] = [
   [-1.08, -7.2],
   [1.08, -7.2],
   [-1.08, -4.8],

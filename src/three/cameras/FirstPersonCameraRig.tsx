@@ -1,4 +1,4 @@
-import React, { ComponentRef, useEffect, useRef } from 'react';
+import React, { ComponentRef, useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
@@ -13,36 +13,43 @@ import {
 import { getTheaterCameraPresetPose } from './cameraPresets';
 import { cinemaAudioEngine } from '../../services/audio/cinemaAudioEngine';
 import { computeAdaptiveCinemaFov, isMobileDevice } from '../../utils/formatters';
-import {
-  BEACH_WATER_Y,
-  beachHeightAt,
-  beachShorelineZ,
-} from '../models/beachTerrain';
-import {
-  BEACH_CAMPFIRE_POS,
-  BEACH_SURF_RACK_POS,
-  BEACH_TIKI_SHACK_POS,
-  CAMPFIRE_BENCH_SPECS,
-} from '../models/BeachEnvironment';
+import { beachHeightAt } from '../models/beachTerrain';
 import { FourDxLiveTelemetry } from '../models/fourDxTelemetry';
 import {
   CorridorAnimationState,
   CorridorPhase,
   getCorridorThemeConfig,
 } from '../models/corridorThemes';
+import {
+  buildTheaterColliders,
+  findGazedSeat,
+  getCurvedScreenSurfaceZ,
+  getSideWallClearanceX,
+  getWalkFloorHeight,
+  resolveOrbitRayCollision,
+  resolveWalkCollision,
+} from './theaterColliders';
 
 const _listenerFwd = new THREE.Vector3();
 const _listenerUp = new THREE.Vector3();
 const _walkForwardVec = new THREE.Vector3();
 const _walkRightVec = new THREE.Vector3();
+const _gazeDir = new THREE.Vector3();
 
 const WALK_EYE_HEIGHT = 1.62;
 const WALK_SPEED = 2.9;
 const WALK_SPRINT_SPEED = 4.9;
 const WALK_TURN_SPEED = 1.65;
 
+export interface WalkDoorHudState {
+  nearPortal: boolean;
+  inCorridor: boolean;
+  doorOpen: boolean;
+}
+
 interface FirstPersonCameraRigProps {
   config: TheaterConfiguration;
+  seats: SeatData[];
   seat: SeatData;
   viewMode: CameraViewMode;
   entranceComplete: boolean;
@@ -52,6 +59,10 @@ interface FirstPersonCameraRigProps {
   scanTicketSignal: number;
   corridorStateRef: React.MutableRefObject<CorridorAnimationState>;
   onCorridorPhaseChange?: (phase: CorridorPhase) => void;
+  collidableMeshesRef?: React.MutableRefObject<THREE.Object3D[]>;
+  onGazeSeatChange?: (seatId: string | null) => void;
+  onWalkDoorStateChange?: (state: WalkDoorHudState) => void;
+  onCorridorLitChange?: (lit: boolean) => void;
   isPlaying: boolean;
   isSoftwareGl?: boolean;
   fourDxCameraIntensity: number; // 0..1
@@ -59,143 +70,6 @@ interface FirstPersonCameraRigProps {
   walkInputRef?: React.MutableRefObject<WalkInputState>;
   hallPreset?: PreviewCameraPreset;
   hallPresetSignal?: number;
-}
-
-function getWalkFloorHeight(
-  x: number,
-  z: number,
-  config: TheaterConfiguration,
-): number {
-  const isBeach = config.environmentProfile.architectureStyle === 'beach';
-  if (isBeach) {
-    const variant =
-      config.theaterId === 'beach_bioluminescent' ? 'bioluminescent' : 'sunset';
-    return Math.max(BEACH_WATER_Y + 0.14, beachHeightAt(x, z, variant));
-  }
-
-  const rows = Math.max(1, config.seatingRows);
-  const spacing = Math.max(0.5, config.rowSpacing);
-  const step = config.rowElevationStep;
-  const frontStartZ = config.firstRowZ - spacing * 0.5;
-  const riserHalfBand = Math.min(0.16, spacing * 0.15);
-
-  if (z <= frontStartZ - riserHalfBand) {
-    return 0;
-  }
-
-  // Smoothly interpolate across each stepped tier riser (row 0 .. rows - 1)
-  for (let r = 1; r < rows; r++) {
-    const riserZ = config.firstRowZ + (r - 0.5) * spacing;
-    if (Math.abs(z - riserZ) <= riserHalfBand) {
-      const t = THREE.MathUtils.smoothstep(
-        z,
-        riserZ - riserHalfBand,
-        riserZ + riserHalfBand,
-      );
-      return ((r - 1) + t) * step;
-    }
-  }
-
-  const rowIdx = THREE.MathUtils.clamp(
-    Math.floor((z - frontStartZ) / spacing),
-    0,
-    rows - 1,
-  );
-  return rowIdx * step;
-}
-
-function pushOutCircle(
-  pos: { x: number; z: number },
-  cx: number,
-  cz: number,
-  minRadius: number,
-) {
-  const dx = pos.x - cx;
-  const dz = pos.z - cz;
-  const dist = Math.hypot(dx, dz);
-  if (dist < minRadius) {
-    if (dist > 1e-4) {
-      const s = minRadius / dist;
-      pos.x = cx + dx * s;
-      pos.z = cz + dz * s;
-    } else {
-      pos.z = cz + minRadius;
-    }
-  }
-}
-
-function pushOutBox(
-  pos: { x: number; z: number },
-  cx: number,
-  cz: number,
-  halfW: number,
-  halfD: number,
-) {
-  const dx = pos.x - cx;
-  const dz = pos.z - cz;
-  if (Math.abs(dx) < halfW && Math.abs(dz) < halfD) {
-    const penX = halfW - Math.abs(dx);
-    const penZ = halfD - Math.abs(dz);
-    if (penX < penZ) {
-      pos.x = cx + (dx >= 0 ? 1 : -1) * halfW;
-    } else {
-      pos.z = cz + (dz >= 0 ? 1 : -1) * halfD;
-    }
-  }
-}
-
-function resolveWalkConstraints(
-  pos: { x: number; z: number },
-  config: TheaterConfiguration,
-) {
-  const isBeach = config.environmentProfile.architectureStyle === 'beach';
-  if (isBeach) {
-    const isBio = config.theaterId === 'beach_bioluminescent';
-    pos.x = THREE.MathUtils.clamp(pos.x, -20.5, 20.5);
-    const minShoreZ = Math.max(-16.5, beachShorelineZ(pos.x) - 0.55);
-    pos.z = THREE.MathUtils.clamp(pos.z, minShoreZ, 13.4);
-
-    // Avoid walking straight through Beach Projector Housing, Campfire/Benches, Tiki Shack, Surfboard Rack, or Screen Pillars
-    pushOutCircle(pos, 0, isBio ? 9.0 : 8.6, 0.96);
-    pushOutBox(pos, BEACH_TIKI_SHACK_POS.x, BEACH_TIKI_SHACK_POS.z, 1.72, 1.32);
-    pushOutCircle(pos, BEACH_SURF_RACK_POS.x, BEACH_SURF_RACK_POS.z, 1.15);
-    if (!isBio) {
-      pushOutCircle(pos, -11.4, 0.6, 1.38);
-      CAMPFIRE_BENCH_SPECS.forEach((b) => {
-        pushOutCircle(
-          pos,
-          BEACH_CAMPFIRE_POS[0] + Math.cos(b.ang) * b.r,
-          BEACH_CAMPFIRE_POS[2] + Math.sin(b.ang) * b.r,
-          0.62,
-        );
-      });
-    }
-    const pillarHalfW = config.screenWidth * 0.5 + 0.45;
-    pushOutCircle(pos, -pillarHalfW, config.screenPosition[2], 0.65);
-    pushOutCircle(pos, pillarHalfW, config.screenPosition[2], 0.65);
-    return;
-  }
-
-  const W = config.auditoriumWidth;
-  const L = config.auditoriumLength;
-  const backZ = L / 2;
-
-  pos.x = THREE.MathUtils.clamp(pos.x, -W / 2 + 0.68, W / 2 - 0.68);
-  pos.z = THREE.MathUtils.clamp(
-    pos.z,
-    config.screenPosition[2] + 1.18,
-    backZ - 0.68,
-  );
-
-  // Rear suite bars / monolithic counters (allow standing right in front without clipping through)
-  const sideLightStyle = config.sideLightStyle;
-  if (sideLightStyle === 'private_volcanic_copper_ribbons') {
-    pushOutBox(pos, W / 2 - 1.56, backZ - 0.44, 1.42, 0.52);
-  } else if (sideLightStyle === 'champagne_fluted_oak_alcoves') {
-    pushOutBox(pos, -1.05, backZ - 0.44, 2.28, 0.52);
-  } else if (sideLightStyle === 'screenx_panoramic_walls') {
-    pushOutBox(pos, W / 2 - 1.65, backZ - 0.52, 1.42, 0.58);
-  }
 }
 
 function clampInsideHall(
@@ -219,11 +93,12 @@ function clampInsideHall(
     return;
   }
 
-  const maxHalfX = Math.max(1.2, config.auditoriumWidth / 2 - 0.72);
-  const minZ = config.screenPosition[2] + 1.25;
-  const maxZ = config.auditoriumLength / 2 - 0.72;
-
+  const sideClear = getSideWallClearanceX(config);
+  const maxHalfX = Math.max(1.2, config.auditoriumWidth / 2 - sideClear);
   pos.x = THREE.MathUtils.clamp(pos.x, -maxHalfX, maxHalfX);
+
+  const minZ = config.screenPosition[2] + getCurvedScreenSurfaceZ(pos.x, config) + 0.65;
+  const maxZ = config.auditoriumLength / 2 - 0.72;
   pos.z = THREE.MathUtils.clamp(pos.z, minZ, maxZ);
 
   let floorY = 0;
@@ -242,6 +117,7 @@ function clampInsideHall(
 
 export const FirstPersonCameraRig: React.FC<FirstPersonCameraRigProps> = ({
   config,
+  seats,
   seat,
   viewMode,
   entranceComplete,
@@ -251,6 +127,10 @@ export const FirstPersonCameraRig: React.FC<FirstPersonCameraRigProps> = ({
   scanTicketSignal,
   corridorStateRef,
   onCorridorPhaseChange,
+  collidableMeshesRef,
+  onGazeSeatChange,
+  onWalkDoorStateChange,
+  onCorridorLitChange,
   isPlaying,
   isSoftwareGl = false,
   fourDxCameraIntensity,
@@ -312,6 +192,21 @@ export const FirstPersonCameraRig: React.FC<FirstPersonCameraRigProps> = ({
   onEntranceCompleteRef.current = onEntranceComplete;
   const onCorridorPhaseChangeRef = useRef(onCorridorPhaseChange);
   onCorridorPhaseChangeRef.current = onCorridorPhaseChange;
+  const onGazeSeatChangeRef = useRef(onGazeSeatChange);
+  onGazeSeatChangeRef.current = onGazeSeatChange;
+  const onWalkDoorStateChangeRef = useRef(onWalkDoorStateChange);
+  onWalkDoorStateChangeRef.current = onWalkDoorStateChange;
+  const onCorridorLitChangeRef = useRef(onCorridorLitChange);
+  onCorridorLitChangeRef.current = onCorridorLitChange;
+
+  const colliders = useMemo(() => buildTheaterColliders(config, seats), [config, seats]);
+  const lastGazedSeatRef = useRef<string | null>(null);
+  const lastDoorStateRef = useRef<WalkDoorHudState>({
+    nearPortal: false,
+    inCorridor: false,
+    doorOpen: false,
+  });
+  const lastCorridorLitRef = useRef(false);
 
   // Compute exact base orientation pointing from seat.eyePosition to seat.lookAtTarget
   useEffect(() => {
@@ -710,12 +605,33 @@ export const FirstPersonCameraRig: React.FC<FirstPersonCameraRigProps> = ({
     let targetPos: [number, number, number];
     const targetQuat = new THREE.Quaternion();
 
+    if (viewMode !== 'walk') {
+      corridorStateRef.current.doorOpen = 0;
+      corridorStateRef.current.gateOpen = 0;
+      if (lastGazedSeatRef.current !== null) {
+        lastGazedSeatRef.current = null;
+        onGazeSeatChangeRef.current?.(null);
+      }
+      if (
+        lastDoorStateRef.current.nearPortal ||
+        lastDoorStateRef.current.inCorridor ||
+        lastDoorStateRef.current.doorOpen
+      ) {
+        lastDoorStateRef.current = { nearPortal: false, inCorridor: false, doorOpen: false };
+        onWalkDoorStateChangeRef.current?.(lastDoorStateRef.current);
+      }
+      if (lastCorridorLitRef.current) {
+        lastCorridorLitRef.current = false;
+        onCorridorLitChangeRef.current?.(false);
+      }
+    }
+
     if (viewMode === 'walk') {
       const spawn = {
         x: seat.nearestAisleX,
         z: seat.worldPosition[2] + 0.42,
       };
-      resolveWalkConstraints(spawn, config);
+      resolveWalkCollision(spawn, 0, 0, config, colliders);
       const groundY = getWalkFloorHeight(spawn.x, spawn.z, config);
       targetPos = [spawn.x, groundY + WALK_EYE_HEIGHT, spawn.z];
 
@@ -805,7 +721,7 @@ export const FirstPersonCameraRig: React.FC<FirstPersonCameraRigProps> = ({
     return () => {
       glideTweenRef.current?.kill();
     };
-  }, [seat, viewMode, entranceComplete, camera, config, size.width, size.height]);
+  }, [seat, viewMode, entranceComplete, camera, config, colliders, corridorStateRef, size.width, size.height]);
 
   // Smoothly animate OrbitControls camera & target when switching Hall camera presets
   useEffect(() => {
@@ -1059,20 +975,29 @@ export const FirstPersonCameraRig: React.FC<FirstPersonCameraRigProps> = ({
     }
 
     if (viewMode === 'hall' || isGlidingRef.current) {
-      if (viewMode === 'hall' && !isGlidingRef.current && isHallPresetTransitioningRef.current && orbitControlsRef.current) {
-        const dtHall = Math.min(delta, 0.05);
-        camera.position.x = THREE.MathUtils.damp(camera.position.x, hallTargetPosRef.current.x, 5.5, dtHall);
-        camera.position.y = THREE.MathUtils.damp(camera.position.y, hallTargetPosRef.current.y, 5.5, dtHall);
-        camera.position.z = THREE.MathUtils.damp(camera.position.z, hallTargetPosRef.current.z, 5.5, dtHall);
-        orbitControlsRef.current.target.x = THREE.MathUtils.damp(orbitControlsRef.current.target.x, hallTargetLookRef.current.x, 5.5, dtHall);
-        orbitControlsRef.current.target.y = THREE.MathUtils.damp(orbitControlsRef.current.target.y, hallTargetLookRef.current.y, 5.5, dtHall);
-        orbitControlsRef.current.target.z = THREE.MathUtils.damp(orbitControlsRef.current.target.z, hallTargetLookRef.current.z, 5.5, dtHall);
-        orbitControlsRef.current.update();
-        if (
-          camera.position.distanceTo(hallTargetPosRef.current) < 0.04 &&
-          orbitControlsRef.current.target.distanceTo(hallTargetLookRef.current) < 0.04
-        ) {
-          isHallPresetTransitioningRef.current = false;
+      if (viewMode === 'hall' && !isGlidingRef.current && orbitControlsRef.current) {
+        if (isHallPresetTransitioningRef.current) {
+          const dtHall = Math.min(delta, 0.05);
+          camera.position.x = THREE.MathUtils.damp(camera.position.x, hallTargetPosRef.current.x, 5.5, dtHall);
+          camera.position.y = THREE.MathUtils.damp(camera.position.y, hallTargetPosRef.current.y, 5.5, dtHall);
+          camera.position.z = THREE.MathUtils.damp(camera.position.z, hallTargetPosRef.current.z, 5.5, dtHall);
+          orbitControlsRef.current.target.x = THREE.MathUtils.damp(orbitControlsRef.current.target.x, hallTargetLookRef.current.x, 5.5, dtHall);
+          orbitControlsRef.current.target.y = THREE.MathUtils.damp(orbitControlsRef.current.target.y, hallTargetLookRef.current.y, 5.5, dtHall);
+          orbitControlsRef.current.target.z = THREE.MathUtils.damp(orbitControlsRef.current.target.z, hallTargetLookRef.current.z, 5.5, dtHall);
+          orbitControlsRef.current.update();
+          if (
+            camera.position.distanceTo(hallTargetPosRef.current) < 0.04 &&
+            orbitControlsRef.current.target.distanceTo(hallTargetLookRef.current) < 0.04
+          ) {
+            isHallPresetTransitioningRef.current = false;
+          }
+        }
+        if (collidableMeshesRef?.current?.length) {
+          resolveOrbitRayCollision(
+            orbitControlsRef.current.target,
+            camera.position,
+            collidableMeshesRef.current,
+          );
         }
       }
       clampInsideHall(camera.position, config);
@@ -1145,7 +1070,36 @@ export const FirstPersonCameraRig: React.FC<FirstPersonCameraRigProps> = ({
 
       wp.x += wp.velX * dt;
       wp.z += wp.velZ * dt;
-      resolveWalkConstraints(wp, config);
+
+      const st = corridorStateRef.current;
+      const doorProx = resolveWalkCollision(wp, st.doorOpen, st.gateOpen, config, colliders);
+
+      // Proximity-activated rear doors & entrance turnstile paddles in Walk Mode
+      st.doorOpen = THREE.MathUtils.damp(st.doorOpen, doorProx.nearPortal ? 1 : 0, 6.0, dt);
+      st.gateOpen = THREE.MathUtils.damp(st.gateOpen, doorProx.nearGate ? 1 : 0, 7.5, dt);
+      if (doorProx.nearGate) {
+        st.verified = 1;
+      }
+
+      const nextCorridorLit = st.doorOpen > 0.04 || doorProx.inCorridor;
+      if (nextCorridorLit !== lastCorridorLitRef.current) {
+        lastCorridorLitRef.current = nextCorridorLit;
+        onCorridorLitChangeRef.current?.(nextCorridorLit);
+      }
+
+      const doorOpenBool = st.doorOpen > 0.45;
+      if (
+        doorProx.nearPortal !== lastDoorStateRef.current.nearPortal ||
+        doorProx.inCorridor !== lastDoorStateRef.current.inCorridor ||
+        doorOpenBool !== lastDoorStateRef.current.doorOpen
+      ) {
+        lastDoorStateRef.current = {
+          nearPortal: doorProx.nearPortal,
+          inCorridor: doorProx.inCorridor,
+          doorOpen: doorOpenBool,
+        };
+        onWalkDoorStateChangeRef.current?.(lastDoorStateRef.current);
+      }
 
       const targetGroundY = getWalkFloorHeight(wp.x, wp.z, config);
       wp.groundY = THREE.MathUtils.damp(wp.groundY, targetGroundY, 16, dt);
@@ -1163,6 +1117,17 @@ export const FirstPersonCameraRig: React.FC<FirstPersonCameraRigProps> = ({
       camera.position.set(wp.x, wp.groundY + WALK_EYE_HEIGHT + headBobY, wp.z);
       lookEulerRef.current.set(finalPitch, finalYaw, 0, 'YXZ');
       camera.quaternion.setFromEuler(lookEulerRef.current);
+
+      // Gaze-to-Sit target detection across available seats (zero allocations)
+      _gazeDir.set(0, 0, -1).applyQuaternion(camera.quaternion);
+      const gazedSeat = doorProx.inCorridor
+        ? null
+        : findGazedSeat(camera.position, _gazeDir, colliders, 4.8);
+      if (gazedSeat !== lastGazedSeatRef.current) {
+        lastGazedSeatRef.current = gazedSeat;
+        onGazeSeatChangeRef.current?.(gazedSeat);
+      }
+
       syncAudioListener();
       return;
     }
@@ -1251,7 +1216,7 @@ export const FirstPersonCameraRig: React.FC<FirstPersonCameraRigProps> = ({
         enableDamping={!isSoftwareGl}
         dampingFactor={0.075}
         rotateSpeed={mobile ? 0.62 : 0.72}
-        minDistance={2.8}
+        minDistance={1.35}
         maxDistance={hallMaxDistance}
         minAzimuthAngle={-Infinity}
         maxAzimuthAngle={Infinity}
@@ -1260,7 +1225,16 @@ export const FirstPersonCameraRig: React.FC<FirstPersonCameraRigProps> = ({
         onStart={() => {
           isHallPresetTransitioningRef.current = false;
         }}
-        onChange={() => clampInsideHall(camera.position, config)}
+        onChange={() => {
+          if (orbitControlsRef.current && collidableMeshesRef?.current?.length) {
+            resolveOrbitRayCollision(
+              orbitControlsRef.current.target,
+              camera.position,
+              collidableMeshesRef.current,
+            );
+          }
+          clampInsideHall(camera.position, config);
+        }}
       />
     );
   }
