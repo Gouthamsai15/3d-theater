@@ -1153,7 +1153,7 @@ export const BeachEnvironment: React.FC<BeachEnvironmentProps> = ({
       new THREE.MeshStandardMaterial({
         map: sandTextures.map,
         normalMap: sandTextures.normalMap,
-        normalScale: new THREE.Vector2(0.85, 0.85),
+        normalScale: new THREE.Vector2(1.08, 1.08),
         roughnessMap: sandTextures.roughnessMap,
         roughness: 0.9,
         metalness: 0.0,
@@ -1323,10 +1323,12 @@ export const BeachEnvironment: React.FC<BeachEnvironmentProps> = ({
     );
 
     const barCounterTopMat = applyScreenBounceToMaterial(
-      new THREE.MeshStandardMaterial({
+      new THREE.MeshPhysicalMaterial({
         color: isBioluminescent ? '#332b26' : '#85583a',
-        roughness: 0.42,
-        metalness: 0.08,
+        roughness: 0.38,
+        metalness: 0.06,
+        clearcoat: 0.55,
+        clearcoatRoughness: 0.16,
       }),
       screenBounceUniforms,
     );
@@ -1367,10 +1369,12 @@ export const BeachEnvironment: React.FC<BeachEnvironmentProps> = ({
     );
 
     const wetRockMat = applyScreenBounceToMaterial(
-      new THREE.MeshStandardMaterial({
+      new THREE.MeshPhysicalMaterial({
         color: isBioluminescent ? '#1e2633' : '#3d3f44',
         roughness: 0.34,
-        metalness: 0.12,
+        metalness: 0.08,
+        clearcoat: 0.52,
+        clearcoatRoughness: 0.14,
       }),
       screenBounceUniforms,
     );
@@ -1396,10 +1400,12 @@ export const BeachEnvironment: React.FC<BeachEnvironmentProps> = ({
 
     const surfboardMats = surfboardTextures.map((tex) =>
       applyScreenBounceToMaterial(
-        new THREE.MeshStandardMaterial({
+        new THREE.MeshPhysicalMaterial({
           map: tex,
-          roughness: 0.16,
-          metalness: 0.08,
+          roughness: 0.18,
+          metalness: 0.04,
+          clearcoat: 0.85,
+          clearcoatRoughness: 0.08,
         }),
         screenBounceUniforms,
       ),

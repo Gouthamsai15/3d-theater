@@ -268,6 +268,7 @@ export function createSandTextures(size = 256): {
   map.wrapS = THREE.RepeatWrapping;
   map.wrapT = THREE.RepeatWrapping;
   map.repeat.set(22, 22);
+  map.anisotropy = 8;
   map.colorSpace = THREE.SRGBColorSpace;
   map.needsUpdate = true;
 
@@ -303,6 +304,7 @@ export function createSandTextures(size = 256): {
   normalMap.wrapS = THREE.RepeatWrapping;
   normalMap.wrapT = THREE.RepeatWrapping;
   normalMap.repeat.set(22, 22);
+  normalMap.anisotropy = 8;
   normalMap.colorSpace = THREE.NoColorSpace;
   normalMap.needsUpdate = true;
 
@@ -310,6 +312,7 @@ export function createSandTextures(size = 256): {
   roughnessMap.wrapS = THREE.RepeatWrapping;
   roughnessMap.wrapT = THREE.RepeatWrapping;
   roughnessMap.repeat.set(22, 22);
+  roughnessMap.anisotropy = 8;
   roughnessMap.colorSpace = THREE.NoColorSpace;
   roughnessMap.needsUpdate = true;
 

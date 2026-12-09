@@ -22,8 +22,6 @@ export interface FourDxLiveTelemetry {
   sceneMotion: number;
   panBias: number;
   pitchBias: number;
-  fireLevel: number;
-  fireCenterX: number;
   rainLevel: number;
   snowLevel: number;
   windLevel: number;
@@ -47,8 +45,6 @@ export function createInitialFourDxTelemetry(): FourDxLiveTelemetry {
     sceneMotion: 0,
     panBias: 0,
     pitchBias: 0,
-    fireLevel: 0,
-    fireCenterX: 0,
     rainLevel: 0,
     snowLevel: 0,
     windLevel: 0,
@@ -64,8 +60,6 @@ export interface OpticalFrameAnalysis {
   motionEnergy: number;
   panBias: number;
   pitchBias: number;
-  fireScore: number;
-  fireCenterX: number;
   rainScore: number;
   snowScore: number;
   windScore: number;
@@ -79,8 +73,8 @@ export const SAMPLE_PIXELS = SAMPLE_W * SAMPLE_H;
 
 /**
  * Zero-allocation real-time optical analyzer over a 16x9 downsampled video frame.
- * Extracts scene movement, horizontal/vertical pan bias, fire/flames, light rain,
- * blizzard/snow, wind gusts, and sudden brightness flashes directly from the playing video.
+ * Extracts scene movement, horizontal/vertical pan bias, light rain, blizzard/snow,
+ * wind gusts, and sudden brightness flashes directly from the playing video.
  */
 export function analyzeVideoFrameOptical(
   rgba: Uint8ClampedArray,
@@ -97,9 +91,6 @@ export function analyzeVideoFrameOptical(
   let topMotion = 0;
   let bottomMotion = 0;
   let shimmerCount = 0;
-  let fireAccum = 0;
-  let fireWeightedX = 0;
-  let fireWeightSum = 0;
   let coolSlateCount = 0;
   let brightColdCount = 0;
   let vertStreakEnergy = 0;
@@ -145,23 +136,7 @@ export function analyzeVideoFrameOptical(
       prevRgb[i3 + 1] = g;
       prevRgb[i3 + 2] = b;
 
-      // Fire / Flame / Ember spectral + flicker check
-      const isOrangeRedFlame =
-        r > 0.5 && r - b > 0.32 && r > g * 1.18 && g >= b * 1.05;
-      const isYellowFlameCore =
-        r > 0.85 && g > 0.56 && b < 0.48 && r - b > 0.38;
-      if (isOrangeRedFlame || isYellowFlameCore) {
-        // Weight bright flame cores and flickering flames higher than static warm props
-        const chroma = THREE.MathUtils.clamp((r - b - 0.28) * 1.6, 0.2, 1.0);
-        const flickerBoost = hasPrevFrame && diff > 0.02 ? 1.45 : 0.85;
-        const weight = chroma * flickerBoost;
-        fireAccum += weight;
-        const normX = (x / (SAMPLE_W - 1)) * 2 - 1;
-        fireWeightedX += normX * weight;
-        fireWeightSum += weight;
-      }
-
-      // Cool/overcast rain slate palette check (rejects warm sunny/fire colors)
+      // Cool/overcast rain slate palette check
       if (lum > 0.05 && lum < 0.76 && b >= r - 0.045 && r - b < 0.1) {
         coolSlateCount++;
       }
@@ -186,20 +161,12 @@ export function analyzeVideoFrameOptical(
     ? THREE.MathUtils.clamp(((topMotion - bottomMotion) / halfPixels) * 6.5, -1, 1)
     : 0;
 
-  // Fire fraction across frame
-  const fireFrac = fireAccum / SAMPLE_PIXELS;
-  const fireScore =
-    nonBlackFrac > 0.12 && fireFrac > 0.032
-      ? THREE.MathUtils.clamp((fireFrac - 0.025) * 4.2, 0, 1)
-      : 0;
-  const fireCenterX = fireWeightSum > 0.001 ? THREE.MathUtils.clamp(fireWeightedX / fireWeightSum, -1, 1) : 0;
-
-  // Rain detection: cool/overcast slate tone + vertical droplet/shimmer activity + no dominant fire
+  // Rain detection: cool/overcast slate tone + vertical droplet/shimmer activity
   const coolFrac = coolSlateCount / SAMPLE_PIXELS;
   const shimmerFrac = hasPrevFrame ? shimmerCount / SAMPLE_PIXELS : 0;
   const avgVertEnergy = vertStreakEnergy / (SAMPLE_W * (SAMPLE_H - 1));
   const isNotCredits = nonBlackFrac > 0.22;
-  const rainPaletteOk = isNotCredits && coolFrac > 0.36 && fireScore < 0.14 && meanLum < 0.76;
+  const rainPaletteOk = isNotCredits && coolFrac > 0.36 && meanLum < 0.76;
   const rainActivity = THREE.MathUtils.clamp(shimmerFrac * 2.1 + Math.max(0, avgVertEnergy - 0.03) * 3.8, 0, 1);
   const rainScore = rainPaletteOk && rainActivity > 0.18
     ? THREE.MathUtils.clamp((coolFrac - 0.28) * 1.45 * rainActivity, 0, 1)
@@ -208,18 +175,18 @@ export function analyzeVideoFrameOptical(
   // Snow / Blizzard detection: bright cool icy scenes with dynamic shimmer/motion
   const coldFrac = brightColdCount / SAMPLE_PIXELS;
   const snowScore =
-    isNotCredits && coldFrac > 0.34 && fireScore < 0.08 && rawMotion > 0.12
+    isNotCredits && coldFrac > 0.34 && rawMotion > 0.12
       ? THREE.MathUtils.clamp((coldFrac - 0.28) * 1.6 * Math.min(1, rawMotion * 1.6), 0, 1)
       : 0;
 
   // Wind level from fast scene motion + rain/storm gusts
   const windScore = THREE.MathUtils.clamp(
-    Math.max(0, rawMotion - 0.14) * 1.25 + rainScore * 0.35 + fireScore * 0.25,
+    Math.max(0, rawMotion - 0.14) * 1.25 + rainScore * 0.35,
     0,
     1,
   );
 
-  // Sudden bright flash spike (lightning strike, gunfire, explosion flash)
+  // Sudden bright flash spike (lightning strike, strobe burst)
   const lumDelta = hasPrevFrame ? meanLum - prevMeanLum : 0;
   const flashSpike =
     lumDelta > 0.16 ? THREE.MathUtils.clamp((lumDelta - 0.14) * 4.5, 0, 1) : 0;
@@ -227,8 +194,6 @@ export function analyzeVideoFrameOptical(
   out.motionEnergy = rawMotion;
   out.panBias = rawPanBias;
   out.pitchBias = rawPitchBias;
-  out.fireScore = fireScore;
-  out.fireCenterX = fireCenterX;
   out.rainScore = rainScore;
   out.snowScore = snowScore;
   out.windScore = windScore;
@@ -267,8 +232,9 @@ export function createFourDxMotionSpring(): FourDxMotionSpringState {
 }
 
 /**
- * Advances the unified 4DX seat & camera hydraulic spring-damper strictly from
- * live audio bass, sub-bass transients, and stereo L/R bass balance (zero randomness).
+ * Advances the unified 4DX seat & camera hydraulic actuator strictly from
+ * live audio sub-bass, bass envelope, kick transients, and stereo L/R bass balance.
+ * Zero artificial sine oscillators or random ringing overshoot.
  */
 export function stepFourDxSeatPhysics(
   spring: FourDxMotionSpringState,
@@ -277,65 +243,54 @@ export function stepFourDxSeatPhysics(
   active: boolean,
 ): void {
   const safeDt = Math.min(Math.max(dt, 0.001), 0.04);
-  spring.beatCooldown = Math.max(0, spring.beatCooldown - safeDt);
 
   if (!active || !telemetry.audioActive) {
-    telemetry.seatHeaveY = Math.abs(telemetry.seatHeaveY) < 1e-4 ? 0 : THREE.MathUtils.damp(telemetry.seatHeaveY, 0, 8, safeDt);
-    telemetry.seatPitchX = Math.abs(telemetry.seatPitchX) < 1e-4 ? 0 : THREE.MathUtils.damp(telemetry.seatPitchX, 0, 8, safeDt);
-    telemetry.seatRollZ = Math.abs(telemetry.seatRollZ) < 1e-4 ? 0 : THREE.MathUtils.damp(telemetry.seatRollZ, 0, 8, safeDt);
+    telemetry.seatHeaveY =
+      Math.abs(telemetry.seatHeaveY) < 1e-4 ? 0 : THREE.MathUtils.damp(telemetry.seatHeaveY, 0, 10, safeDt);
+    telemetry.seatPitchX =
+      Math.abs(telemetry.seatPitchX) < 1e-4 ? 0 : THREE.MathUtils.damp(telemetry.seatPitchX, 0, 10, safeDt);
+    telemetry.seatRollZ =
+      Math.abs(telemetry.seatRollZ) < 1e-4 ? 0 : THREE.MathUtils.damp(telemetry.seatRollZ, 0, 10, safeDt);
     spring.heavePos = telemetry.seatHeaveY;
-    spring.heaveVel *= 0.78;
+    spring.heaveVel *= 0.72;
     spring.pitchPos = telemetry.seatPitchX;
-    spring.pitchVel *= 0.78;
+    spring.pitchVel *= 0.72;
     spring.rollPos = telemetry.seatRollZ;
-    spring.rollVel *= 0.78;
+    spring.rollVel *= 0.72;
     spring.prevBass = 0;
     return;
   }
 
-  // Pure low-frequency audio bass energy (0 during quiet dialogue/silence!)
+  // Pure low-frequency audio bass energy (25-115 Hz strictly; 0 during dialogue/silence)
   const bassDrive = THREE.MathUtils.clamp(
-    telemetry.subBass * 0.65 + telemetry.bass * 0.35,
+    telemetry.subBass * 0.72 + telemetry.bass * 0.28,
     0,
     1.25,
   );
-  const beatPunch = Math.max(
-    telemetry.bassTransient,
-    Math.max(0, telemetry.subBass - spring.prevBass) * 3.0,
+  const kickPunch = THREE.MathUtils.clamp(
+    Math.max(telemetry.bassTransient, Math.max(0, telemetry.subBass - spring.prevBass) * 2.8),
+    0,
+    1.2,
   );
-  const gatedBass = bassDrive > 0.04 ? bassDrive : 0;
-  const gatedPunch = beatPunch > 0.08 ? beatPunch : 0;
 
-  // Hydraulic beat kick: deterministic vertical thump + pitch kick + stereo bass roll
-  if (gatedPunch > 0.14 && spring.beatCooldown <= 0) {
-    spring.beatCooldown = 0.1;
-    const kick = THREE.MathUtils.clamp(gatedPunch * (0.75 + gatedBass * 0.55), 0.18, 1.35);
-    spring.heaveVel -= kick * 0.96;
-    spring.pitchVel += kick * 0.68;
-    spring.rollVel += telemetry.bassBalance * kick * 0.72;
-  }
+  const hasBass = bassDrive > 0.03 || kickPunch > 0.05;
+  const bassEnergy = hasBass ? bassDrive : 0;
+  const punchEnergy = hasBass && kickPunch > 0.05 ? kickPunch : 0;
 
-  // Heavy sub-bass tactile transducer pulse (only active during real sub-bass pressure)
-  const subStrength = Math.max(0, telemetry.subBass - 0.22);
-  if (subStrength > 0.01) {
-    spring.rumblePhase += safeDt * (24 + telemetry.subBass * 22);
-  }
-  const subRumble =
-    subStrength > 0.01 ? Math.sin(spring.rumblePhase) * subStrength * 0.018 : 0;
+  // Direct proportional hydraulic actuation mapped 1:1 to bass pressure & kick punch
+  const nonLinearBass = bassEnergy * (0.65 + 0.55 * bassEnergy);
+  const targetHeave = -(nonLinearBass * 0.068 + punchEnergy * 0.042);
+  const targetPitch = nonLinearBass * 0.05 + punchEnergy * 0.054;
+  const targetRoll = telemetry.bassBalance * bassEnergy * 0.062;
 
-  const heavyScale = Math.min(1.4, gatedBass * gatedBass);
-  const targetHeave = -gatedBass * 0.052 + subRumble;
-  const targetPitch = heavyScale * 0.048 + gatedPunch * 0.055;
-  const targetRoll = telemetry.bassBalance * gatedBass * 0.075;
-
-  // Underdamped hydraulic actuator springs for crisp physical bass slam + smooth rebound
-  const stiffnessH = 86;
-  const dampingH = 10.2;
+  // Critically damped actuator springs (zeta ~ 0.96) for instant bass slam with zero post-hit bounce
+  const stiffnessH = 128;
+  const dampingH = 21.6;
   spring.heaveVel += (-stiffnessH * (spring.heavePos - targetHeave) - dampingH * spring.heaveVel) * safeDt;
   spring.heavePos += spring.heaveVel * safeDt;
 
-  const stiffnessR = 50;
-  const dampingR = 9.0;
+  const stiffnessR = 84;
+  const dampingR = 17.5;
   spring.pitchVel += (-stiffnessR * (spring.pitchPos - targetPitch) - dampingR * spring.pitchVel) * safeDt;
   spring.pitchPos += spring.pitchVel * safeDt;
 

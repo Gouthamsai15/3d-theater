@@ -45,7 +45,7 @@ export function applyScreenBounceToMaterial<
 >(material: T, uniforms?: ScreenBounceUniforms): T {
   if (!uniforms) return material;
 
-  material.customProgramCacheKey = () => 'aurelia_screen_bounce_v4';
+  material.customProgramCacheKey = () => 'aurelia_screen_bounce_v5';
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uScreenLightTex = uniforms.uScreenLightTex;
     shader.uniforms.uScreenWorldPos = uniforms.uScreenWorldPos;
@@ -99,14 +99,16 @@ if ( uScreenBounceGain > 0.001 ) {
   vec3 worldViewDir = normalize( geometryViewDir * invViewRot );
   float dotNV = saturate( dot( geometryNormal, geometryViewDir ) );
   float invSpreadSq = 1.0 / max( 3.2, 0.082 * uScreenWorldSize.x * uScreenWorldSize.x );
+  // Surfaces facing upward/low floors catch bottom-of-screen light; ceiling clouds & high headrests catch top-of-screen light
+  float vertMix = saturate( 0.50 + worldNormal.y * 0.28 + ( uScreenWorldPos.y - vScreenBounceWorldPos.y ) * 0.035 );
 
-  // 3-zone vertically blended screen area-light sampling (cuts PBR RE_Direct ALU in half while keeping full color gradients)
+  // 3-zone vertically steered screen area-light sampling
   for ( int sbCol = 0; sbCol < 3; sbCol ++ ) {
     float ox = ( sbCol == 0 ) ? -0.34 : ( ( sbCol == 1 ) ? 0.0 : 0.34 );
-    vec3 upperRgb = decodeScreenBounceTex( vec2( 0.5 + ox, 0.72 ) );
-    vec3 lowerRgb = decodeScreenBounceTex( vec2( 0.5 + ox, 0.28 ) );
-    vec3 patchRgb = mix( upperRgb, lowerRgb, 0.52 );
-    vec3 patchWorld = uScreenWorldPos + vec3( ox * uScreenWorldSize.x, 0.0, 0.16 );
+    vec3 upperRgb = decodeScreenBounceTex( vec2( 0.5 + ox, 0.74 ) );
+    vec3 lowerRgb = decodeScreenBounceTex( vec2( 0.5 + ox, 0.26 ) );
+    vec3 patchRgb = mix( upperRgb, lowerRgb, vertMix );
+    vec3 patchWorld = uScreenWorldPos + vec3( ox * uScreenWorldSize.x, ( 0.5 - vertMix ) * uScreenWorldSize.y * 0.28, 0.16 );
     vec3 toPatch = patchWorld - vScreenBounceWorldPos;
     float distSq = dot( toPatch, toPatch );
     float dist = sqrt( max( distSq, 0.25 ) );
@@ -115,25 +117,25 @@ if ( uScreenBounceGain > 0.001 ) {
     float dx = toPatch.x;
     float lateralProx = 0.08 + 1.15 * exp( -dx * dx * invSpreadSq );
     float screenForward = smoothstep( -0.12, 0.32, -dirWorld.z );
-    float atten = 1.0 / ( 1.0 + 0.028 * dist + 0.00065 * distSq );
+    float atten = 1.0 / ( 1.0 + 0.026 * dist + 0.0006 * distSq );
 
     sbLight.direction = normalize( ( viewMatrix * vec4( dirWorld, 0.0 ) ).xyz );
-    sbLight.color = patchRgb * ( uScreenBounceGain * 0.84 * screenForward * atten * lateralProx );
+    sbLight.color = patchRgb * ( uScreenBounceGain * 0.88 * screenForward * atten * lateralProx );
     sbLight.visible = ( sbLight.color.r + sbLight.color.g + sbLight.color.b ) > 0.0003;
 
     if ( sbLight.visible ) {
       RE_Direct( sbLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
       float softWrap = saturate( ( dot( geometryNormal, sbLight.direction ) + 0.38 ) / 1.38 );
-      float grazeRim = pow( 1.0 - dotNV, 1.65 );
+      float grazeRim = pow( 1.0 - dotNV, 1.55 );
       // Velvet nap & satin leather topcoat catch true video colors cleanly even on dark upholstery
-      vec3 surfaceAlbedo = mix( material.diffuseColor, vec3( 0.135 ), 0.62 );
-      reflectedLight.indirectDiffuse += surfaceAlbedo * sbLight.color * ( softWrap * ( 0.22 + 0.18 * grazeRim ) );
+      vec3 surfaceAlbedo = mix( material.diffuseColor, vec3( 0.145 ), 0.62 );
+      reflectedLight.indirectDiffuse += surfaceAlbedo * sbLight.color * ( softWrap * ( 0.23 + 0.2 * grazeRim ) );
     }
   }
 
   // Roughness-convolved Karis MRP area reflection (crisp on leather/armrests/headrests/metal)
   float rough = clamp( material.roughness, 0.0, 1.0 );
-  float specEnergy = pow( 1.0 - rough, 1.45 ) * 1.25;
+  float specEnergy = pow( 1.0 - rough, 1.42 ) * 1.32;
   vec3 worldRefl = reflect( -worldViewDir, worldNormal );
   if ( specEnergy > 0.01 && vScreenBounceWorldPos.z > uScreenWorldPos.z ) {
     float reflForward = smoothstep( 0.28, -0.14, worldRefl.z );
@@ -141,25 +143,25 @@ if ( uScreenBounceGain > 0.001 ) {
       float tPlane = ( uScreenWorldPos.z - vScreenBounceWorldPos.z ) / min( worldRefl.z, -0.05 );
       vec2 hitScreenXY = ( vScreenBounceWorldPos.xy + worldRefl.xy * tPlane ) - uScreenWorldPos.xy;
       vec2 localFrontXY = vec2( vScreenBounceWorldPos.x - uScreenWorldPos.x, 0.0 );
-      vec2 blendedXY = mix( hitScreenXY, localFrontXY, rough * 0.36 );
+      vec2 blendedXY = mix( hitScreenXY, localFrontXY, rough * 0.34 );
       vec2 halfScreen = max( uScreenWorldSize * 0.5, vec2( 0.5 ) );
       vec2 clampedXY = clamp( blendedXY, -halfScreen, halfScreen );
       vec3 mprWorldPos = vec3( uScreenWorldPos.xy + clampedXY, uScreenWorldPos.z );
       vec3 toMpr = normalize( mprWorldPos - vScreenBounceWorldPos );
       float align = max( dot( worldRefl, toMpr ), 0.0 );
-      float lobePow = mix( 12.0, 2.2, rough );
+      float lobePow = mix( 13.0, 2.2, rough );
       float lobeMask = pow( align, lobePow ) * reflForward;
 
       if ( lobeMask > 0.001 ) {
         vec2 mprUv = clamp( clampedXY / max( uScreenWorldSize, vec2( 1.0 ) ) + 0.5, 0.02, 0.98 );
-        float coneSpread = 0.035 + rough * 0.14;
+        float coneSpread = 0.032 + rough * 0.135;
         vec3 reflRgb = ( decodeScreenBounceTex( vec2( mprUv.x - coneSpread, mprUv.y ) )
                      + decodeScreenBounceTex( vec2( mprUv.x + coneSpread, mprUv.y ) ) ) * 0.5;
-        vec3 f0 = max( material.specularColor, vec3( 0.06 ) );
-        vec3 fresnel = f0 + ( 1.0 - f0 ) * pow( 1.0 - dotNV, 2.8 );
+        vec3 f0 = max( material.specularColor, vec3( 0.065 ) );
+        vec3 fresnel = f0 + ( 1.0 - f0 ) * pow( 1.0 - dotNV, 2.65 );
         float mprDist = length( mprWorldPos - vScreenBounceWorldPos );
-        float reflAtten = 1.0 / ( 1.0 + 0.018 * mprDist );
-        reflectedLight.indirectSpecular += reflRgb * fresnel * ( lobeMask * specEnergy * reflAtten * uScreenBounceGain * 0.78 );
+        float reflAtten = 1.0 / ( 1.0 + 0.017 * mprDist );
+        reflectedLight.indirectSpecular += reflRgb * fresnel * ( lobeMask * specEnergy * reflAtten * uScreenBounceGain * 0.84 );
       }
     }
   }

@@ -33,6 +33,7 @@ import {
 } from 'lucide-react';
 import { useCinemaStore } from '../../store/cinemaStore';
 import { CinemaAuditoriumCanvas } from '../../three/scenes/CinemaAuditoriumCanvas';
+import { TheaterLoading3D } from '../../three/scenes/TheaterLoading3D';
 import { cinemaAudioEngine } from '../../services/audio/cinemaAudioEngine';
 import { formatDuration, isMobileDevice } from '../../utils/formatters';
 import {
@@ -113,6 +114,7 @@ export const VirtualCinemaPage: React.FC = () => {
 
   const [videoAspect, setVideoAspect] = useState<number>(16 / 9);
   const [sceneReady, setSceneReady] = useState(false);
+  const [loadingDismissed, setLoadingDismissed] = useState(false);
   const [entranceComplete, setEntranceComplete] = useState(false);
   const [viewMode, setViewMode] = useState<CameraViewMode>('seat');
   const [hallPreset, setHallPreset] = useState<PreviewCameraPreset>('overview');
@@ -1041,6 +1043,7 @@ export const VirtualCinemaPage: React.FC = () => {
         (e.code === 'Space' || e.code === 'Enter') &&
         !entranceComplete &&
         sceneReady &&
+        loadingDismissed &&
         corridorPhase === 'ticket_check'
       ) {
         e.preventDefault();
@@ -1126,6 +1129,7 @@ export const VirtualCinemaPage: React.FC = () => {
     viewMode,
     gazedSeatId,
     sceneReady,
+    loadingDismissed,
     corridorPhase,
     isTourBlockingShortcuts,
     showExitConfirm,
@@ -1356,6 +1360,7 @@ export const VirtualCinemaPage: React.FC = () => {
 
   const handleEntranceComplete = useCallback(() => setEntranceComplete(true), []);
   const handleSceneReady = useCallback(() => setSceneReady(true), []);
+  const handleLoadingComplete = useCallback(() => setLoadingDismissed(true), []);
 
   const handleReopenStepsGuide = () => {
     setShowMixerPopover(false);
@@ -1435,18 +1440,20 @@ export const VirtualCinemaPage: React.FC = () => {
         }`}
       />
 
-      {/* Loading Auditorium Overlay */}
-      {!sceneReady && (
-        <div className="absolute inset-0 z-40 flex flex-col items-center justify-center bg-[#070709] p-6 text-center">
-          <div className="h-10 w-10 animate-spin rounded-full border-2 border-[#D4AF37]/25 border-t-[#D4AF37]" />
-          <p className="mt-5 font-display text-2xl text-[#F4F1EA]">
-            {selectedTheaterConfig.theaterName}
-          </p>
-        </div>
+      {/* 3D Mechanical Projector Loading Showcase */}
+      {!loadingDismissed && (
+        <TheaterLoading3D
+          theaterName={selectedTheaterConfig.theaterName}
+          category={selectedTheaterConfig.category}
+          seatLabel={selectedSeat.id}
+          accentColor={selectedTheaterConfig.lightingProfile.accentColor}
+          sceneReady={sceneReady}
+          onComplete={handleLoadingComplete}
+        />
       )}
 
       {/* Interactive 3D Ticket Checkpoint & Continuous Corridor Walk Prompt */}
-      {sceneReady && !entranceComplete && (
+      {sceneReady && loadingDismissed && !entranceComplete && (
         <div className="absolute bottom-6 left-1/2 z-30 -translate-x-1/2 flex flex-wrap items-center justify-center gap-2.5 sm:gap-3 rounded-xl border border-white/15 bg-[#090A0E]/94 px-4 py-2.5 shadow-2xl max-w-[92vw]">
           {corridorPhase === 'ticket_check' ? (
             <>

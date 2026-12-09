@@ -4,8 +4,12 @@ import { EnvironmentProfile, SideLightStyle } from '../../types/cinema';
 export interface AuditoriumTextureSet {
   carpetMap: THREE.CanvasTexture;
   carpetBumpMap: THREE.CanvasTexture;
+  carpetNormalMap: THREE.DataTexture;
+  carpetRoughnessMap: THREE.DataTexture;
   wallMap: THREE.CanvasTexture;
   wallBumpMap: THREE.CanvasTexture;
+  wallNormalMap: THREE.DataTexture;
+  wallRoughnessMap: THREE.DataTexture;
   exitSignMap: THREE.CanvasTexture;
   standbyScreenMap: THREE.CanvasTexture;
   speakerGrilleMap: THREE.CanvasTexture;
@@ -13,6 +17,12 @@ export interface AuditoriumTextureSet {
   posterMap: THREE.CanvasTexture;
   entranceSignMap: THREE.CanvasTexture;
   sconceWashMap: THREE.CanvasTexture;
+  dispose: () => void;
+}
+
+export interface BrushedMetalTextureSet {
+  normalMap: THREE.DataTexture;
+  roughnessMap: THREE.DataTexture;
   dispose: () => void;
 }
 
@@ -850,7 +860,7 @@ export function createCarpetBumpTexture(sideLightStyle?: SideLightStyle): THREE.
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(14, 20);
-  tex.anisotropy = 4;
+  tex.anisotropy = 8;
   return tex;
 }
 
@@ -2266,7 +2276,7 @@ export function createAcousticWallBumpTexture(
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(4, 2);
-  tex.anisotropy = 4;
+  tex.anisotropy = 8;
   return tex;
 }
 
@@ -4078,6 +4088,143 @@ export function createEntranceSignTexture(accentHex: string): THREE.CanvasTextur
   return tex;
 }
 
+function deriveNormalAndRoughnessMapsFromBump(
+  bumpTex: THREE.CanvasTexture,
+  normalStrength: number,
+  minRough: number,
+  maxRough: number,
+  anisotropy = 8,
+): { normalMap: THREE.DataTexture; roughnessMap: THREE.DataTexture } {
+  const srcCanvas = bumpTex.image as HTMLCanvasElement;
+  const texW = srcCanvas.width;
+  const texH = srcCanvas.height;
+  const ctx = srcCanvas.getContext('2d')!;
+  const bData = ctx.getImageData(0, 0, texW, texH).data;
+  const normBytes = new Uint8Array(texW * texH * 4);
+  const roughBytes = new Uint8Array(texW * texH * 4);
+
+  const hAt = (x: number, y: number) => {
+    const wx = (x + texW) % texW;
+    const wy = (y + texH) % texH;
+    return bData[(wy * texW + wx) * 4] / 255;
+  };
+
+  for (let y = 0; y < texH; y++) {
+    for (let x = 0; x < texW; x++) {
+      const idx = (y * texW + x) * 4;
+      const hL = hAt(x - 1, y);
+      const hR = hAt(x + 1, y);
+      const hD = hAt(x, y - 1);
+      const hU = hAt(x, y + 1);
+      const dx = (hL - hR) * normalStrength;
+      const dy = (hD - hU) * normalStrength;
+      const dz = 1.0;
+      const invLen = 1.0 / Math.hypot(dx, dy, dz);
+      normBytes[idx] = Math.round((dx * invLen * 0.5 + 0.5) * 255);
+      normBytes[idx + 1] = Math.round((dy * invLen * 0.5 + 0.5) * 255);
+      normBytes[idx + 2] = Math.round((dz * invLen * 0.5 + 0.5) * 255);
+      normBytes[idx + 3] = 255;
+
+      const h = hAt(x, y);
+      const roughVal = THREE.MathUtils.clamp(maxRough - h * (maxRough - minRough), minRough, maxRough);
+      const rByte = Math.round(roughVal * 255);
+      roughBytes[idx] = rByte;
+      roughBytes[idx + 1] = rByte;
+      roughBytes[idx + 2] = rByte;
+      roughBytes[idx + 3] = 255;
+    }
+  }
+
+  const normalMap = new THREE.DataTexture(normBytes, texW, texH, THREE.RGBAFormat);
+  normalMap.colorSpace = THREE.NoColorSpace;
+  normalMap.wrapS = bumpTex.wrapS;
+  normalMap.wrapT = bumpTex.wrapT;
+  normalMap.repeat.copy(bumpTex.repeat);
+  normalMap.anisotropy = anisotropy;
+  normalMap.needsUpdate = true;
+
+  const roughnessMap = new THREE.DataTexture(roughBytes, texW, texH, THREE.RGBAFormat);
+  roughnessMap.colorSpace = THREE.NoColorSpace;
+  roughnessMap.wrapS = bumpTex.wrapS;
+  roughnessMap.wrapT = bumpTex.wrapT;
+  roughnessMap.repeat.copy(bumpTex.repeat);
+  roughnessMap.anisotropy = anisotropy;
+  roughnessMap.needsUpdate = true;
+
+  return { normalMap, roughnessMap };
+}
+
+export function createBrushedMetalTextures(anisotropy = 8): BrushedMetalTextureSet {
+  const texW = 256;
+  const texH = 256;
+  const hField = new Float32Array(texW * texH);
+
+  for (let y = 0; y < texH; y++) {
+    const rowSeed = Math.sin(y * 12.9898) * 43758.5453;
+    const bandBias = (rowSeed - Math.floor(rowSeed) - 0.5) * 0.55;
+    for (let x = 0; x < texW; x++) {
+      const fine =
+        Math.sin(x * 0.14 + y * 2.1) * 0.18 +
+        Math.sin(x * 0.05 + y * 5.7) * 0.14 +
+        Math.cos(x * 0.27 - y * 3.4) * 0.12;
+      hField[y * texW + x] = THREE.MathUtils.clamp(0.5 + bandBias * 0.55 + fine * 0.5, 0, 1);
+    }
+  }
+
+  const normBytes = new Uint8Array(texW * texH * 4);
+  const roughBytes = new Uint8Array(texW * texH * 4);
+  for (let y = 0; y < texH; y++) {
+    const ym = (y - 1 + texH) % texH;
+    const yp = (y + 1) % texH;
+    for (let x = 0; x < texW; x++) {
+      const xm = (x - 1 + texW) % texW;
+      const xp = (x + 1) % texW;
+      const dx = (hField[y * texW + xm] - hField[y * texW + xp]) * 0.9;
+      const dy = (hField[ym * texW + x] - hField[yp * texW + x]) * 1.45;
+      const dz = 1.0;
+      const invLen = 1.0 / Math.hypot(dx, dy, dz);
+      const idx = (y * texW + x) * 4;
+      normBytes[idx] = Math.round((dx * invLen * 0.5 + 0.5) * 255);
+      normBytes[idx + 1] = Math.round((dy * invLen * 0.5 + 0.5) * 255);
+      normBytes[idx + 2] = Math.round((dz * invLen * 0.5 + 0.5) * 255);
+      normBytes[idx + 3] = 255;
+
+      const rByte = Math.round(
+        THREE.MathUtils.clamp(0.22 + (1 - hField[y * texW + x]) * 0.16, 0.18, 0.42) * 255,
+      );
+      roughBytes[idx] = rByte;
+      roughBytes[idx + 1] = rByte;
+      roughBytes[idx + 2] = rByte;
+      roughBytes[idx + 3] = 255;
+    }
+  }
+
+  const normalMap = new THREE.DataTexture(normBytes, texW, texH, THREE.RGBAFormat);
+  normalMap.colorSpace = THREE.NoColorSpace;
+  normalMap.wrapS = THREE.RepeatWrapping;
+  normalMap.wrapT = THREE.RepeatWrapping;
+  normalMap.repeat.set(3, 3);
+  normalMap.anisotropy = anisotropy;
+  normalMap.needsUpdate = true;
+
+  const roughnessMap = new THREE.DataTexture(roughBytes, texW, texH, THREE.RGBAFormat);
+  roughnessMap.colorSpace = THREE.NoColorSpace;
+  roughnessMap.wrapS = THREE.RepeatWrapping;
+  roughnessMap.wrapT = THREE.RepeatWrapping;
+  roughnessMap.repeat.set(3, 3);
+  roughnessMap.anisotropy = anisotropy;
+  roughnessMap.needsUpdate = true;
+
+  return {
+    normalMap,
+    roughnessMap,
+    dispose: () => {
+      normalMap.dispose();
+      roughnessMap.dispose();
+    },
+  };
+}
+
 export function createAuditoriumTextures(
   env: EnvironmentProfile,
   theaterName: string,
@@ -4086,8 +4233,12 @@ export function createAuditoriumTextures(
 ): AuditoriumTextureSet {
   const carpetMap = createCarpetTexture(env, sideLightStyle);
   const carpetBumpMap = createCarpetBumpTexture(sideLightStyle);
+  const { normalMap: carpetNormalMap, roughnessMap: carpetRoughnessMap } =
+    deriveNormalAndRoughnessMapsFromBump(carpetBumpMap, 1.85, 0.84, 0.99, 8);
   const wallMap = createAcousticWallTexture(env, sideLightStyle);
   const wallBumpMap = createAcousticWallBumpTexture(env, sideLightStyle);
+  const { normalMap: wallNormalMap, roughnessMap: wallRoughnessMap } =
+    deriveNormalAndRoughnessMapsFromBump(wallBumpMap, 2.05, 0.78, 0.97, 8);
   const exitSignMap = createExitSignTexture();
   const standbyScreenMap = createStandbyScreenTexture(
     theaterName,
@@ -4114,8 +4265,12 @@ export function createAuditoriumTextures(
   return {
     carpetMap,
     carpetBumpMap,
+    carpetNormalMap,
+    carpetRoughnessMap,
     wallMap,
     wallBumpMap,
+    wallNormalMap,
+    wallRoughnessMap,
     exitSignMap,
     standbyScreenMap,
     speakerGrilleMap,
@@ -4126,8 +4281,12 @@ export function createAuditoriumTextures(
     dispose: () => {
       carpetMap.dispose();
       carpetBumpMap.dispose();
+      carpetNormalMap.dispose();
+      carpetRoughnessMap.dispose();
       wallMap.dispose();
       wallBumpMap.dispose();
+      wallNormalMap.dispose();
+      wallRoughnessMap.dispose();
       exitSignMap.dispose();
       standbyScreenMap.dispose();
       speakerGrilleMap.dispose();

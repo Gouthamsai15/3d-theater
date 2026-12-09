@@ -28,6 +28,8 @@ import {
 } from './fourDxTelemetry';
 import { cinemaAudioEngine } from '../../services/audio/cinemaAudioEngine';
 
+export const CINEMA_SCREEN_LAYER = 2;
+
 export interface ScreenBounceSample {
   r: number;
   g: number;
@@ -368,8 +370,6 @@ export const CinemaScreen: React.FC<CinemaScreenProps> = ({
     motionEnergy: 0,
     panBias: 0,
     pitchBias: 0,
-    fireScore: 0,
-    fireCenterX: 0,
     rainScore: 0,
     snowScore: 0,
     windScore: 0,
@@ -847,6 +847,7 @@ export const CinemaScreen: React.FC<CinemaScreenProps> = ({
       uniforms: {
         uScreenLightTex: { value: gpuLightSampler.rt.texture },
         uOpacity: { value: 0 },
+        uTime: { value: 0 },
       },
       vertexShader: `
         attribute float aBeamT;
@@ -870,8 +871,25 @@ export const CinemaScreen: React.FC<CinemaScreenProps> = ({
         varying float vBeamT;
         uniform sampler2D uScreenLightTex;
         uniform float uOpacity;
+        uniform float uTime;
+
+        float beamHash(vec2 p) {
+          return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+        }
+
+        float beamNoise(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          vec2 u = f * f * (3.0 - 2.0 * f);
+          return mix(
+            mix(beamHash(i + vec2(0.0, 0.0)), beamHash(i + vec2(1.0, 0.0)), u.x),
+            mix(beamHash(i + vec2(0.0, 1.0)), beamHash(i + vec2(1.0, 1.0)), u.x),
+            u.y
+          );
+        }
+
         void main() {
-          // Sample live video light map directly at the ray's exact screen coordinate (no randomness)
+          // Sample live video light map directly at the ray's exact screen coordinate
           vec3 enc = texture2D(uScreenLightTex, clamp(vUv, 0.02, 0.98)).rgb;
           vec3 beamCol = pow(max(enc, vec3(1e-4)), vec3(2.2));
           float lum = dot(beamCol, vec3(0.2126, 0.7152, 0.0722));
@@ -879,10 +897,14 @@ export const CinemaScreen: React.FC<CinemaScreenProps> = ({
 
           vec3 viewDir = normalize(vViewPos);
           float fresnel = pow(abs(dot(normalize(vNormal), viewDir)), ${edgePow.toFixed(2)});
-          // Calibrated atmospheric dusty beam exiting booth lens, tapering softly toward screen
-          float distFade = smoothstep(0.0, 0.08, vBeamT) * mix(0.92, 0.18, pow(vBeamT, 0.62));
-          float alpha = fresnel * distFade * uOpacity * (0.24 + min(lum * 0.85, 0.68));
-          gl_FragColor = vec4(beamCol * 1.15, alpha);
+          // Volumetric projector beam streaming from booth lens and fading cleanly before reaching screen plane so screen blacks stay 100% pure
+          float distFade = smoothstep(0.0, 0.07, vBeamT) * pow(1.0 - smoothstep(0.14, 0.58, vBeamT), 1.75);
+          // Subtle projector aperture ray striations & gentle thermal convection motes
+          float rayAngle = atan(vUv.y - 0.5, vUv.x - 0.5);
+          float rayStriation = 0.91 + 0.09 * sin(rayAngle * 14.0 + (vUv.x - 0.5) * 9.0);
+          float dustHaze = 0.84 + 0.30 * beamNoise(vec2(vUv.x * 5.5 + uTime * 0.14, vBeamT * 4.5 - uTime * 0.18));
+          float alpha = fresnel * distFade * rayStriation * dustHaze * uOpacity * (0.24 + min(lum * 0.85, 0.68));
+          gl_FragColor = vec4(beamCol * 1.18, alpha);
         }
       `,
       transparent: true,
@@ -1095,7 +1117,7 @@ export const CinemaScreen: React.FC<CinemaScreenProps> = ({
   const resolvedHdrBloom =
     hdrBloomActive !== undefined ? hdrBloomActive : isBioluminescentBeach && !isSoftwareGl;
 
-  // Unified cinema projection shader (exact sRGB decode + ScreenX smooth wrap + optional inverse-ACES HDR for composer OutputPass)
+  // Unified cinema projection shader: 1:1 untouched video sRGB fidelity across direct and post-processed pipelines
   const screenShaderMaterial = useMemo(() => {
     const mat = new THREE.ShaderMaterial({
       uniforms: {
@@ -1108,8 +1130,10 @@ export const CinemaScreen: React.FC<CinemaScreenProps> = ({
         uScreenXFitRatio: { value: 1.0 },
         uScreenXFrontWidth: { value: effectiveScreenWidth },
         uHdrBloomMode: { value: resolvedHdrBloom ? 1.0 : 0.0 },
-        uToneMappingExposure: { value: 1.05 },
         uSilverMicroPerf: { value: isReference400Imax ? 1.0 : 0.0 },
+        uCaptureMode: { value: 0.0 },
+        uCaptureDepthTex: { value: null as THREE.Texture | null },
+        uCaptureInvRes: { value: new THREE.Vector2(1, 1) },
       },
       vertexShader: `
         varying vec2 vUv;
@@ -1129,38 +1153,22 @@ export const CinemaScreen: React.FC<CinemaScreenProps> = ({
         uniform float uScreenXFitRatio;
         uniform float uScreenXFrontWidth;
         uniform float uHdrBloomMode;
-        uniform float uToneMappingExposure;
         uniform float uSilverMicroPerf;
+        uniform float uCaptureMode;
+        uniform sampler2D uCaptureDepthTex;
+        uniform vec2 uCaptureInvRes;
 
         vec3 srgbToLinear(vec3 c) {
           vec3 lo = c / 12.92;
-          vec3 hi = pow((c + 0.055) / 1.055, vec3(2.4));
+          vec3 hi = pow((max(c, vec3(0.0)) + 0.055) / 1.055, vec3(2.4));
           return mix(lo, hi, step(vec3(0.04045), c));
         }
 
         vec3 linearToSrgb(vec3 c) {
-          vec3 clamped = max(c, vec3(0.0));
+          vec3 clamped = clamp(c, vec3(0.0), vec3(1.0));
           vec3 lo = clamped * 12.92;
           vec3 hi = 1.055 * pow(clamped, vec3(1.0 / 2.4)) - 0.055;
           return mix(lo, hi, step(vec3(0.0031308), clamped));
-        }
-
-        // Analytic inverse of Three.js ACESFilmicToneMapping RRT+ODT curve, capped strictly below UnrealBloom threshold (2.18)
-        vec3 inverseACESFilmic(vec3 y) {
-          vec3 yc = clamp(y, vec3(0.0), vec3(0.965));
-          vec3 A = vec3(2.51);
-          vec3 B = vec3(0.03);
-          vec3 C = vec3(2.43);
-          vec3 D = vec3(0.59);
-          vec3 E = vec3(0.14);
-          vec3 a = C * yc - A;
-          vec3 b = D * yc - B;
-          vec3 c = E * yc;
-          vec3 disc = max(b * b - 4.0 * a * c, vec3(0.0));
-          vec3 x = (-b - sqrt(disc)) / min(2.0 * a, vec3(-1e-4));
-          // Undo Three.js pre-curve 0.6 scale + renderer exposure
-          vec3 lin = max(x / (0.6 * max(uToneMappingExposure, 0.1)), vec3(0.0));
-          return min(lin, vec3(2.11));
         }
 
         float mirrorCoord(float x) {
@@ -1169,15 +1177,16 @@ export const CinemaScreen: React.FC<CinemaScreenProps> = ({
         }
 
         void main() {
-          vec3 linearRgb;
+          vec3 rawSampleRgb = vec3(0.0);
+          bool isLetterbox = false;
+
           if (uIsVideo > 0.5 && uScreenXFitRatio < 0.999) {
             float halfFit = 0.5 * uScreenXFitRatio;
             float dx = vUv.x - 0.5;
             if (abs(dx) <= halfFit) {
               float centerU = 0.5 + dx / uScreenXFitRatio;
               vec2 mappedUv = vec2(centerU, vUv.y) * uRepeat + uOffset;
-              vec4 tex = texture2D(uMap, clamp(mappedUv, 0.001, 0.999));
-              linearRgb = srgbToLinear(tex.rgb);
+              rawSampleRgb = texture2D(uMap, clamp(mappedUv, 0.001, 0.999)).rgb;
             } else {
               float wingMeters = (abs(dx) - halfFit) * uScreenXFrontWidth;
               float nativeWidth = max(uScreenXFrontWidth * uScreenXFitRatio, 1.0);
@@ -1189,44 +1198,59 @@ export const CinemaScreen: React.FC<CinemaScreenProps> = ({
                 : (uOffset.x + uRepeat.x + panDist * uRepeat.x);
               float rawV = vUv.y * uRepeat.y + uOffset.y;
               vec2 safeUv = vec2(clamp(mirrorCoord(rawU), 0.001, 0.999), clamp(rawV, 0.001, 0.999));
-              vec4 tex = texture2D(uMap, safeUv);
-              linearRgb = srgbToLinear(tex.rgb);
+              rawSampleRgb = texture2D(uMap, safeUv).rgb;
             }
           } else if (uIsVideo > 0.5 && (uFitScale.x < 0.999 || uFitScale.y < 0.999)) {
             vec2 fitUv = (vUv - 0.5) / max(uFitScale, vec2(0.01)) + 0.5;
             if (fitUv.x < 0.0 || fitUv.x > 1.0 || fitUv.y < 0.0 || fitUv.y > 1.0) {
-              linearRgb = vec3(0.001);
+              isLetterbox = true;
             } else {
               vec2 mappedUv = fitUv * uRepeat + uOffset;
-              vec4 tex = texture2D(uMap, mappedUv);
-              linearRgb = srgbToLinear(tex.rgb);
+              rawSampleRgb = texture2D(uMap, mappedUv).rgb;
             }
           } else {
             vec2 mappedUv = vUv * uRepeat + uOffset;
-            vec4 tex = texture2D(uMap, mappedUv);
-            linearRgb = uIsVideo > 0.5 ? srgbToLinear(tex.rgb) : tex.rgb;
+            rawSampleRgb = texture2D(uMap, mappedUv).rgb;
           }
 
-          vec2 centered = vUv - 0.5;
-          float radial = dot(centered, centered);
-          float projectorFalloff = 1.0 - radial * 0.025;
+          vec3 linearCol;
+          vec3 desiredSrgb;
 
-          // Subtle high-gain micro-perforated silver screen acoustic weave & sweet-spot sheen
-          float silverGain = 1.0;
-          if (uSilverMicroPerf > 0.5) {
-            float perfWave = sin(vUv.x * 3400.0) * sin(vUv.y * 1800.0);
-            float perfDimple = 1.0 - 0.014 * smoothstep(0.55, 0.98, perfWave);
-            float highGainBoost = mix(0.985, 1.055, exp(-radial * 3.8));
-            silverGain = perfDimple * highGainBoost;
-          }
-
-          vec3 finalCol = linearRgb * uBrightness * projectorFalloff * silverGain;
-          if (uHdrBloomMode > 0.5) {
-            // Convert target sRGB appearance through inverse ACES so OutputPass reproduces exact cinema image
-            vec3 desiredSrgb = linearToSrgb(finalCol);
-            gl_FragColor = vec4(inverseACESFilmic(desiredSrgb), 1.0);
+          if (uIsVideo > 0.5) {
+            if (isLetterbox) {
+              linearCol = vec3(0.0);
+              desiredSrgb = vec3(0.0);
+            } else {
+              // VideoTexture uploads as RGBA8 (raw sRGB), so rawSampleRgb IS the exact source sRGB pixel
+              linearCol = srgbToLinear(rawSampleRgb) * uBrightness;
+              desiredSrgb = uBrightness >= 0.999 ? rawSampleRgb : linearToSrgb(linearCol);
+            }
           } else {
-            gl_FragColor = vec4(linearToSrgb(finalCol), 1.0);
+            // Standby CanvasTexture uses SRGBColorSpace (GPU hardware already decodes to linear)
+            vec2 centered = vUv - 0.5;
+            float radial = dot(centered, centered);
+            float projectorFalloff = 1.0 - radial * 0.025;
+            float silverGain = 1.0;
+            if (uSilverMicroPerf > 0.5) {
+              float perfWave = sin(vUv.x * 3400.0) * sin(vUv.y * 1800.0);
+              float perfDimple = 1.0 - 0.014 * smoothstep(0.55, 0.98, perfWave);
+              float highGainBoost = mix(0.985, 1.055, exp(-radial * 3.8));
+              silverGain = perfDimple * highGainBoost;
+            }
+            linearCol = rawSampleRgb * uBrightness * projectorFalloff * silverGain;
+            desiredSrgb = linearToSrgb(linearCol);
+          }
+
+          if (uCaptureMode > 0.5) {
+            vec2 screenUv = gl_FragCoord.xy * uCaptureInvRes;
+            float sceneDepth = texture2D(uCaptureDepthTex, clamp(screenUv, 0.0, 1.0)).r;
+            if (gl_FragCoord.z > sceneDepth + 0.00015) discard;
+            gl_FragColor = vec4(desiredSrgb, 1.0);
+          } else if (uHdrBloomMode > 0.5) {
+            // During composer RenderPass / Floor Reflector pass: stay safely below bloom threshold (2.18) while providing linear screen reflections
+            gl_FragColor = vec4(min(linearCol, vec3(1.15)), 1.0);
+          } else {
+            gl_FragColor = vec4(desiredSrgb, 1.0);
           }
         }
       `,
@@ -1237,12 +1261,21 @@ export const CinemaScreen: React.FC<CinemaScreenProps> = ({
   }, [standbyTexture, effectiveScreenWidth, resolvedHdrBloom, isReference400Imax]);
 
   useEffect(() => {
+    const mesh = surfaceMeshRef.current;
+    if (!mesh) return;
+    mesh.layers.enable(CINEMA_SCREEN_LAYER);
+    mesh.userData.noAo = true;
+    mesh.userData.isCinemaScreen = true;
+  }, []);
+
+  useEffect(() => {
     return () => {
       screenShaderMaterial.dispose();
     };
   }, [screenShaderMaterial]);
 
-  useFrame(({ gl }, delta) => {
+  useFrame(({ gl, clock }, delta) => {
+    const beamElapsed = clock.getElapsedTime();
     const dt = Math.min(delta, 0.25);
     const targetBrightness =
       showState === 'AUDITORIUM_OPEN'
@@ -1260,17 +1293,19 @@ export const CinemaScreen: React.FC<CinemaScreenProps> = ({
         : showState === 'SHOW_STARTING'
           ? 0.62
           : showState === 'SHOW_PLAYING'
-            ? isPaused
-              ? 0.84
-              : 1.0
+            ? 1.0
             : 0.12;
 
+    const dampRate = showState === 'SHOW_PLAYING' ? 12.0 : 2.6;
     screenBrightnessRef.current = THREE.MathUtils.damp(
       screenBrightnessRef.current,
       targetBrightness,
-      2.6,
+      dampRate,
       dt,
     );
+    if (showState === 'SHOW_PLAYING' && Math.abs(screenBrightnessRef.current - 1.0) < 0.002) {
+      screenBrightnessRef.current = 1.0;
+    }
 
     const currentEl = activeDeck === 'A' ? videoElementA : videoElementB;
     const currentTex = activeDeck === 'A' ? texARef.current : texBRef.current;
@@ -1493,26 +1528,9 @@ export const CinemaScreen: React.FC<CinemaScreenProps> = ({
         tel.sceneMotion = THREE.MathUtils.damp(tel.sceneMotion, opt.motionEnergy, 9, dt);
         tel.panBias = THREE.MathUtils.damp(tel.panBias, opt.panBias, 8, dt);
         tel.pitchBias = THREE.MathUtils.damp(tel.pitchBias, opt.pitchBias, 8, dt);
-        tel.fireLevel = THREE.MathUtils.damp(
-          tel.fireLevel,
-          opt.fireScore,
-          opt.fireScore > tel.fireLevel ? 8 : 3.2,
-          dt,
-        );
-        tel.fireCenterX = THREE.MathUtils.damp(tel.fireCenterX, opt.fireCenterX, 5, dt);
-        tel.rainLevel = THREE.MathUtils.damp(
-          tel.rainLevel,
-          opt.rainScore,
-          opt.rainScore > tel.rainLevel ? 5 : 2.6,
-          dt,
-        );
-        tel.snowLevel = THREE.MathUtils.damp(
-          tel.snowLevel,
-          opt.snowScore,
-          opt.snowScore > tel.snowLevel ? 4.5 : 2.4,
-          dt,
-        );
-        tel.windLevel = THREE.MathUtils.damp(tel.windLevel, opt.windScore, 6, dt);
+        tel.rainLevel = 0;
+        tel.snowLevel = 0;
+        tel.windLevel = 0;
 
         if (opt.flashSpike > tel.lightningFlash) {
           tel.lightningFlash = opt.flashSpike;
@@ -1520,7 +1538,7 @@ export const CinemaScreen: React.FC<CinemaScreenProps> = ({
           tel.lightningFlash = THREE.MathUtils.damp(tel.lightningFlash, 0, 14, dt);
         }
         opt.flashSpike *= Math.exp(-16 * dt);
-        tel.flashColor = tel.fireLevel > 0.25 ? '#ff6b2b' : '#e0f2fe';
+        tel.flashColor = '#e0f2fe';
 
         stepFourDxSeatPhysics(fourDxSpringRef.current, tel, dt, true);
       } else {
@@ -1536,7 +1554,6 @@ export const CinemaScreen: React.FC<CinemaScreenProps> = ({
         tel.sceneMotion = THREE.MathUtils.damp(tel.sceneMotion, 0, 8, dt);
         tel.panBias = THREE.MathUtils.damp(tel.panBias, 0, 8, dt);
         tel.pitchBias = THREE.MathUtils.damp(tel.pitchBias, 0, 8, dt);
-        tel.fireLevel = THREE.MathUtils.damp(tel.fireLevel, 0, 6, dt);
         tel.rainLevel = THREE.MathUtils.damp(tel.rainLevel, 0, 6, dt);
         tel.snowLevel = THREE.MathUtils.damp(tel.snowLevel, 0, 6, dt);
         tel.windLevel = THREE.MathUtils.damp(tel.windLevel, 0, 6, dt);
@@ -1619,6 +1636,7 @@ export const CinemaScreen: React.FC<CinemaScreenProps> = ({
 
     if (outerBeamMatRef.current) {
       outerBeamMatRef.current.uniforms.uScreenLightTex.value = gpuLightSampler.rt.texture;
+      outerBeamMatRef.current.uniforms.uTime.value = beamElapsed;
       outerBeamMatRef.current.uniforms.uOpacity.value = THREE.MathUtils.damp(
         outerBeamMatRef.current.uniforms.uOpacity.value,
         isBeach ? 0 : outerTarget,
@@ -1628,6 +1646,7 @@ export const CinemaScreen: React.FC<CinemaScreenProps> = ({
     }
     if (innerBeamMatRef.current) {
       innerBeamMatRef.current.uniforms.uScreenLightTex.value = gpuLightSampler.rt.texture;
+      innerBeamMatRef.current.uniforms.uTime.value = beamElapsed;
       innerBeamMatRef.current.uniforms.uOpacity.value = THREE.MathUtils.damp(
         innerBeamMatRef.current.uniforms.uOpacity.value,
         isBeach ? 0 : innerTarget,
@@ -1646,7 +1665,7 @@ export const CinemaScreen: React.FC<CinemaScreenProps> = ({
       );
     }
 
-    // Update Beach volumetric projector frustum beams directly from uScreenLightTex (zero randomness)
+    // Update Beach volumetric projector frustum beams directly from uScreenLightTex
     if (isBeach) {
       const beachOuterTarget = beamActive
         ? isBioluminescentBeach
@@ -1677,6 +1696,7 @@ export const CinemaScreen: React.FC<CinemaScreenProps> = ({
 
       if (beachOuterBeamMatRef.current) {
         beachOuterBeamMatRef.current.uniforms.uScreenLightTex.value = gpuLightSampler.rt.texture;
+        beachOuterBeamMatRef.current.uniforms.uTime.value = beamElapsed;
         beachOuterBeamMatRef.current.uniforms.uOpacity.value = THREE.MathUtils.damp(
           beachOuterBeamMatRef.current.uniforms.uOpacity.value,
           beachOuterTarget,
@@ -1686,6 +1706,7 @@ export const CinemaScreen: React.FC<CinemaScreenProps> = ({
       }
       if (beachInnerBeamMatRef.current) {
         beachInnerBeamMatRef.current.uniforms.uScreenLightTex.value = gpuLightSampler.rt.texture;
+        beachInnerBeamMatRef.current.uniforms.uTime.value = beamElapsed;
         beachInnerBeamMatRef.current.uniforms.uOpacity.value = THREE.MathUtils.damp(
           beachInnerBeamMatRef.current.uniforms.uOpacity.value,
           beachInnerTarget,
@@ -1879,6 +1900,7 @@ export const CinemaScreen: React.FC<CinemaScreenProps> = ({
           lightFactor={lightFactor}
           showState={showState}
           isPaused={isPaused}
+          hdrBloomActive={resolvedHdrBloom}
           ambientFallbackEnabled={ambientWingsFallback}
         />
       )}

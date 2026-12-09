@@ -56,16 +56,21 @@ const PLANAR_FLOOR_SHADER = {
       #include <logdepthbuf_fragment>
 
       vec2 projUv = vUv.xy / max(vUv.w, 1e-4);
-      vec2 o = vec2(uBlurSpread, uBlurSpread * 1.35);
+      float camDist = length(cameraPosition - vWorldPos);
+      float blurScale = mix(0.65, 1.45, clamp(camDist / 22.0, 0.0, 1.0));
+      vec2 o = vec2(uBlurSpread * blurScale, uBlurSpread * 1.35 * blurScale);
       vec3 c0 = texture2D(tDiffuse, clamp(projUv, 0.002, 0.998)).rgb;
       vec3 c1 = texture2D(tDiffuse, clamp(projUv + vec2(-o.x, o.y), 0.002, 0.998)).rgb;
       vec3 c2 = texture2D(tDiffuse, clamp(projUv + vec2(o.x, -o.y), 0.002, 0.998)).rgb;
-      vec3 c3 = texture2D(tDiffuse, clamp(projUv + vec2(0.0, o.y * 1.4), 0.002, 0.998)).rgb;
-      vec3 refCol = (c0 * 0.4 + (c1 + c2 + c3) * 0.2) * color * uTint;
+      vec3 c3 = texture2D(tDiffuse, clamp(projUv + vec2(-o.x, -o.y), 0.002, 0.998)).rgb;
+      vec3 c4 = texture2D(tDiffuse, clamp(projUv + vec2(o.x, o.y), 0.002, 0.998)).rgb;
+      vec3 c5 = texture2D(tDiffuse, clamp(projUv + vec2(0.0, o.y * 1.45), 0.002, 0.998)).rgb;
+      vec3 c6 = texture2D(tDiffuse, clamp(projUv + vec2(0.0, -o.y * 1.45), 0.002, 0.998)).rgb;
+      vec3 refCol = (c0 * 0.28 + (c1 + c2 + c3 + c4 + c5 + c6) * 0.12) * color * uTint;
 
       vec3 viewDir = normalize(cameraPosition - vWorldPos);
       float ndotv = clamp(dot(viewDir, vec3(0.0, 1.0, 0.0)), 0.0, 1.0);
-      float fresnel = mix(0.28, 1.0, pow(1.0 - ndotv, 2.3));
+      float fresnel = mix(0.28, 1.0, pow(1.0 - ndotv, 2.25));
 
       float edgeMask =
         smoothstep(0.0, 0.08, vQuadUv.x) *
@@ -74,7 +79,7 @@ const PLANAR_FLOOR_SHADER = {
         smoothstep(1.0, 0.84, vQuadUv.y);
 
       float lum = dot(refCol, vec3(0.2126, 0.7152, 0.0722));
-      float alpha = clamp(uReflectivity * fresnel * edgeMask * smoothstep(0.004, 0.08, lum + 0.02), 0.0, 0.62);
+      float alpha = clamp(uReflectivity * fresnel * edgeMask * smoothstep(0.004, 0.08, lum + 0.02), 0.0, 0.64);
       if (alpha < 0.003) discard;
 
       gl_FragColor = vec4(min(refCol, vec3(1.65)), alpha);

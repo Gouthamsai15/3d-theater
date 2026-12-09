@@ -2,13 +2,14 @@ import React, { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { Pass } from 'three/examples/jsm/postprocessing/Pass.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { AuditoriumLightingPreset, FourDxWallLedTheme, ShowState, TheaterConfiguration } from '../../types/cinema';
-import { ScreenBounceSample } from '../models/CinemaScreen';
+import { CINEMA_SCREEN_LAYER, ScreenBounceSample } from '../models/CinemaScreen';
 
 const NEUTRAL_WALL_FILL_TINT = new THREE.Color('#eae6f2');
 
@@ -73,7 +74,7 @@ export const CinemaLightingRig: React.FC<CinemaLightingRigProps> = ({
     const pmrem = new THREE.PMREMGenerator(gl);
     const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     scene.environment = envTex;
-    scene.environmentIntensity = isBeach ? 0.24 : 0.36;
+    scene.environmentIntensity = isBeach ? 0.28 : 0.42;
     return () => {
       scene.environment = null;
       envTex.dispose();
@@ -116,7 +117,7 @@ export const CinemaLightingRig: React.FC<CinemaLightingRigProps> = ({
     }
 
     // Dim IBL reflections completely to 0 when house lights turn off so dark beach & movie reflections stay cinema-focused
-    scene.environmentIntensity = f * (isBeach ? 0.24 : 0.36);
+    scene.environmentIntensity = f * (isBeach ? 0.28 : 0.42);
 
     // Skip expensive shadow map geometry passes when house lights are dimmed or during fullscreen movie playback
     if (gl.shadowMap.enabled) {
@@ -330,10 +331,11 @@ export const CinemaLightingRig: React.FC<CinemaLightingRigProps> = ({
         color={keyColor}
         intensity={lightingProfile.mainOpenIntensity}
         castShadow={!isSoftwareGl}
-        shadow-mapSize-width={1024}
-        shadow-mapSize-height={1024}
-        shadow-bias={-0.0005}
-        shadow-normalBias={0.02}
+        shadow-mapSize-width={isSoftwareGl ? 1024 : 2048}
+        shadow-mapSize-height={isSoftwareGl ? 1024 : 2048}
+        shadow-radius={2.4}
+        shadow-bias={-0.0003}
+        shadow-normalBias={0.018}
         shadow-camera-left={isBeach ? -26 : -auditoriumWidth / 2}
         shadow-camera-right={isBeach ? 26 : auditoriumWidth / 2}
         shadow-camera-top={isBeach ? 24 : auditoriumLength / 2}
@@ -390,10 +392,11 @@ export const CinemaLightingRig: React.FC<CinemaLightingRigProps> = ({
             penumbra={0.72}
             decay={1.45}
             castShadow={!isFullscreen}
-            shadow-mapSize-width={1024}
-            shadow-mapSize-height={1024}
-            shadow-bias={-0.0004}
-            shadow-normalBias={0.025}
+            shadow-mapSize-width={1536}
+            shadow-mapSize-height={1536}
+            shadow-radius={2.6}
+            shadow-bias={-0.0003}
+            shadow-normalBias={0.02}
           />
         </>
       )}
@@ -414,6 +417,8 @@ export const CinemaPostProcessingComposer: React.FC<CinemaPostProcessingComposer
   const composerRef = useRef<{
     composer: EffectComposer;
     rt: THREE.WebGLRenderTarget;
+    depthTexture: THREE.DepthTexture;
+    exactScreenRt: THREE.WebGLRenderTarget;
     bloomPass: UnrealBloomPass | null;
     gtaoPass: GTAOPass | null;
     outputPass: OutputPass;
@@ -423,12 +428,25 @@ export const CinemaPostProcessingComposer: React.FC<CinemaPostProcessingComposer
     const dpr = gl.getPixelRatio();
     const w = Math.max(1, Math.floor(size.width * dpr));
     const h = Math.max(1, Math.floor(size.height * dpr));
+    const depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType);
     const rt = new THREE.WebGLRenderTarget(w, h, {
       type: THREE.HalfFloatType,
       minFilter: THREE.LinearFilter,
       magFilter: THREE.LinearFilter,
       format: THREE.RGBAFormat,
+      depthBuffer: true,
+      depthTexture,
     });
+    const exactScreenRt = new THREE.WebGLRenderTarget(w, h, {
+      type: THREE.UnsignedByteType,
+      minFilter: THREE.NearestFilter,
+      magFilter: THREE.NearestFilter,
+      format: THREE.RGBAFormat,
+      depthBuffer: false,
+      stencilBuffer: false,
+      generateMipmaps: false,
+    });
+
     const composer = new EffectComposer(gl, rt);
     composer.setPixelRatio(dpr);
     composer.setSize(size.width, size.height);
@@ -436,27 +454,112 @@ export const CinemaPostProcessingComposer: React.FC<CinemaPostProcessingComposer
     const renderPass = new RenderPass(scene, camera);
     composer.addPass(renderPass);
 
+    class CaptureScreenExactPass extends Pass {
+      width: number;
+      height: number;
+      private prevClearColor = new THREE.Color();
+
+      constructor(initW: number, initH: number) {
+        super();
+        this.width = Math.max(1, initW);
+        this.height = Math.max(1, initH);
+        this.needsSwap = false;
+      }
+
+      setSize(nextW: number, nextH: number): void {
+        this.width = Math.max(1, nextW);
+        this.height = Math.max(1, nextH);
+      }
+
+      render(
+        renderer: THREE.WebGLRenderer,
+        _writeBuffer: THREE.WebGLRenderTarget,
+        readBuffer: THREE.WebGLRenderTarget,
+      ): void {
+        const depthTex = readBuffer?.depthTexture ?? null;
+        if (!depthTex) return;
+
+        const capturedMats: THREE.ShaderMaterial[] = [];
+        scene.traverse((obj) => {
+          const mesh = obj as THREE.Mesh;
+          if (
+            mesh.isMesh &&
+            mesh.visible &&
+            (obj.userData?.isCinemaScreen || obj.userData?.isScreenXSide)
+          ) {
+            const mat = mesh.material as THREE.ShaderMaterial | undefined;
+            if (mat?.uniforms?.uCaptureMode) {
+              mat.uniforms.uCaptureMode.value = 1.0;
+              mat.uniforms.uCaptureDepthTex.value = depthTex;
+              mat.uniforms.uCaptureInvRes.value.set(1 / this.width, 1 / this.height);
+              capturedMats.push(mat);
+            }
+          }
+        });
+
+        const prevTarget = renderer.getRenderTarget();
+        const prevAutoClear = renderer.autoClear;
+        renderer.getClearColor(this.prevClearColor);
+        const prevClearAlpha = renderer.getClearAlpha();
+
+        renderer.setRenderTarget(exactScreenRt);
+        renderer.autoClear = false;
+        renderer.setClearColor(0x000000, 0);
+        renderer.clear(true, false, false);
+
+        if (capturedMats.length > 0) {
+          const prevMask = camera.layers.mask;
+          const prevBg = scene.background;
+          const prevFog = scene.fog;
+          const prevShadowAutoUpdate = renderer.shadowMap.autoUpdate;
+          scene.background = null;
+          scene.fog = null;
+          renderer.shadowMap.autoUpdate = false;
+          camera.layers.set(CINEMA_SCREEN_LAYER);
+
+          renderer.render(scene, camera);
+
+          camera.layers.mask = prevMask;
+          scene.background = prevBg;
+          scene.fog = prevFog;
+          renderer.shadowMap.autoUpdate = prevShadowAutoUpdate;
+
+          for (let i = 0; i < capturedMats.length; i++) {
+            capturedMats[i].uniforms.uCaptureMode.value = 0.0;
+            capturedMats[i].uniforms.uCaptureDepthTex.value = null;
+          }
+        }
+
+        renderer.setClearColor(this.prevClearColor, prevClearAlpha);
+        renderer.autoClear = prevAutoClear;
+        renderer.setRenderTarget(prevTarget);
+      }
+    }
+
+    const captureScreenPass = new CaptureScreenExactPass(w, h);
+    composer.addPass(captureScreenPass);
+
     let gtaoPass: GTAOPass | null = null;
     if (enableAo && mode === 'indoor') {
       const aoW = Math.max(256, Math.floor(w * 0.65));
       const aoH = Math.max(256, Math.floor(h * 0.65));
       gtaoPass = new GTAOPass(scene, camera, aoW, aoH);
       gtaoPass.output = GTAOPass.OUTPUT.Default;
-      gtaoPass.blendIntensity = 0.44;
+      gtaoPass.blendIntensity = 0.50;
       gtaoPass.updateGtaoMaterial({
-        radius: 0.46,
+        radius: 0.50,
         distanceExponent: 1.55,
         thickness: 0.95,
         distanceFallOff: 0.92,
         scale: 1.15,
-        samples: 10,
+        samples: 12,
       });
       gtaoPass.updatePdMaterial({
         lumaPhi: 10,
         depthPhi: 2,
         normalPhi: 3,
         radius: 4,
-        rings: 2,
+        rings: 3,
         samples: 8,
       });
 
@@ -499,7 +602,7 @@ export const CinemaPostProcessingComposer: React.FC<CinemaPostProcessingComposer
             new THREE.Vector2(w, h),
             0.3, // delicate crisp glow strictly on bioluminescent highlights without screen halo
             0.34,
-            2.18, // strictly above inverse-ACES screen ceiling <= 2.11
+            2.18, // strictly above screen ceiling <= 1.15
           )
         : null;
 
@@ -508,9 +611,33 @@ export const CinemaPostProcessingComposer: React.FC<CinemaPostProcessingComposer
     }
 
     const outputPass = new OutputPass();
+    outputPass.uniforms.tExactScreen = { value: exactScreenRt.texture };
+    const rawFrag = outputPass.material.fragmentShader;
+    const lastBrace = rawFrag.lastIndexOf('}');
+    if (lastBrace !== -1) {
+      outputPass.material.fragmentShader =
+        rawFrag
+          .slice(0, lastBrace)
+          .replace(
+            'uniform sampler2D tDiffuse;',
+            'uniform sampler2D tDiffuse;\nuniform sampler2D tExactScreen;',
+          ) +
+        '\nvec4 exactScreen = texture2D( tExactScreen, vUv );\n' +
+        'gl_FragColor.rgb = mix( gl_FragColor.rgb, exactScreen.rgb, exactScreen.a );\n' +
+        rawFrag.slice(lastBrace);
+      outputPass.material.needsUpdate = true;
+    }
     composer.addPass(outputPass);
 
-    composerRef.current = { composer, rt, bloomPass, gtaoPass, outputPass };
+    composerRef.current = {
+      composer,
+      rt,
+      depthTexture,
+      exactScreenRt,
+      bloomPass,
+      gtaoPass,
+      outputPass,
+    };
 
     return () => {
       composerRef.current = null;
@@ -518,6 +645,8 @@ export const CinemaPostProcessingComposer: React.FC<CinemaPostProcessingComposer
       bloomPass?.dispose();
       outputPass.dispose();
       composer.dispose();
+      exactScreenRt.dispose();
+      depthTexture.dispose();
       rt.dispose();
     };
     // Build once per mode/AO toggle/renderer/scene/camera instance; resize handled below
@@ -530,6 +659,7 @@ export const CinemaPostProcessingComposer: React.FC<CinemaPostProcessingComposer
     const dpr = gl.getPixelRatio();
     const w = Math.max(1, Math.floor(size.width * dpr));
     const h = Math.max(1, Math.floor(size.height * dpr));
+    entry.exactScreenRt.setSize(w, h);
     entry.composer.setPixelRatio(dpr);
     entry.composer.setSize(size.width, size.height);
     entry.bloomPass?.resolution.set(w, h);

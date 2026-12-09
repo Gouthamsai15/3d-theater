@@ -37,8 +37,6 @@ const _kineticCovePrimaryBase = new THREE.Color('#9ff5f2');
 const _kineticCoveSecondaryBase = new THREE.Color('#ffd386');
 const _kineticCoveStormPrimary = new THREE.Color('#60a5fa');
 const _kineticCoveStormSecondary = new THREE.Color('#a78bfa');
-const _kineticCoveFirePrimary = new THREE.Color('#ef4444');
-const _kineticCoveFireSecondary = new THREE.Color('#f97316');
 const _kineticCoveFlash = new THREE.Color('#e0f2fe');
 const _kineticCoveWhite = new THREE.Color('#ffffff');
 
@@ -2208,10 +2206,7 @@ export const SideWallLighting: React.FC<SideWallLightingProps> = ({
         : 0;
       const flash = THREE.MathUtils.clamp(tel.lightningFlash, 0, 1);
 
-      if (tel.fireLevel > 0.2 && flash < 0.25) {
-        kinetic4dxResources.covePrimaryMat.emissive.copy(_kineticCoveFirePrimary);
-        kinetic4dxResources.coveSecondaryMat.emissive.copy(_kineticCoveFireSecondary);
-      } else if (flash > 0.12) {
+      if (flash > 0.12) {
         kinetic4dxResources.covePrimaryMat.emissive
           .copy(_kineticCoveStormPrimary)
           .lerp(_kineticCoveFlash, flash * 0.8);

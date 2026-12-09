@@ -220,6 +220,7 @@ export const TheaterPreviewCanvas: React.FC<TheaterPreviewCanvasProps> = ({ conf
   return (
     <div className="relative h-full w-full">
       <Canvas
+        shadows={!webglInfo.isSoftwareGl && !isMobileDevice()}
         dpr={webglInfo.isSoftwareGl ? 0.75 : isMobileDevice() ? [1, 1.25] : [1, 1.75]}
         gl={{
           antialias: !webglInfo.isSoftwareGl,

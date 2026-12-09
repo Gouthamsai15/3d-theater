@@ -4,6 +4,7 @@ import { ThreeEvent, useFrame } from '@react-three/fiber';
 import { CameraViewMode, FourDxWallLedTheme, SeatData, SeatModelType, TheaterConfiguration } from '../../types/cinema';
 import { getFourSeatPodGroupKey } from '../../config/seating/seatGenerator';
 import {
+  createBrushedMetalTextures,
   createMarbleTrayTexture,
   createPedestalContactShadowTexture,
   createSeatUpholsteryTextures,
@@ -1330,6 +1331,7 @@ const IndoorSeatModels: React.FC<SeatModelsProps> = ({
     [seats, isGoldTactile],
   );
   const contactShadowTex = useMemo(() => createPedestalContactShadowTexture(), []);
+  const brushedMetalTex = useMemo(() => createBrushedMetalTextures(8), []);
 
   // Group modular synchronized 4DX motion pods so every 4-seat (or 3-seat center) bank sits on an articulated hydraulic chassis deck
   const fourSeatPods = useMemo(() => {
@@ -1367,6 +1369,7 @@ const IndoorSeatModels: React.FC<SeatModelsProps> = ({
       sodaCupMap.dispose();
       tactileAtlas.texture.dispose();
       contactShadowTex.dispose();
+      brushedMetalTex.dispose();
     };
   }, [
     upholsteryTex,
@@ -1376,6 +1379,7 @@ const IndoorSeatModels: React.FC<SeatModelsProps> = ({
     sodaCupMap,
     tactileAtlas,
     contactShadowTex,
+    brushedMetalTex,
   ]);
 
   const materials = useMemo(() => {
@@ -1689,7 +1693,9 @@ const IndoorSeatModels: React.FC<SeatModelsProps> = ({
                                   : isMultiplexStadium || isImaxRocker || isMandapSeat || isParametricPurpleSeat || isBiophilicMossSeat
                                     ? '#252934'
                                     : '#525866',
-        roughness: isMultiplexStadium || isImaxRocker || isMandapSeat || isParametricPurpleSeat || isBiophilicMossSeat || isTreeOfLifeSeat ? 0.72 : isKinetic4dxPod ? 0.34 : 0.24,
+        normalMap: brushedMetalTex.normalMap,
+        normalScale: new THREE.Vector2(0.25, 0.25),
+        roughness: isMultiplexStadium || isImaxRocker || isMandapSeat || isParametricPurpleSeat || isBiophilicMossSeat || isTreeOfLifeSeat ? 0.72 : isKinetic4dxPod ? 0.34 : 0.26,
         metalness: isMultiplexStadium || isImaxRocker || isMandapSeat || isParametricPurpleSeat || isBiophilicMossSeat || isTreeOfLifeSeat ? 0.16 : 0.88,
       }),
       screenBounceUniforms,
@@ -1721,7 +1727,10 @@ const IndoorSeatModels: React.FC<SeatModelsProps> = ({
     const brushedSteelMat = applyScreenBounceToMaterial(
       new THREE.MeshStandardMaterial({
         color: isThunder4dxPod ? '#b8c1cf' : '#8892a2',
-        roughness: 0.26,
+        normalMap: brushedMetalTex.normalMap,
+        normalScale: new THREE.Vector2(0.32, 0.32),
+        roughnessMap: brushedMetalTex.roughnessMap,
+        roughness: 0.28,
         metalness: 0.9,
       }),
       screenBounceUniforms,
@@ -1767,24 +1776,33 @@ const IndoorSeatModels: React.FC<SeatModelsProps> = ({
       screenBounceUniforms,
     );
     const throwPillowMat = applyScreenBounceToMaterial(
-      new THREE.MeshStandardMaterial({
+      new THREE.MeshPhysicalMaterial({
         color: '#ffffff',
         roughness: 0.88,
-        metalness: 0.02,
+        metalness: 0.01,
+        sheen: 0.78,
+        sheenRoughness: 0.72,
+        sheenColor: '#f3efe8',
       }),
       screenBounceUniforms,
     );
     const cashmereMat = applyScreenBounceToMaterial(
-      new THREE.MeshStandardMaterial({
+      new THREE.MeshPhysicalMaterial({
         color: '#e0d6c6',
-        roughness: 0.94,
+        roughness: 0.92,
         metalness: 0.01,
+        sheen: 0.82,
+        sheenRoughness: 0.76,
+        sheenColor: '#f5ead6',
       }),
       screenBounceUniforms,
     );
     const brassLampMat = applyScreenBounceToMaterial(
       new THREE.MeshStandardMaterial({
         color: '#c9a861',
+        normalMap: brushedMetalTex.normalMap,
+        normalScale: new THREE.Vector2(0.28, 0.28),
+        roughnessMap: brushedMetalTex.roughnessMap,
         roughness: 0.26,
         metalness: 0.88,
       }),
@@ -1856,6 +1874,9 @@ const IndoorSeatModels: React.FC<SeatModelsProps> = ({
     const tactileBackingMat = applyScreenBounceToMaterial(
       new THREE.MeshStandardMaterial({
         color: isGoldTactile ? '#c9a861' : '#8d96a6',
+        normalMap: brushedMetalTex.normalMap,
+        normalScale: new THREE.Vector2(0.26, 0.26),
+        roughnessMap: brushedMetalTex.roughnessMap,
         roughness: 0.28,
         metalness: 0.86,
       }),
@@ -1953,6 +1974,7 @@ const IndoorSeatModels: React.FC<SeatModelsProps> = ({
     sodaCupMap,
     tactileAtlas,
     contactShadowTex,
+    brushedMetalTex,
     isLuxuryConcessions,
     isGoldTactile,
   ]);

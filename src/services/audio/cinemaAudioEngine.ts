@@ -213,17 +213,17 @@ class CinemaAudioEngine {
     this.bassBaseline = 0;
 
     this.leftBassAnalyser = ctx.createAnalyser();
-    this.leftBassAnalyser.fftSize = 512;
-    this.leftBassAnalyser.minDecibels = -76;
+    this.leftBassAnalyser.fftSize = 2048;
+    this.leftBassAnalyser.minDecibels = -74;
     this.leftBassAnalyser.maxDecibels = -12;
-    this.leftBassAnalyser.smoothingTimeConstant = 0.4;
+    this.leftBassAnalyser.smoothingTimeConstant = 0.25;
     this.leftFreqBuf = new Uint8Array(this.leftBassAnalyser.frequencyBinCount);
 
     this.rightBassAnalyser = ctx.createAnalyser();
-    this.rightBassAnalyser.fftSize = 512;
-    this.rightBassAnalyser.minDecibels = -76;
+    this.rightBassAnalyser.fftSize = 2048;
+    this.rightBassAnalyser.minDecibels = -74;
     this.rightBassAnalyser.maxDecibels = -12;
-    this.rightBassAnalyser.smoothingTimeConstant = 0.4;
+    this.rightBassAnalyser.smoothingTimeConstant = 0.25;
     this.rightFreqBuf = new Uint8Array(this.rightBassAnalyser.frequencyBinCount);
 
     this.stereoDirectGain = ctx.createGain();
@@ -865,9 +865,10 @@ class CinemaAudioEngine {
 
     const sr = this.ctx.sampleRate || 48000;
     const binHz = sr / this.signalAnalyser.fftSize;
+    // Strict LFE & kick-drum bands only (25-115 Hz), excluding spoken dialogue & midrange instruments
     const subStart = Math.max(1, Math.floor(25 / binHz));
-    const subEnd = Math.max(subStart, Math.min(freq.length - 1, Math.round(105 / binHz)));
-    const bassEnd = Math.max(subEnd + 1, Math.min(freq.length - 1, Math.round(220 / binHz)));
+    const subEnd = Math.max(subStart, Math.min(freq.length - 1, Math.round(70 / binHz)));
+    const bassEnd = Math.max(subEnd + 1, Math.min(freq.length - 1, Math.round(115 / binHz)));
     const midEnd = Math.max(bassEnd + 1, Math.min(freq.length - 1, Math.round(2200 / binHz)));
     const highEnd = Math.max(midEnd + 1, Math.min(freq.length - 1, Math.round(8500 / binHz)));
 
@@ -892,13 +893,13 @@ class CinemaAudioEngine {
 
     const subAvg = subSum / (Math.max(1, subEnd - subStart + 1) * 255);
     const bassAvg = bassSum / (Math.max(1, bassEnd - subStart + 1) * 255);
-    const subRaw = (subPeak / 255) * 0.65 + subAvg * 0.35;
-    const bassRaw = (bassPeak / 255) * 0.6 + bassAvg * 0.4;
+    const subRaw = (subPeak / 255) * 0.68 + subAvg * 0.32;
+    const bassRaw = (bassPeak / 255) * 0.62 + bassAvg * 0.38;
     const midRaw = midSum / (Math.max(1, midEnd - bassEnd) * 255);
     const highRaw = highSum / (Math.max(1, highEnd - midEnd) * 255);
 
     const totalSignal = subRaw + bassRaw + midRaw + highRaw + rms;
-    if (totalSignal < 0.01) {
+    if (totalSignal < 0.015) {
       // Muted or completely silent audio track
       out.active = false;
       out.subBass = 0;
@@ -912,46 +913,48 @@ class CinemaAudioEngine {
       return;
     }
 
-    const subBass = Math.max(0, (subRaw - 0.07) / 0.93);
-    const bass = Math.max(0, (bassRaw - 0.07) / 0.93);
+    // Calibrated noise gate so quiet speech/room floor stays strictly at 0 while real bass kicks punch cleanly
+    const subBass = Math.max(0, (subRaw - 0.14) / 0.86);
+    const bass = Math.max(0, (bassRaw - 0.16) / 0.84);
     const mid = Math.max(0, (midRaw - 0.06) / 0.94);
     const high = Math.max(0, (highRaw - 0.05) / 0.95);
 
-    // Stereo L/R bass balance (-1 = left-heavy bass, +1 = right-heavy bass, 0 = centered bass)
+    // Stereo L/R bass balance strictly below 115 Hz (-1 = left-heavy bass, +1 = right-heavy bass)
     let bassBalance = 0;
     if (
       this.leftBassAnalyser &&
       this.rightBassAnalyser &&
       this.leftFreqBuf &&
       this.rightFreqBuf &&
-      (subBass > 0.04 || bass > 0.04)
+      (subBass > 0.08 || bass > 0.1)
     ) {
       this.leftBassAnalyser.getByteFrequencyData(this.leftFreqBuf);
       this.rightBassAnalyser.getByteFrequencyData(this.rightFreqBuf);
       const lrBinHz = sr / this.leftBassAnalyser.fftSize;
-      const lrEnd = Math.max(1, Math.min(this.leftFreqBuf.length - 1, Math.round(220 / lrBinHz)));
+      const lrStart = Math.max(1, Math.floor(25 / lrBinHz));
+      const lrEnd = Math.max(lrStart, Math.min(this.leftFreqBuf.length - 1, Math.round(115 / lrBinHz)));
       let lSum = 0;
       let rSum = 0;
-      for (let i = 1; i <= lrEnd; i++) {
+      for (let i = lrStart; i <= lrEnd; i++) {
         lSum += this.leftFreqBuf[i];
         rSum += this.rightFreqBuf[i];
       }
       const denom = lSum + rSum;
-      if (denom > 18) {
+      if (denom > 40) {
         const diff = (rSum - lSum) / denom;
-        bassBalance = Math.abs(diff) < 0.04 ? 0 : Math.max(-1, Math.min(1, diff * 1.4));
+        bassBalance = Math.abs(diff) < 0.07 ? 0 : Math.max(-1, Math.min(1, diff * 1.45));
       }
     }
 
     const peakBass = Math.max(subBass, bass);
     const deltaAboveFloor = peakBass - this.bassBaseline;
-    // Asymmetric follower: captures crisp drum/beat kicks while letting sustained basslines stay heavy
-    const floorAlpha = deltaAboveFloor > 0 ? 0.04 : 0.14;
+    // Asymmetric follower: locks tightly onto drum/explosion bass transients above running floor
+    const floorAlpha = deltaAboveFloor > 0 ? 0.05 : 0.16;
     this.bassBaseline = this.bassBaseline * (1 - floorAlpha) + peakBass * floorAlpha;
 
     const transient = Math.min(
       1,
-      Math.max(0, deltaAboveFloor * 3.6) + Math.max(0, (peakBass - 0.72) * 0.45),
+      Math.max(0, (deltaAboveFloor - 0.03) * 3.8) + Math.max(0, (peakBass - 0.72) * 0.4),
     );
 
     out.active = true;

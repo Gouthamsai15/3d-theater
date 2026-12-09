@@ -5,6 +5,7 @@ import { FourDxWallLedTheme, TheaterConfiguration } from '../../types/cinema';
 import { getAisleWorldXs } from '../../config/seating/seatGenerator';
 import {
   createAuditoriumTextures,
+  createBrushedMetalTextures,
   createCarbonFiberTexture,
   createDeccanBasaltWallTextures,
   createEspressoAcousticTileCeilingTexture,
@@ -468,6 +469,8 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
     [environmentProfile, config.theaterName, lightingProfile.accentColor, sideLightStyle],
   );
 
+  const brushedMetalTex = useMemo(() => createBrushedMetalTextures(8), []);
+
   const carbonFiberMap = useMemo(
     () => (isObsidianScreenX || isExoskeleton4dx ? createCarbonFiberTexture() : null),
     [isObsidianScreenX, isExoskeleton4dx],
@@ -524,6 +527,7 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
   useEffect(() => {
     return () => {
       textures.dispose();
+      brushedMetalTex.dispose();
       carbonFiberMap?.dispose();
       tBarCeilingGridMap?.dispose();
       espressoTileCeilingMap?.dispose();
@@ -535,6 +539,7 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
     };
   }, [
     textures,
+    brushedMetalTex,
     carbonFiberMap,
     tBarCeilingGridMap,
     espressoTileCeilingMap,
@@ -602,19 +607,21 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
     const carpetMat = applyScreenBounceToMaterial(
       new THREE.MeshStandardMaterial({
         map: textures.carpetMap,
-        bumpMap: isReference400Imax ? undefined : textures.carpetBumpMap,
-        bumpScale: isReference400Imax ? 0 : 0.015,
-        roughness: isReference400Imax ? 0.25 : 0.94,
-        metalness: isReference400Imax ? 0.16 : 0.02,
+        normalMap: textures.carpetNormalMap,
+        normalScale: isReference400Imax ? new THREE.Vector2(0.16, 0.16) : new THREE.Vector2(0.88, 0.88),
+        roughnessMap: isReference400Imax ? undefined : textures.carpetRoughnessMap,
+        roughness: isReference400Imax ? 0.24 : 0.95,
+        metalness: isReference400Imax ? 0.18 : 0.02,
       }),
       screenBounceUniforms,
     );
     const wallMat = applyScreenBounceToMaterial(
       new THREE.MeshStandardMaterial({
         map: textures.wallMap,
-        bumpMap: textures.wallBumpMap,
-        bumpScale: 0.018,
-        roughness: environmentProfile.architectureStyle === 'private' ? 0.52 : 0.86,
+        normalMap: textures.wallNormalMap,
+        normalScale: new THREE.Vector2(0.9, 0.9),
+        roughnessMap: textures.wallRoughnessMap,
+        roughness: environmentProfile.architectureStyle === 'private' ? 0.56 : 0.88,
         metalness: 0.04,
       }),
       screenBounceUniforms,
@@ -622,9 +629,10 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
     const acousticPanelMat = applyScreenBounceToMaterial(
       new THREE.MeshStandardMaterial({
         color: environmentProfile.wallMaterialColor,
-        bumpMap: textures.wallBumpMap,
-        bumpScale: 0.014,
-        roughness: 0.92,
+        normalMap: textures.wallNormalMap,
+        normalScale: new THREE.Vector2(0.76, 0.76),
+        roughnessMap: textures.wallRoughnessMap,
+        roughness: 0.94,
         metalness: 0.02,
       }),
       screenBounceUniforms,
@@ -687,16 +695,22 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
                   sideLightStyle === 'art_deco_navy_sunburst'
                 ? '#b89446'
                 : '#323744',
-        roughness: isReference400Imax ? 0.28 : isModernMultiplex || isBiophilicMoss ? 0.48 : 0.28,
-        metalness: isReference400Imax ? 0.86 : isModernMultiplex ? 0.62 : isBiophilicMoss ? 0.35 : 0.84,
+        normalMap: brushedMetalTex.normalMap,
+        normalScale: new THREE.Vector2(0.35, 0.35),
+        roughnessMap: brushedMetalTex.roughnessMap,
+        roughness: isReference400Imax ? 0.3 : isModernMultiplex || isBiophilicMoss ? 0.52 : 0.3,
+        metalness: isReference400Imax ? 0.88 : isModernMultiplex ? 0.65 : isBiophilicMoss ? 0.35 : 0.86,
       }),
       screenBounceUniforms,
     );
     const nosingMat = applyScreenBounceToMaterial(
       new THREE.MeshStandardMaterial({
         color: isReference400Imax ? '#101318' : '#1b1d24',
-        roughness: isReference400Imax ? 0.3 : 0.36,
-        metalness: isReference400Imax ? 0.84 : 0.72,
+        normalMap: brushedMetalTex.normalMap,
+        normalScale: new THREE.Vector2(0.28, 0.28),
+        roughnessMap: brushedMetalTex.roughnessMap,
+        roughness: isReference400Imax ? 0.32 : 0.38,
+        metalness: isReference400Imax ? 0.84 : 0.74,
       }),
       screenBounceUniforms,
     );
@@ -719,8 +733,11 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
     const darkBronzeTrimMat = applyScreenBounceToMaterial(
       new THREE.MeshStandardMaterial({
         color: '#4e3826',
-        roughness: 0.38,
-        metalness: 0.56,
+        normalMap: brushedMetalTex.normalMap,
+        normalScale: new THREE.Vector2(0.32, 0.32),
+        roughnessMap: brushedMetalTex.roughnessMap,
+        roughness: 0.4,
+        metalness: 0.62,
       }),
       screenBounceUniforms,
     );
@@ -758,10 +775,13 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
       roughness: 0.3,
     });
     const curtainMat = applyScreenBounceToMaterial(
-      new THREE.MeshStandardMaterial({
+      new THREE.MeshPhysicalMaterial({
         map: textures.curtainMap,
-        roughness: 0.88,
-        metalness: 0.02,
+        roughness: 0.86,
+        metalness: 0.01,
+        sheen: 0.85,
+        sheenRoughness: 0.62,
+        sheenColor: '#a89999',
         side: THREE.DoubleSide,
       }),
       screenBounceUniforms,
@@ -801,8 +821,11 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
     const brushedAluminumMat = applyScreenBounceToMaterial(
       new THREE.MeshStandardMaterial({
         color: '#9aa4b2',
+        normalMap: brushedMetalTex.normalMap,
+        normalScale: new THREE.Vector2(0.32, 0.32),
+        roughnessMap: brushedMetalTex.roughnessMap,
         roughness: 0.28,
-        metalness: 0.86,
+        metalness: 0.88,
       }),
       screenBounceUniforms,
     );
@@ -915,8 +938,11 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
     const champagneBrassMat = applyScreenBounceToMaterial(
       new THREE.MeshStandardMaterial({
         color: '#c9a861',
+        normalMap: brushedMetalTex.normalMap,
+        normalScale: new THREE.Vector2(0.28, 0.28),
+        roughnessMap: brushedMetalTex.roughnessMap,
         roughness: 0.28,
-        metalness: 0.85,
+        metalness: 0.88,
       }),
       screenBounceUniforms,
     );
@@ -929,12 +955,16 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
       screenBounceUniforms,
     );
     const charcoalWoolRugMat = applyScreenBounceToMaterial(
-      new THREE.MeshStandardMaterial({
+      new THREE.MeshPhysicalMaterial({
         color: '#1f2229',
-        bumpMap: textures.carpetBumpMap,
-        bumpScale: 0.022,
+        normalMap: textures.carpetNormalMap,
+        normalScale: new THREE.Vector2(0.8, 0.8),
+        roughnessMap: textures.carpetRoughnessMap,
         roughness: 0.97,
         metalness: 0.0,
+        sheen: 0.65,
+        sheenRoughness: 0.78,
+        sheenColor: '#4a4e58',
       }),
       screenBounceUniforms,
     );
@@ -960,6 +990,9 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
     const brushedTitaniumMat = applyScreenBounceToMaterial(
       new THREE.MeshStandardMaterial({
         color: '#717a88',
+        normalMap: brushedMetalTex.normalMap,
+        normalScale: new THREE.Vector2(0.32, 0.32),
+        roughnessMap: brushedMetalTex.roughnessMap,
         roughness: 0.28,
         metalness: 0.88,
       }),
@@ -1126,7 +1159,23 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
       matteIndigoDeepMat,
       laserPodBodyMat,
     };
-  }, [textures, carbonFiberMap, tBarCeilingGridMap, espressoTileCeilingMap, environmentProfile, sideLightStyle, ceilingLightStyle, screenBounceUniforms]);
+  }, [
+    textures,
+    brushedMetalTex,
+    carbonFiberMap,
+    tBarCeilingGridMap,
+    espressoTileCeilingMap,
+    imaxTileCeilingMap,
+    environmentProfile,
+    sideLightStyle,
+    ceilingLightStyle,
+    screenBounceUniforms,
+    isReference400Imax,
+    isDolbyVeil650,
+    isDolbyFloating,
+    isModernMultiplex,
+    isBiophilicMoss,
+  ]);
 
   useEffect(() => {
     return () => {
@@ -1222,8 +1271,8 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
 
     if (isPlaying && fourDxTelemetryRef) {
       const tel = fourDxTelemetryRef.current;
-      const bassDrive = tel.audioActive ? THREE.MathUtils.clamp(tel.subBass * 0.65 + tel.bass * 0.35, 0, 1.25) : 0;
-      const rotorDrive = THREE.MathUtils.clamp(Math.max(bassDrive * 0.85, tel.windLevel), 0, 1.25);
+      const bassDrive = tel.audioActive ? THREE.MathUtils.clamp(tel.subBass * 0.72 + tel.bass * 0.28, 0, 1.25) : 0;
+      const rotorDrive = bassDrive;
       if (rotorDrive > 0.04) {
         const rotorSpeed = rotorDrive * 10.5;
         for (let i = 0; i < kineticWindRotorRefs.current.length; i++) {
@@ -1233,11 +1282,7 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
       }
 
       const flashBoost = tel.lightningFlash * 3.2;
-      if (tel.fireLevel > 0.2 && tel.lightningFlash < 0.25) {
-        kineticCeilingMats.strobeEmissiveMat.emissive.set('#f97316');
-        kineticCeilingMats.ceilingCoveMat.emissive.set('#ef4444');
-        kineticCeilingMats.smokedLensMat.emissive.set('#f97316');
-      } else if (tel.lightningFlash > 0.15) {
+      if (tel.lightningFlash > 0.15) {
         kineticCeilingMats.strobeEmissiveMat.emissive.set('#e0f2fe');
         kineticCeilingMats.ceilingCoveMat.emissive.set('#60a5fa');
         kineticCeilingMats.smokedLensMat.emissive.set('#e0f2fe');

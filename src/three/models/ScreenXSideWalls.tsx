@@ -4,6 +4,7 @@ import { useFrame } from '@react-three/fiber';
 import { ShowState, TheaterConfiguration } from '../../types/cinema';
 import { createScreenXSideStandbyTexture } from '../materials/proceduralTextures';
 import type { ScreenBounceSample } from './CinemaScreen';
+import { CINEMA_SCREEN_LAYER } from './CinemaScreen';
 
 interface ScreenXSideWallsProps {
   config: TheaterConfiguration;
@@ -21,6 +22,7 @@ interface ScreenXSideWallsProps {
   lightFactor: number;
   showState: ShowState;
   isPaused?: boolean;
+  hdrBloomActive?: boolean;
   ambientFallbackEnabled?: boolean;
 }
 
@@ -230,6 +232,7 @@ export const ScreenXSideWalls: React.FC<ScreenXSideWallsProps> = ({
   lightFactor,
   showState,
   isPaused = false,
+  hdrBloomActive = false,
   ambientFallbackEnabled = true,
 }) => {
   const {
@@ -261,6 +264,8 @@ export const ScreenXSideWalls: React.FC<ScreenXSideWallsProps> = ({
 
   const leftMatRef = useRef<THREE.ShaderMaterial | null>(null);
   const rightMatRef = useRef<THREE.ShaderMaterial | null>(null);
+  const leftMeshRef = useRef<THREE.Mesh>(null);
+  const rightMeshRef = useRef<THREE.Mesh>(null);
   const showActiveBlendRef = useRef(0);
   const fallbackBlendRef = useRef(0);
 
@@ -426,6 +431,10 @@ export const ScreenXSideWalls: React.FC<ScreenXSideWallsProps> = ({
         uIsSilverMatte: { value: isSilverBaffles ? 1 : 0 },
         uFallbackBlend: { value: 0 },
         uBounceColor: { value: new THREE.Color(0.4, 0.62, 0.9) },
+        uHdrBloomMode: { value: hdrBloomActive ? 1.0 : 0.0 },
+        uCaptureMode: { value: 0.0 },
+        uCaptureDepthTex: { value: null as THREE.Texture | null },
+        uCaptureInvRes: { value: new THREE.Vector2(1, 1) },
       },
       vertexShader: `
         varying vec2 vUv;
@@ -454,6 +463,10 @@ export const ScreenXSideWalls: React.FC<ScreenXSideWallsProps> = ({
         uniform float uIsSilverMatte;
         uniform float uFallbackBlend;
         uniform vec3 uBounceColor;
+        uniform float uHdrBloomMode;
+        uniform float uCaptureMode;
+        uniform sampler2D uCaptureDepthTex;
+        uniform vec2 uCaptureInvRes;
 
         vec3 srgbToLinear(vec3 c) {
           vec3 lo = c / 12.92;
@@ -462,7 +475,7 @@ export const ScreenXSideWalls: React.FC<ScreenXSideWallsProps> = ({
         }
 
         vec3 linearToSrgb(vec3 c) {
-          vec3 clamped = max(c, vec3(0.0));
+          vec3 clamped = clamp(c, vec3(0.0), vec3(1.0));
           vec3 lo = clamped * 12.92;
           vec3 hi = 1.055 * pow(clamped, vec3(1.0 / 2.4)) - 0.055;
           return mix(lo, hi, step(vec3(0.0031308), clamped));
@@ -562,11 +575,31 @@ export const ScreenXSideWalls: React.FC<ScreenXSideWallsProps> = ({
           );
 
           vec3 finalLinear = mix(standbyLinear, activeLinear, uShowActive);
-          gl_FragColor = vec4(linearToSrgb(finalLinear), 1.0);
+          vec3 desiredSrgb = linearToSrgb(finalLinear);
+
+          if (uCaptureMode > 0.5) {
+            vec2 screenUv = gl_FragCoord.xy * uCaptureInvRes;
+            float sceneDepth = texture2D(uCaptureDepthTex, clamp(screenUv, 0.0, 1.0)).r;
+            if (gl_FragCoord.z > sceneDepth + 0.00015) discard;
+            gl_FragColor = vec4(desiredSrgb, 1.0);
+          } else if (uHdrBloomMode > 0.5) {
+            gl_FragColor = vec4(min(finalLinear, vec3(1.15)), 1.0);
+          } else {
+            gl_FragColor = vec4(desiredSrgb, 1.0);
+          }
         }
       `,
       toneMapped: false,
     });
+
+  useEffect(() => {
+    [leftMeshRef.current, rightMeshRef.current].forEach((mesh) => {
+      if (!mesh) return;
+      mesh.layers.enable(CINEMA_SCREEN_LAYER);
+      mesh.userData.noAo = true;
+      mesh.userData.isScreenXSide = true;
+    });
+  }, []);
 
   const sideMaterials = useMemo(() => {
     const leftMat = createSideShaderMaterial(-1);
@@ -652,6 +685,7 @@ export const ScreenXSideWalls: React.FC<ScreenXSideWallsProps> = ({
       mat.uniforms.uTime.value = elapsed;
       mat.uniforms.uIsSilverMatte.value = isSilverBaffles ? 1.0 : 0.0;
       mat.uniforms.uFallbackBlend.value = fallbackBlendRef.current;
+      mat.uniforms.uHdrBloomMode.value = hdrBloomActive ? 1.0 : 0.0;
       if (bounce) {
         mat.uniforms.uBounceColor.value.setRGB(bounce.r, bounce.g, bounce.b);
       }
@@ -665,8 +699,8 @@ export const ScreenXSideWalls: React.FC<ScreenXSideWallsProps> = ({
       <mesh geometry={geometries.rightBackingGeo} material={trimMaterials.darkBackingMat} />
 
       {/* Seamless Curved-Corner 270-Degree Projection Surfaces */}
-      <mesh geometry={geometries.leftWallGeo} material={sideMaterials.leftMat} />
-      <mesh geometry={geometries.rightWallGeo} material={sideMaterials.rightMat} />
+      <mesh ref={leftMeshRef} geometry={geometries.leftWallGeo} material={sideMaterials.leftMat} />
+      <mesh ref={rightMeshRef} geometry={geometries.rightWallGeo} material={sideMaterials.rightMat} />
 
       {/* Precision-Engineered Matte-Black Titanium Borders, Dados & End-Caps (Obsidian Panorama Only) */}
       {!isSilverBaffles && (
