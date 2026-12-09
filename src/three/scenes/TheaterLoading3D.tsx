@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { detectWebGLSupport } from '../../utils/formatters';
+import { detectWebGLSupport, isMobileDevice } from '../../utils/formatters';
 
 interface TheaterLoading3DProps {
   theaterName: string;
@@ -9,8 +9,7 @@ interface TheaterLoading3DProps {
   onComplete: () => void;
 }
 
-const MIN_SHOWCASE_SEC = 2.75;
-const FADE_OUT_MS = 420;
+const FADE_OUT_MS = 280;
 
 const _scratchVecA = new THREE.Vector3();
 const _scratchVecB = new THREE.Vector3();
@@ -27,57 +26,43 @@ function easeOutQuart(t: number): number {
   return 1 - Math.pow(1 - x, 4);
 }
 
-/**
- * Generates an authentic commercial softbox cyclorama studio reflection map in <2ms.
- * Gives crisp specular softbox wraps on anodized black metal, chrome rails, and coated optics
- * with zero PMREM compile freeze.
- */
+/** Lightweight 128x64 softbox cyclorama studio reflection map (<0.5ms CPU build). */
 function createStudioCycloramaEnv(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 256;
+  canvas.width = 128;
+  canvas.height = 64;
   const ctx = canvas.getContext('2d');
   if (ctx) {
-    const bg = ctx.createLinearGradient(0, 0, 0, 256);
+    const bg = ctx.createLinearGradient(0, 0, 0, 64);
     bg.addColorStop(0, '#07080b');
-    bg.addColorStop(0.42, '#14171e');
-    bg.addColorStop(0.54, '#0c0d12');
-    bg.addColorStop(1, '#040507');
+    bg.addColorStop(0.44, '#151922');
+    bg.addColorStop(0.56, '#0c0e13');
+    bg.addColorStop(1, '#050608');
     ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, 512, 256);
+    ctx.fillRect(0, 0, 128, 64);
 
     // Overhead studio scrim softbox bank
-    const overhead = ctx.createLinearGradient(0, 14, 0, 74);
-    overhead.addColorStop(0, 'rgba(255,250,242,0.02)');
-    overhead.addColorStop(0.4, 'rgba(255,249,238,0.92)');
-    overhead.addColorStop(0.85, 'rgba(240,244,255,0.65)');
+    const overhead = ctx.createLinearGradient(0, 4, 0, 18);
+    overhead.addColorStop(0, 'rgba(255,250,242,0)');
+    overhead.addColorStop(0.45, 'rgba(255,249,238,0.92)');
     overhead.addColorStop(1, 'rgba(255,255,255,0)');
     ctx.fillStyle = overhead;
-    ctx.fillRect(92, 18, 328, 48);
+    ctx.fillRect(22, 4, 84, 14);
 
-    // Left vertical tungsten-neutral stripbox
-    const leftStrip = ctx.createLinearGradient(56, 0, 108, 0);
+    // Dual opposing stripboxes
+    const leftStrip = ctx.createLinearGradient(12, 0, 28, 0);
     leftStrip.addColorStop(0, 'rgba(255,244,226,0)');
     leftStrip.addColorStop(0.5, 'rgba(255,240,214,0.82)');
     leftStrip.addColorStop(1, 'rgba(255,244,226,0)');
     ctx.fillStyle = leftStrip;
-    ctx.fillRect(56, 56, 52, 128);
+    ctx.fillRect(12, 14, 16, 32);
 
-    // Right cool daylight kicker stripbox
-    const rightStrip = ctx.createLinearGradient(390, 0, 444, 0);
+    const rightStrip = ctx.createLinearGradient(96, 0, 112, 0);
     rightStrip.addColorStop(0, 'rgba(210,228,255,0)');
-    rightStrip.addColorStop(0.5, 'rgba(214,232,255,0.72)');
+    rightStrip.addColorStop(0.5, 'rgba(214,232,255,0.75)');
     rightStrip.addColorStop(1, 'rgba(210,228,255,0)');
     ctx.fillStyle = rightStrip;
-    ctx.fillRect(390, 48, 54, 134);
-
-    // Horizon cyclorama bounce band
-    const bounce = ctx.createLinearGradient(0, 136, 0, 168);
-    bounce.addColorStop(0, 'rgba(255,255,255,0)');
-    bounce.addColorStop(0.5, 'rgba(180,192,214,0.18)');
-    bounce.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.fillStyle = bounce;
-    ctx.fillRect(0, 136, 512, 32);
+    ctx.fillRect(96, 12, 16, 34);
   }
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -86,82 +71,44 @@ function createStudioCycloramaEnv(): THREE.CanvasTexture {
   return tex;
 }
 
-/** Fine bead-blasted anodized billet aluminum grain texture. */
-function createAnodizedMetalTexture(): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = 256;
-  const ctx = canvas.getContext('2d');
-  if (ctx) {
-    ctx.fillStyle = '#888888';
-    ctx.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 3200; i++) {
-      const x = Math.random() * 256;
-      const y = Math.random() * 256;
-      const v = 112 + Math.floor(Math.random() * 44);
-      ctx.fillStyle = `rgb(${v},${v},${v})`;
-      ctx.fillRect(x, y, 2, 2);
-    }
-    for (let y = 0; y < 256; y += 2) {
-      ctx.fillStyle = y % 4 === 0 ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.04)';
-      ctx.fillRect(0, y, 256, 1);
-    }
-  }
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(3, 3);
-  tex.needsUpdate = true;
-  return tex;
-}
-
-/** Realistic engraved cinema prime lens barrel markings (feet/meter witness ticks + T-stops). */
+/** Fast 512x128 engraved cinema prime lens barrel markings. */
 function createLensScaleTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
-  canvas.width = 1024;
-  canvas.height = 256;
+  canvas.width = 512;
+  canvas.height = 128;
   const ctx = canvas.getContext('2d');
   if (ctx) {
     ctx.fillStyle = '#121419';
-    ctx.fillRect(0, 0, 1024, 256);
+    ctx.fillRect(0, 0, 512, 128);
 
-    // Subtle brushed sheen band
     ctx.fillStyle = '#1b1e25';
-    ctx.fillRect(0, 74, 1024, 108);
+    ctx.fillRect(0, 36, 512, 54);
 
-    // Witness horizontal divider lines
     ctx.fillStyle = 'rgba(235, 228, 210, 0.28)';
-    ctx.fillRect(0, 74, 1024, 2);
-    ctx.fillRect(0, 182, 1024, 2);
+    ctx.fillRect(0, 36, 512, 1.5);
+    ctx.fillRect(0, 90, 512, 1.5);
 
-    // Precision tick marks
-    for (let x = 24; x < 1000; x += 16) {
-      const isMajor = x % 80 === 24;
+    for (let x = 12; x < 500; x += 8) {
+      const isMajor = x % 40 === 12;
       ctx.fillStyle = isMajor ? '#e6c269' : '#d8d4ca';
-      ctx.fillRect(x, 76, isMajor ? 3 : 1.5, isMajor ? 22 : 12);
+      ctx.fillRect(x, 38, isMajor ? 2 : 1, isMajor ? 11 : 6);
     }
 
-    // Focus distance labels
     ctx.fillStyle = '#f3efe6';
-    ctx.font = '700 22px "Inter", system-ui, sans-serif';
-    const focusMarks = ["3'", "4'", "5'", "7'", "10'", "15'", "25'", "50'", '∞'];
-    focusMarks.forEach((lbl, idx) => {
-      ctx.fillText(lbl, 42 + idx * 108, 124);
+    ctx.font = '700 12px "Inter", system-ui, sans-serif';
+    ["3'", "4'", "5'", "7'", "10'", "15'", "25'", "50'", '∞'].forEach((lbl, idx) => {
+      ctx.fillText(lbl, 20 + idx * 54, 62);
     });
 
-    // Metric sub-row
     ctx.fillStyle = '#d4af37';
-    ctx.font = '600 16px "JetBrains Mono", monospace';
-    const meterMarks = ['0.9m', '1.2', '1.5', '2.1', '3.0', '4.5', '8.0', '15', '∞'];
-    meterMarks.forEach((lbl, idx) => {
-      ctx.fillText(lbl, 40 + idx * 108, 162);
+    ctx.font = '600 9px "JetBrains Mono", monospace';
+    ['0.9m', '1.2', '1.5', '2.1', '3.0', '4.5', '8.0', '15', '∞'].forEach((lbl, idx) => {
+      ctx.fillText(lbl, 19 + idx * 54, 81);
     });
 
-    // Cinema prime designation line
-    ctx.fillStyle = 'rgba(244,241,234,0.72)';
-    ctx.font = '700 18px "Inter", system-ui, sans-serif';
-    ctx.fillText('50MM  T1.4  MASTER ANAMORPHIC', 48, 224);
-    ctx.fillText('65MM SENSOR', 740, 224);
+    ctx.fillStyle = 'rgba(244,241,234,0.74)';
+    ctx.font = '700 10px "Inter", system-ui, sans-serif';
+    ctx.fillText('50MM  T1.4  MASTER ANAMORPHIC', 24, 113);
   }
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -171,36 +118,35 @@ function createLensScaleTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-/** Miniature realistic operator OLED side-screen on the camera body (no floating HUD text). */
+/** Fast 256x128 side-camera status display texture. */
 function createCameraBodyOledTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 256;
+  canvas.width = 256;
+  canvas.height = 128;
   const ctx = canvas.getContext('2d');
   if (ctx) {
     ctx.fillStyle = '#07090d';
-    ctx.fillRect(0, 0, 512, 256);
+    ctx.fillRect(0, 0, 256, 128);
 
     ctx.strokeStyle = '#2b303c';
-    ctx.lineWidth = 6;
-    ctx.strokeRect(8, 8, 496, 240);
+    ctx.lineWidth = 3;
+    ctx.strokeRect(4, 4, 248, 120);
 
-    // Subtle REC badge
     ctx.fillStyle = '#dc2626';
     ctx.beginPath();
-    ctx.arc(46, 52, 10, 0, Math.PI * 2);
+    ctx.arc(23, 26, 5, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#f3f4f6';
-    ctx.font = '700 26px "JetBrains Mono", monospace';
-    ctx.fillText('RAW 6.5K', 70, 61);
+    ctx.font = '700 13px "JetBrains Mono", monospace';
+    ctx.fillText('RAW 6.5K', 35, 31);
 
     ctx.fillStyle = '#e5c158';
-    ctx.font = '700 44px "JetBrains Mono", monospace';
-    ctx.fillText('24.000 FPS', 38, 136);
+    ctx.font = '700 22px "JetBrains Mono", monospace';
+    ctx.fillText('24.000 FPS', 19, 68);
 
     ctx.fillStyle = '#9ca3af';
-    ctx.font = '600 22px "JetBrains Mono", monospace';
-    ctx.fillText('180.0°   800 EI   5600K', 38, 206);
+    ctx.font = '600 11px "JetBrains Mono", monospace';
+    ctx.fillText('180.0°   800 EI   5600K', 19, 103);
   }
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -210,16 +156,16 @@ function createCameraBodyOledTexture(): THREE.CanvasTexture {
 
 function createContactShadowTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = 256;
+  canvas.width = 128;
+  canvas.height = 128;
   const ctx = canvas.getContext('2d');
   if (ctx) {
-    const grad = ctx.createRadialGradient(128, 128, 14, 128, 128, 128);
+    const grad = ctx.createRadialGradient(64, 64, 7, 64, 64, 64);
     grad.addColorStop(0, 'rgba(0, 0, 0, 0.92)');
     grad.addColorStop(0.52, 'rgba(0, 0, 0, 0.45)');
     grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
     ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 256, 256);
+    ctx.fillRect(0, 0, 128, 128);
   }
   const tex = new THREE.CanvasTexture(canvas);
   tex.needsUpdate = true;
@@ -251,6 +197,9 @@ export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
       typeof window !== 'undefined' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+    const isMobile = isMobileDevice();
+    const minShowcaseSec = isMobile ? 1.25 : 1.5;
+
     const webglCheck = detectWebGLSupport();
     const isSoftwareGl = webglCheck.isSoftwareGl;
 
@@ -260,9 +209,9 @@ export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
         if (sceneReadyRef.current) {
           window.clearInterval(timer);
           setIsFadingOut(true);
-          window.setTimeout(() => onCompleteRef.current(), 350);
+          window.setTimeout(() => onCompleteRef.current(), 280);
         }
-      }, 150);
+      }, 120);
       return () => window.clearInterval(timer);
     }
 
@@ -286,13 +235,15 @@ export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
     const width = Math.max(container.clientWidth, 320);
     const height = Math.max(container.clientHeight, 240);
 
-    // Single-pass hardware renderer (zero FBO transmission or shadowMap bottlenecks)
+    // Lightweight single-pass renderer for instant startup on mobile & desktop
     const renderer = new THREE.WebGLRenderer({
-      antialias: !isSoftwareGl,
+      antialias: !isSoftwareGl && !isMobile,
       alpha: false,
-      powerPreference: isSoftwareGl ? 'default' : 'high-performance',
+      powerPreference: isMobile || isSoftwareGl ? 'default' : 'high-performance',
     });
-    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 1.5));
+    renderer.setPixelRatio(
+      isMobile || isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 1.5),
+    );
     renderer.setSize(width, height);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -317,44 +268,31 @@ export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
     scene.background = new THREE.Color('#06070a');
     scene.fog = new THREE.FogExp2('#06070a', 0.068);
 
-    const camera = new THREE.PerspectiveCamera(36, width / height, 0.1, 60);
-    // Hero low front-left macro-3/4 framing looking across the coated cine prime lens
+    const camera = new THREE.PerspectiveCamera(36, width / height, 0.1, 55);
     camera.position.set(-1.55, 0.08, 2.38);
 
     const envTex = registerTex(createStudioCycloramaEnv());
     scene.environment = envTex;
     scene.environmentIntensity = 1.15;
 
-    const maxAniso = Math.min(6, renderer.capabilities.getMaxAnisotropy());
-    const anodizedTex = registerTex(createAnodizedMetalTexture());
-    anodizedTex.anisotropy = maxAniso;
-
     const lensScaleTex = registerTex(createLensScaleTexture());
-    lensScaleTex.anisotropy = maxAniso;
-
     const bodyOledTex = registerTex(createCameraBodyOledTexture());
     const shadowTex = registerTex(createContactShadowTexture());
 
-    // Authentic Physical Cinema Hardware Materials
+    // Mobile-optimized MeshStandardMaterials (instant shader compile across Adreno/Mali/Apple)
     const matteMagnesiumMat = registerMat(
-      new THREE.MeshPhysicalMaterial({
+      new THREE.MeshStandardMaterial({
         color: '#17191f',
         metalness: 0.72,
-        roughness: 0.44,
-        roughnessMap: anodizedTex,
-        bumpMap: anodizedTex,
-        bumpScale: 0.006,
-        clearcoat: 0.18,
-        clearcoatRoughness: 0.42,
+        roughness: 0.42,
       }),
     );
 
     const darkGraphiteMat = registerMat(
       new THREE.MeshStandardMaterial({
-        color: '#252932',
-        metalness: 0.84,
-        roughness: 0.34,
-        roughnessMap: anodizedTex,
+        color: '#262a34',
+        metalness: 0.85,
+        roughness: 0.32,
       }),
     );
 
@@ -375,13 +313,10 @@ export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
     );
 
     const carbonMatteMat = registerMat(
-      new THREE.MeshPhysicalMaterial({
+      new THREE.MeshStandardMaterial({
         color: '#111318',
-        metalness: 0.35,
-        roughness: 0.38,
-        roughnessMap: anodizedTex,
-        clearcoat: 0.3,
-        clearcoatRoughness: 0.32,
+        metalness: 0.38,
+        roughness: 0.36,
       }),
     );
 
@@ -402,27 +337,29 @@ export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
     );
 
     const coatedOpticMat = registerMat(
-      new THREE.MeshPhysicalMaterial({
-        color: '#0a1426',
-        metalness: 0.14,
-        roughness: 0.02,
-        clearcoat: 1.0,
-        clearcoatRoughness: 0.02,
-        iridescence: 0.95,
-        iridescenceIOR: 1.38,
-        iridescenceThicknessRange: [220, 480],
-        reflectivity: 1.0,
-      }),
+      isMobile || isSoftwareGl
+        ? new THREE.MeshStandardMaterial({
+            color: '#0b1830',
+            metalness: 0.88,
+            roughness: 0.04,
+            envMapIntensity: 1.65,
+          })
+        : new THREE.MeshPhysicalMaterial({
+            color: '#0a1426',
+            metalness: 0.14,
+            roughness: 0.02,
+            clearcoat: 1.0,
+            clearcoatRoughness: 0.02,
+            iridescence: 0.95,
+            iridescenceIOR: 1.38,
+          }),
     );
 
     const innerOpticMat = registerMat(
-      new THREE.MeshPhysicalMaterial({
-        color: '#050b16',
-        metalness: 0.22,
-        roughness: 0.04,
-        iridescence: 0.78,
-        iridescenceIOR: 1.45,
-        clearcoat: 1.0,
+      new THREE.MeshStandardMaterial({
+        color: '#060d1c',
+        metalness: 0.82,
+        roughness: 0.08,
       }),
     );
 
@@ -454,17 +391,15 @@ export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
     );
 
     const studioFloorMat = registerMat(
-      new THREE.MeshPhysicalMaterial({
+      new THREE.MeshStandardMaterial({
         color: '#090b0f',
-        metalness: 0.28,
-        roughness: 0.44,
-        clearcoat: 0.42,
-        clearcoatRoughness: 0.38,
+        metalness: 0.34,
+        roughness: 0.4,
       }),
     );
 
     // Three-Point Film Studio Cyclorama Lights
-    const hemiLight = new THREE.HemisphereLight('#c8d4e8', '#141210', 0.42);
+    const hemiLight = new THREE.HemisphereLight('#c8d4e8', '#141210', 0.44);
     scene.add(hemiLight);
 
     const keySweepLight = new THREE.DirectionalLight('#fff5e6', 2.8);
@@ -480,12 +415,10 @@ export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
     kickerLight.position.set(3.2, 1.4, -4.2);
     scene.add(kickerLight);
 
-    // =========================================================================
-    // 1. CYCLORAMA STUDIO FLOOR + GROUND CONTACT SHADOW
-    // =========================================================================
+    // 1. Cyclorama Studio Floor + Ground Contact Shadow
     const stageY = -1.18;
     const studioFloor = new THREE.Mesh(
-      registerGeo(new THREE.CircleGeometry(14, 64)),
+      registerGeo(new THREE.CircleGeometry(14, 32)),
       studioFloorMat,
     );
     studioFloor.rotation.x = -Math.PI * 0.5;
@@ -507,35 +440,32 @@ export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
     contactShadow.position.y = stageY + 0.005;
     scene.add(contactShadow);
 
-    // =========================================================================
-    // 2. MITCHELL STUDIO PEDESTAL & FLUID-HEAD PAN/TILT BASE
-    // =========================================================================
+    // 2. Mitchell Studio Pedestal & Fluid-Head Pan/Tilt Base
     const tripodPedestal = new THREE.Group();
     tripodPedestal.position.y = stageY;
     scene.add(tripodPedestal);
 
     const basePlate = new THREE.Mesh(
-      registerGeo(new THREE.CylinderGeometry(0.56, 0.64, 0.08, 36)),
+      registerGeo(new THREE.CylinderGeometry(0.56, 0.64, 0.08, 24)),
       matteMagnesiumMat,
     );
     basePlate.position.y = 0.04;
     tripodPedestal.add(basePlate);
 
     const riserCol = new THREE.Mesh(
-      registerGeo(new THREE.CylinderGeometry(0.18, 0.24, 0.48, 28)),
+      registerGeo(new THREE.CylinderGeometry(0.18, 0.24, 0.48, 20)),
       darkGraphiteMat,
     );
     riserCol.position.y = 0.31;
     tripodPedestal.add(riserCol);
 
     const fluidBowl = new THREE.Mesh(
-      registerGeo(new THREE.CylinderGeometry(0.24, 0.19, 0.14, 28)),
+      registerGeo(new THREE.CylinderGeometry(0.24, 0.19, 0.14, 20)),
       matteMagnesiumMat,
     );
     fluidBowl.position.y = 0.6;
     tripodPedestal.add(fluidBowl);
 
-    // Pan-axis rotatable fluid head assembly
     const fluidPanGroup = new THREE.Group();
     fluidPanGroup.position.set(0, stageY + 0.72, 0);
     scene.add(fluidPanGroup);
@@ -546,10 +476,9 @@ export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
     );
     fluidPanGroup.add(headBlock);
 
-    // Machined fluid drag dial knobs on side of head
     [-0.22, 0.22].forEach((xSide) => {
       const knob = new THREE.Mesh(
-        registerGeo(new THREE.CylinderGeometry(0.065, 0.065, 0.055, 20)),
+        registerGeo(new THREE.CylinderGeometry(0.065, 0.065, 0.055, 14)),
         darkGraphiteMat,
       );
       knob.rotation.z = Math.PI * 0.5;
@@ -557,7 +486,6 @@ export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
       fluidPanGroup.add(knob);
     });
 
-    // Studio Sliding Dovetail Bridge Plate + Dual 15mm Chrome Rails
     const tiltPivotGroup = new THREE.Group();
     tiltPivotGroup.position.set(0, 0.14, 0);
     fluidPanGroup.add(tiltPivotGroup);
@@ -576,19 +504,17 @@ export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
     bridgeBlock.position.set(0, 0.075, 0.38);
     tiltPivotGroup.add(bridgeBlock);
 
-    // Dual Stainless Steel 15mm Studio Support Rods extending forward (+Z)
     [-0.105, 0.105].forEach((rx) => {
       const rod = new THREE.Mesh(
-        registerGeo(new THREE.CylinderGeometry(0.017, 0.017, 1.48, 20)),
+        registerGeo(new THREE.CylinderGeometry(0.017, 0.017, 1.48, 12)),
         brushedSteelMat,
       );
       rod.rotation.x = Math.PI * 0.5;
       rod.position.set(rx, 0.075, 0.54);
       tiltPivotGroup.add(rod);
 
-      // Machined brass rod end-caps
       const cap = new THREE.Mesh(
-        registerGeo(new THREE.CylinderGeometry(0.02, 0.02, 0.024, 16)),
+        registerGeo(new THREE.CylinderGeometry(0.02, 0.02, 0.024, 12)),
         machinedBrassMat,
       );
       cap.rotation.x = Math.PI * 0.5;
@@ -596,14 +522,11 @@ export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
       tiltPivotGroup.add(cap);
     });
 
-    // =========================================================================
-    // 3. BILLET CINEMA CAMERA CHASSIS (ARRI / PANAVISION INSPIRED PROPORTIONS)
-    // =========================================================================
+    // 3. Billet Cinema Camera Chassis
     const cameraBodyGroup = new THREE.Group();
     cameraBodyGroup.position.set(0, 0.35, 0.02);
     tiltPivotGroup.add(cameraBodyGroup);
 
-    // Main Chamfered Billet Body Profile (YZ side silhouette extruded along X)
     const bodySideShape = new THREE.Shape();
     bodySideShape.moveTo(-0.46, -0.22);
     bodySideShape.lineTo(0.42, -0.22);
@@ -618,18 +541,17 @@ export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
       new THREE.ExtrudeGeometry(bodySideShape, {
         depth: 0.44,
         bevelEnabled: true,
-        bevelThickness: 0.022,
-        bevelSize: 0.02,
-        bevelSegments: 3,
+        bevelThickness: 0.02,
+        bevelSize: 0.018,
+        bevelSegments: 1,
       }),
     );
     bodyGeo.center();
-    bodyGeo.rotateY(Math.PI * 0.5); // Forward axis along +Z
+    bodyGeo.rotateY(Math.PI * 0.5);
 
     const mainBodyMesh = new THREE.Mesh(bodyGeo, matteMagnesiumMat);
     cameraBodyGroup.add(mainBodyMesh);
 
-    // Upper Chamfered Bridge Crown Plate
     const topDeck = new THREE.Mesh(
       registerGeo(new THREE.BoxGeometry(0.42, 0.045, 0.78)),
       darkGraphiteMat,
@@ -637,7 +559,7 @@ export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
     topDeck.position.set(0, 0.275, -0.02);
     cameraBodyGroup.add(topDeck);
 
-    // Side Cooling Louver Vent Fins (InstancedMesh on both left & right sides)
+    // Side Cooling Louver Vent Fins (InstancedMesh)
     const finGeo = registerGeo(new THREE.BoxGeometry(0.022, 0.15, 0.026));
     const finMesh = new THREE.InstancedMesh(finGeo, darkGraphiteMat, 16);
     let finIdx = 0;
@@ -650,7 +572,6 @@ export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
     finMesh.instanceMatrix.needsUpdate = true;
     cameraBodyGroup.add(finMesh);
 
-    // Operator Side Recessed OLED Control Panel & Tactile Menu Knobs (-X / +X visible in arc)
     const oledBezel = new THREE.Mesh(
       registerGeo(new THREE.BoxGeometry(0.024, 0.17, 0.32)),
       darkGraphiteMat,
@@ -666,10 +587,9 @@ export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
     oledScreen.position.set(0.259, 0.06, -0.04);
     cameraBodyGroup.add(oledScreen);
 
-    // Tactile Rotary Brass Function Knobs & Red REC Button next to OLED
     for (let k = 0; k < 3; k++) {
       const dial = new THREE.Mesh(
-        registerGeo(new THREE.CylinderGeometry(0.022, 0.022, 0.022, 16)),
+        registerGeo(new THREE.CylinderGeometry(0.022, 0.022, 0.022, 12)),
         k === 0 ? machinedBrassMat : brushedSteelMat,
       );
       dial.rotation.z = Math.PI * 0.5;
@@ -677,9 +597,8 @@ export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
       cameraBodyGroup.add(dial);
     }
 
-    // Subtle Realistic Front/Top Red Tally LED
     const tallyHousing = new THREE.Mesh(
-      registerGeo(new THREE.CylinderGeometry(0.016, 0.016, 0.018, 12)),
+      registerGeo(new THREE.CylinderGeometry(0.016, 0.016, 0.018, 10)),
       darkGraphiteMat,
     );
     tallyHousing.rotation.x = Math.PI * 0.5;
@@ -687,13 +606,12 @@ export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
     cameraBodyGroup.add(tallyHousing);
 
     const tallyLed = new THREE.Mesh(
-      registerGeo(new THREE.SphereGeometry(0.011, 12, 12)),
+      registerGeo(new THREE.SphereGeometry(0.011, 10, 10)),
       tallyLedMat,
     );
     tallyLed.position.set(-0.15, 0.21, 0.494);
     cameraBodyGroup.add(tallyLed);
 
-    // Rear Coaxial Studio Magazine / Cinema Battery Module
     const magBody = new THREE.Mesh(
       registerGeo(new THREE.BoxGeometry(0.38, 0.42, 0.28)),
       matteMagnesiumMat,
@@ -701,10 +619,9 @@ export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
     magBody.position.set(0, 0.01, -0.62);
     cameraBodyGroup.add(magBody);
 
-    // Dual Coaxial Cinema Reel Dome Covers on Rear Magazine
     [-0.1, 0.1].forEach((my) => {
       const magHub = new THREE.Mesh(
-        registerGeo(new THREE.CylinderGeometry(0.11, 0.125, 0.055, 28)),
+        registerGeo(new THREE.CylinderGeometry(0.11, 0.125, 0.055, 18)),
         darkGraphiteMat,
       );
       magHub.rotation.z = Math.PI * 0.5;
@@ -712,7 +629,7 @@ export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
       cameraBodyGroup.add(magHub);
 
       const centerScrew = new THREE.Mesh(
-        registerGeo(new THREE.CylinderGeometry(0.025, 0.025, 0.07, 16)),
+        registerGeo(new THREE.CylinderGeometry(0.025, 0.025, 0.07, 12)),
         machinedBrassMat,
       );
       centerScrew.rotation.z = Math.PI * 0.5;
@@ -720,10 +637,9 @@ export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
       cameraBodyGroup.add(centerScrew);
     });
 
-    // Rear Gold-Plated SDI & Power Port Cluster
     for (let p = 0; p < 4; p++) {
       const bnc = new THREE.Mesh(
-        registerGeo(new THREE.CylinderGeometry(0.018, 0.018, 0.036, 12)),
+        registerGeo(new THREE.CylinderGeometry(0.018, 0.018, 0.036, 10)),
         p < 2 ? brushedSteelMat : machinedBrassMat,
       );
       bnc.rotation.x = Math.PI * 0.5;
@@ -731,7 +647,7 @@ export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
       cameraBodyGroup.add(bnc);
     }
 
-    // Ergonomic Top Carry Handle + Knurled Rubber Grip + Articulated EVF Viewfinder
+    // Ergonomic Top Carry Handle & EVF
     const handleGroup = new THREE.Group();
     handleGroup.position.set(0, 0.3, 0.02);
     cameraBodyGroup.add(handleGroup);
@@ -758,20 +674,19 @@ export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
     handleGroup.add(handleBar);
 
     const handleRubber = new THREE.Mesh(
-      registerGeo(new THREE.CylinderGeometry(0.032, 0.032, 0.36, 16)),
+      registerGeo(new THREE.CylinderGeometry(0.032, 0.032, 0.36, 12)),
       rubberGripMat,
     );
     handleRubber.rotation.x = Math.PI * 0.5;
     handleRubber.position.set(0, 0.17, 0);
     handleGroup.add(handleRubber);
 
-    // Left-Side Articulated Electronic Viewfinder (EVF) + Rubber Eyecup
     const evfGroup = new THREE.Group();
     evfGroup.position.set(-0.28, 0.3, 0.12);
     cameraBodyGroup.add(evfGroup);
 
     const evfArm = new THREE.Mesh(
-      registerGeo(new THREE.CylinderGeometry(0.018, 0.018, 0.24, 14)),
+      registerGeo(new THREE.CylinderGeometry(0.018, 0.018, 0.24, 10)),
       brushedSteelMat,
     );
     evfArm.rotation.z = Math.PI * 0.5;
@@ -793,29 +708,25 @@ export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
       new THREE.Vector2(0.062, 0.12),
       new THREE.Vector2(0.044, 0.02),
     ];
-    const eyecupGeo = registerGeo(new THREE.LatheGeometry(eyecupPoints, 24));
+    const eyecupGeo = registerGeo(new THREE.LatheGeometry(eyecupPoints, 16));
     eyecupGeo.rotateX(-Math.PI * 0.5);
     const eyecupMesh = new THREE.Mesh(eyecupGeo, rubberGripMat);
     eyecupMesh.position.set(-0.02, 0, -0.14);
     evfGroup.add(eyecupMesh);
 
-    // =========================================================================
-    // 4. PRECISION PL-MOUNT ANAMORPHIC PRIME CINE LENS & INTERNAL IRIS
-    // =========================================================================
+    // 4. Precision PL-Mount Prime Cine Lens & Diaphragm
     const lensGroup = new THREE.Group();
     lensGroup.position.set(0, 0.02, 0.48);
     cameraBodyGroup.add(lensGroup);
 
-    // Stainless PL-Mount Collar
     const plMount = new THREE.Mesh(
-      registerGeo(new THREE.CylinderGeometry(0.225, 0.24, 0.06, 36)),
+      registerGeo(new THREE.CylinderGeometry(0.225, 0.24, 0.06, 24)),
       brushedSteelMat,
     );
     plMount.rotation.x = Math.PI * 0.5;
     plMount.position.z = 0.03;
     lensGroup.add(plMount);
 
-    // Stepped Cine-Prime Outer Barrel (LatheGeometry)
     const barrelProfile = [
       new THREE.Vector2(0.17, 0.05),
       new THREE.Vector2(0.215, 0.05),
@@ -830,25 +741,23 @@ export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
       new THREE.Vector2(0.188, 0.54),
       new THREE.Vector2(0.17, 0.36),
     ];
-    const barrelGeo = registerGeo(new THREE.LatheGeometry(barrelProfile, 48));
+    const barrelGeo = registerGeo(new THREE.LatheGeometry(barrelProfile, 28));
     barrelGeo.rotateX(Math.PI * 0.5);
     const barrelMesh = new THREE.Mesh(barrelGeo, darkGraphiteMat);
     lensGroup.add(barrelMesh);
 
-    // Rotating Geared Focus Scale Collar + 0.8 MOD Follow-Focus Gear Teeth
     const focusRingGroup = new THREE.Group();
     focusRingGroup.position.z = 0.29;
     lensGroup.add(focusRingGroup);
 
     const focusScaleSleeve = new THREE.Mesh(
-      registerGeo(new THREE.CylinderGeometry(0.242, 0.242, 0.16, 48, 1, true)),
+      registerGeo(new THREE.CylinderGeometry(0.242, 0.242, 0.16, 28, 1, true)),
       lensScaleMat,
     );
     focusScaleSleeve.rotation.x = Math.PI * 0.5;
     focusRingGroup.add(focusScaleSleeve);
 
-    // Machined Gear Ring Teeth (InstancedMesh)
-    const toothCount = 44;
+    const toothCount = 36;
     const toothGeo = registerGeo(new THREE.BoxGeometry(0.012, 0.016, 0.036));
     const teethInst = new THREE.InstancedMesh(toothGeo, brushedSteelMat, toothCount);
     for (let i = 0; i < toothCount; i++) {
@@ -861,17 +770,15 @@ export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
     teethInst.instanceMatrix.needsUpdate = true;
     focusRingGroup.add(teethInst);
 
-    // Machined Gold Cine Trim Ring
     const cineGoldRing = new THREE.Mesh(
-      registerGeo(new THREE.TorusGeometry(0.246, 0.008, 10, 48)),
+      registerGeo(new THREE.TorusGeometry(0.246, 0.008, 8, 28)),
       machinedBrassMat,
     );
     cineGoldRing.position.z = 0.42;
     lensGroup.add(cineGoldRing);
 
-    // Deep Inner Optical Glass Element + 10-Blade Mechanical Diaphragm + Multi-Coated Front Convex Glass
     const deepRearOptic = new THREE.Mesh(
-      registerGeo(new THREE.SphereGeometry(0.16, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.35)),
+      registerGeo(new THREE.SphereGeometry(0.16, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.35)),
       innerOpticMat,
     );
     deepRearOptic.rotation.x = Math.PI * 0.5;
@@ -903,18 +810,15 @@ export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
       irisBlades.push(blade);
     }
 
-    // Coated Anti-Reflective Front Optical Glass Dome (Zero FBO transmission cost)
     const frontLensGlass = new THREE.Mesh(
-      registerGeo(new THREE.SphereGeometry(0.22, 40, 20, 0, Math.PI * 2, 0, Math.PI * 0.34)),
+      registerGeo(new THREE.SphereGeometry(0.22, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.34)),
       coatedOpticMat,
     );
     frontLensGlass.rotation.x = Math.PI * 0.5;
     frontLensGlass.position.z = 0.41;
     lensGroup.add(frontLensGlass);
 
-    // =========================================================================
-    // 5. STUDIO FOLLOW-FOCUS MECHANISM + CARBON-FIBER MATTE BOX & FRENCH FLAG
-    // =========================================================================
+    // 5. Follow Focus + Carbon-Fiber Matte Box & French Flag
     const followFocusGroup = new THREE.Group();
     followFocusGroup.position.set(0.26, 0.02, 0.72);
     cameraBodyGroup.add(followFocusGroup);
@@ -931,21 +835,20 @@ export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
     followFocusGroup.add(ffWheelGroup);
 
     const ffDrum = new THREE.Mesh(
-      registerGeo(new THREE.CylinderGeometry(0.065, 0.072, 0.055, 24)),
+      registerGeo(new THREE.CylinderGeometry(0.065, 0.072, 0.055, 16)),
       followWhiteDiscMat,
     );
     ffDrum.rotation.z = Math.PI * 0.5;
     ffWheelGroup.add(ffDrum);
 
     const ffKnob = new THREE.Mesh(
-      registerGeo(new THREE.CylinderGeometry(0.048, 0.048, 0.05, 20)),
+      registerGeo(new THREE.CylinderGeometry(0.048, 0.048, 0.05, 16)),
       matteMagnesiumMat,
     );
     ffKnob.rotation.z = Math.PI * 0.5;
     ffKnob.position.x = 0.048;
     ffWheelGroup.add(ffKnob);
 
-    // Wide Studio Carbon-Fiber Matte Box Mounted on Lens Front
     const matteBoxGroup = new THREE.Group();
     matteBoxGroup.position.set(0, 0.02, 1.12);
     cameraBodyGroup.add(matteBoxGroup);
@@ -969,25 +872,23 @@ export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
       new THREE.ExtrudeGeometry(mbFrameOuter, {
         depth: 0.18,
         bevelEnabled: true,
-        bevelThickness: 0.01,
-        bevelSize: 0.008,
-        bevelSegments: 2,
+        bevelThickness: 0.008,
+        bevelSize: 0.006,
+        bevelSegments: 1,
       }),
     );
     const matteBoxMesh = new THREE.Mesh(matteBoxGeo, carbonMatteMat);
     matteBoxGroup.add(matteBoxMesh);
 
-    // Filter stage locking brass thumbscrews on top of matte box
     [-0.14, 0.14].forEach((kx) => {
       const thumb = new THREE.Mesh(
-        registerGeo(new THREE.CylinderGeometry(0.015, 0.015, 0.036, 12)),
+        registerGeo(new THREE.CylinderGeometry(0.015, 0.015, 0.036, 10)),
         machinedBrassMat,
       );
       thumb.position.set(kx, 0.24, 0.06);
       matteBoxGroup.add(thumb);
     });
 
-    // Articulated Top Carbon-Fiber French Flag Eyebrow
     const frenchFlagPivot = new THREE.Group();
     frenchFlagPivot.position.set(0, 0.22, 0.18);
     matteBoxGroup.add(frenchFlagPivot);
@@ -999,7 +900,6 @@ export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
     frenchFlagPlate.position.set(0, 0, 0.11);
     frenchFlagPivot.add(frenchFlagPlate);
 
-    // Subtle pointer parallax
     let pointerX = 0;
     let pointerY = 0;
     const handlePointerMove = (e: PointerEvent) => {
@@ -1008,7 +908,9 @@ export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
       pointerX = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
       pointerY = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
     };
-    window.addEventListener('pointermove', handlePointerMove, { passive: true });
+    if (!isMobile) {
+      window.addEventListener('pointermove', handlePointerMove, { passive: true });
+    }
 
     const resizeObserver = new ResizeObserver((entries) => {
       const entry = entries[0];
@@ -1020,9 +922,6 @@ export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
       renderer.setSize(w, h);
     });
     resizeObserver.observe(container);
-
-    // Pre-compile shaders cleanly once on init
-    renderer.compile(scene, camera);
 
     let rafId = 0;
     let disposed = false;
@@ -1056,49 +955,42 @@ export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
 
       const rawDt = Math.max(0.001, (now - prevNow) / 1000);
       prevNow = now;
-      const dt = Math.min(0.022, rawDt);
+      const dt = Math.min(0.025, rawDt);
 
       animTime += dt;
       const ready = sceneReadyRef.current;
 
-      const timeCap = ready ? 1.0 : 0.84;
-      showcaseSec += dt * (ready ? 1.0 : 0.72);
-      const targetProgress = Math.min(timeCap, showcaseSec / MIN_SHOWCASE_SEC);
-      revealProgress = THREE.MathUtils.damp(revealProgress, targetProgress, ready ? 5.6 : 3.6, dt);
-      if (ready && targetProgress >= 0.995 && revealProgress > 0.98) {
+      const timeCap = ready ? 1.0 : 0.85;
+      showcaseSec += dt * (ready ? 1.0 : 0.78);
+      const targetProgress = Math.min(timeCap, showcaseSec / minShowcaseSec);
+      revealProgress = THREE.MathUtils.damp(revealProgress, targetProgress, ready ? 7.2 : 4.2, dt);
+      if (ready && targetProgress >= 0.995 && revealProgress > 0.97) {
         revealProgress = 1.0;
       }
 
       if (!prefersReducedMotion) {
         const mechT = easeInOutCubic(revealProgress);
 
-        // 1. Real fluid-head horizontal pan & subtle operator tilt settling level
         fluidPanGroup.rotation.y = THREE.MathUtils.lerp(0.24, -0.06, mechT);
         tiltPivotGroup.rotation.x = THREE.MathUtils.lerp(0.05, -0.015, mechT);
 
-        // 2. Follow-focus handwheel & geared prime focus barrel turning in mechanical sync
         const focusTurn = Math.sin(mechT * Math.PI * 0.92) * 1.15;
         focusRingGroup.rotation.z = focusTurn;
         ffWheelGroup.rotation.x = -focusTurn * 1.6;
 
-        // 3. Internal 10-blade optical diaphragm breathing open cleanly
         const irisOpen = easeInOutCubic((revealProgress - 0.1) / 0.75);
         const bladeTilt = THREE.MathUtils.lerp(0.26, 0.84, irisOpen);
         for (let b = 0; b < irisBlades.length; b++) {
           irisBlades[b].rotation.z = bladeTilt;
         }
 
-        // 4. Matte box top French flag lowering smoothly into shooting brow angle
         frenchFlagPivot.rotation.x = THREE.MathUtils.lerp(0.65, 0.24, easeOutQuart(revealProgress));
 
-        // 5. Overhead studio softbox key light gliding across the billet metal chamfers
         const keyAngle = THREE.MathUtils.lerp(-0.65, 0.72, mechT);
         keySweepLight.position.set(Math.sin(keyAngle) * 4.8, 4.4, Math.cos(keyAngle) * 4.2);
 
-        // 6. Authentic Film Commercial Product Camera Arc:
-        // Low front-left lens close-up -> right 3/4 body & follow-focus sweep -> hero lens push-in
         const arcPhase = easeInOutCubic(Math.min(1, revealProgress / 0.88));
-        const pushPhase = easeInOutCubic((revealProgress - 0.74) / 0.26);
+        const pushPhase = easeInOutCubic((revealProgress - 0.72) / 0.28);
 
         const orbitTheta = THREE.MathUtils.lerp(-0.62, 0.78, arcPhase);
         const finalTheta = THREE.MathUtils.lerp(orbitTheta, 0.08, pushPhase);
@@ -1117,13 +1009,12 @@ export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
         const targetCamZ =
           0.35 + Math.cos(finalTheta) * radius + pointerX * 0.08 * (1 - pushPhase);
 
-        smoothCamX = THREE.MathUtils.damp(smoothCamX, targetCamX, 5.8, dt);
-        smoothCamY = THREE.MathUtils.damp(smoothCamY, targetCamY, 5.8, dt);
-        smoothCamZ = THREE.MathUtils.damp(smoothCamZ, targetCamZ, 5.8, dt);
+        smoothCamX = THREE.MathUtils.damp(smoothCamX, targetCamX, 6.8, dt);
+        smoothCamY = THREE.MathUtils.damp(smoothCamY, targetCamY, 6.8, dt);
+        smoothCamZ = THREE.MathUtils.damp(smoothCamZ, targetCamZ, 6.8, dt);
 
         camera.position.set(smoothCamX, smoothCamY, smoothCamZ);
 
-        // Gaze smoothly shifts from front lens collar -> camera chassis -> center of prime lens glass
         const tLookX = THREE.MathUtils.lerp(0.02, 0.0, pushPhase);
         const tLookY = THREE.MathUtils.lerp(0.06, -0.02, pushPhase);
         const tLookZ = THREE.MathUtils.lerp(
@@ -1132,15 +1023,14 @@ export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
           pushPhase,
         );
 
-        smoothLookX = THREE.MathUtils.damp(smoothLookX, tLookX, 6.2, dt);
-        smoothLookY = THREE.MathUtils.damp(smoothLookY, tLookY, 6.2, dt);
-        smoothLookZ = THREE.MathUtils.damp(smoothLookZ, tLookZ, 6.2, dt);
+        smoothLookX = THREE.MathUtils.damp(smoothLookX, tLookX, 7.2, dt);
+        smoothLookY = THREE.MathUtils.damp(smoothLookY, tLookY, 7.2, dt);
+        smoothLookZ = THREE.MathUtils.damp(smoothLookZ, tLookZ, 7.2, dt);
         camera.lookAt(smoothLookX, smoothLookY, smoothLookZ);
 
-        // Cinema lens focal breath (36mm portrait -> 42mm push-in)
         const targetFov = THREE.MathUtils.lerp(36, 44, pushPhase);
         if (Math.abs(targetFov - smoothFov) > 0.02) {
-          smoothFov = THREE.MathUtils.damp(smoothFov, targetFov, 5.5, dt);
+          smoothFov = THREE.MathUtils.damp(smoothFov, targetFov, 6.5, dt);
           camera.fov = smoothFov;
           camera.updateProjectionMatrix();
         }
@@ -1151,7 +1041,7 @@ export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
 
       renderer.render(scene, camera);
 
-      if (ready && (revealProgress >= 0.996 || (prefersReducedMotion && animTime > 0.6))) {
+      if (ready && (revealProgress >= 0.996 || (prefersReducedMotion && animTime > 0.45))) {
         triggerExit();
         return;
       }
@@ -1173,7 +1063,9 @@ export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
       disposed = true;
       cancelAnimationFrame(rafId);
       if (fadeTimer) window.clearTimeout(fadeTimer);
-      window.removeEventListener('pointermove', handlePointerMove);
+      if (!isMobile) {
+        window.removeEventListener('pointermove', handlePointerMove);
+      }
       resizeObserver.disconnect();
       renderer.domElement.removeEventListener('webglcontextlost', handleContextLost);
       renderer.domElement.removeEventListener('webglcontextrestored', handleContextRestored);
@@ -1191,7 +1083,7 @@ export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
 
   return (
     <div
-      className={`fixed inset-0 z-40 overflow-hidden bg-[#06070a] text-[#F4F1EA] transition-opacity duration-500 ${
+      className={`fixed inset-0 z-40 overflow-hidden bg-[#06070a] text-[#F4F1EA] transition-opacity duration-300 ${
         isFadingOut ? 'pointer-events-none opacity-0' : 'opacity-100'
       }`}
       aria-live="polite"

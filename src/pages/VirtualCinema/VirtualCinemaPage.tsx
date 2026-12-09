@@ -113,8 +113,14 @@ export const VirtualCinemaPage: React.FC = () => {
   selectedSeatRef.current = selectedSeat;
 
   const [videoAspect, setVideoAspect] = useState<number>(16 / 9);
+  const [mountAuditorium, setMountAuditorium] = useState(false);
   const [sceneReady, setSceneReady] = useState(false);
   const [loadingDismissed, setLoadingDismissed] = useState(false);
+
+  useEffect(() => {
+    const id = window.setTimeout(() => setMountAuditorium(true), 140);
+    return () => window.clearTimeout(id);
+  }, []);
   const [entranceComplete, setEntranceComplete] = useState(false);
   const [viewMode, setViewMode] = useState<CameraViewMode>('seat');
   const [hallPreset, setHallPreset] = useState<PreviewCameraPreset>('overview');
@@ -1396,42 +1402,44 @@ export const VirtualCinemaPage: React.FC = () => {
         }
       />
 
-      {/* 3D Auditorium Canvas */}
-      <CinemaAuditoriumCanvas
-        config={selectedTheaterConfig}
-        seats={theaterSeats}
-        selectedSeat={selectedSeat}
-        hoveredSeatId={viewMode === 'walk' ? gazedSeatId : hoveredSeatId}
-        onSelectSeat={handleSelectSeatInShow}
-        onHoverSeat={setHoveredSeatId}
-        videoElementA={deckAEl}
-        videoElementB={deckBEl}
-        activeDeck={activeDeck}
-        videoAspectRatio={videoAspect}
-        screenFraming={screenFraming}
-        viewMode={viewMode}
-        showState={showState}
-        openLightingPreset={openLightingPreset}
-        isPaused={isPaused}
-        graphicsQuality={graphicsQuality}
-        fourDxSettings={fourDxSettings}
-        audioSettings={audioSettings}
-        screenReflectionBrightness={screenReflectionBrightness}
-        ambientWingsFallback={ambientWingsFallback}
-        entranceComplete={entranceComplete}
-        onEntranceComplete={handleEntranceComplete}
-        resetViewSignal={resetViewSignal}
-        skipWalkSignal={skipWalkSignal}
-        scanTicketSignal={scanTicketSignal}
-        onRequestScanTicket={handleRequestScanTicket}
-        onCorridorPhaseChange={setCorridorPhase}
-        onGazeSeatChange={setGazedSeatId}
-        onWalkDoorStateChange={setWalkDoorState}
-        walkInputRef={walkInputRef}
-        hallPreset={hallPreset}
-        hallPresetSignal={hallPresetSignal}
-        onSceneReady={handleSceneReady}
-      />
+      {/* 3D Auditorium Canvas (deferred 140ms so loading camera renders instantly) */}
+      {mountAuditorium && (
+        <CinemaAuditoriumCanvas
+          config={selectedTheaterConfig}
+          seats={theaterSeats}
+          selectedSeat={selectedSeat}
+          hoveredSeatId={viewMode === 'walk' ? gazedSeatId : hoveredSeatId}
+          onSelectSeat={handleSelectSeatInShow}
+          onHoverSeat={setHoveredSeatId}
+          videoElementA={deckAEl}
+          videoElementB={deckBEl}
+          activeDeck={activeDeck}
+          videoAspectRatio={videoAspect}
+          screenFraming={screenFraming}
+          viewMode={viewMode}
+          showState={showState}
+          openLightingPreset={openLightingPreset}
+          isPaused={isPaused}
+          graphicsQuality={graphicsQuality}
+          fourDxSettings={fourDxSettings}
+          audioSettings={audioSettings}
+          screenReflectionBrightness={screenReflectionBrightness}
+          ambientWingsFallback={ambientWingsFallback}
+          entranceComplete={entranceComplete}
+          onEntranceComplete={handleEntranceComplete}
+          resetViewSignal={resetViewSignal}
+          skipWalkSignal={skipWalkSignal}
+          scanTicketSignal={scanTicketSignal}
+          onRequestScanTicket={handleRequestScanTicket}
+          onCorridorPhaseChange={setCorridorPhase}
+          onGazeSeatChange={setGazedSeatId}
+          onWalkDoorStateChange={setWalkDoorState}
+          walkInputRef={walkInputRef}
+          hallPreset={hallPreset}
+          hallPresetSignal={hallPresetSignal}
+          onSceneReady={handleSceneReady}
+        />
+      )}
 
       {/* Cinematic Fade-Out Transition Overlay when Leaving */}
       <div
@@ -1440,7 +1448,7 @@ export const VirtualCinemaPage: React.FC = () => {
         }`}
       />
 
-      {/* 3D Celestial Aperture Loading Showcase */}
+      {/* 3D Cinema Camera Loading Showcase */}
       {!loadingDismissed && (
         <TheaterLoading3D
           theaterName={selectedTheaterConfig.theaterName}
