@@ -12,9 +12,6 @@ interface TheaterLoading3DProps {
 const MIN_SHOWCASE_SEC = 2.75;
 const FADE_OUT_MS = 420;
 
-// Module-scoped scratch math objects to prevent per-frame GC allocations
-const _scratchColorA = new THREE.Color();
-const _scratchColorB = new THREE.Color();
 const _scratchVecA = new THREE.Vector3();
 const _scratchVecB = new THREE.Vector3();
 const _scratchQuat = new THREE.Quaternion();
@@ -31,56 +28,56 @@ function easeOutQuart(t: number): number {
 }
 
 /**
- * Generates an equirectangular studio reflection texture in <2ms on CPU,
- * giving crisp metallic highlights with zero PMREM shader-compile stall.
+ * Generates an authentic commercial softbox cyclorama studio reflection map in <2ms.
+ * Gives crisp specular softbox wraps on anodized black metal, chrome rails, and coated optics
+ * with zero PMREM compile freeze.
  */
-function createStudioEnvTexture(accentHex: string): THREE.CanvasTexture {
+function createStudioCycloramaEnv(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = 256;
   const ctx = canvas.getContext('2d');
   if (ctx) {
-    const bgGrad = ctx.createLinearGradient(0, 0, 0, 256);
-    bgGrad.addColorStop(0, '#070910');
-    bgGrad.addColorStop(0.38, '#171c29');
-    bgGrad.addColorStop(0.5, '#2b241c');
-    bgGrad.addColorStop(0.62, '#12151f');
-    bgGrad.addColorStop(1, '#040508');
-    ctx.fillStyle = bgGrad;
+    const bg = ctx.createLinearGradient(0, 0, 0, 256);
+    bg.addColorStop(0, '#07080b');
+    bg.addColorStop(0.42, '#14171e');
+    bg.addColorStop(0.54, '#0c0d12');
+    bg.addColorStop(1, '#040507');
+    ctx.fillStyle = bg;
     ctx.fillRect(0, 0, 512, 256);
 
-    // Overhead warm softbox key strip
-    const topStrip = ctx.createLinearGradient(80, 18, 430, 88);
-    topStrip.addColorStop(0, 'rgba(255,244,218,0)');
-    topStrip.addColorStop(0.35, 'rgba(255,244,218,0.88)');
-    topStrip.addColorStop(0.65, 'rgba(255,234,186,0.92)');
-    topStrip.addColorStop(1, 'rgba(255,244,218,0)');
-    ctx.fillStyle = topStrip;
-    ctx.fillRect(80, 26, 350, 34);
+    // Overhead studio scrim softbox bank
+    const overhead = ctx.createLinearGradient(0, 14, 0, 74);
+    overhead.addColorStop(0, 'rgba(255,250,242,0.02)');
+    overhead.addColorStop(0.4, 'rgba(255,249,238,0.92)');
+    overhead.addColorStop(0.85, 'rgba(240,244,255,0.65)');
+    overhead.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = overhead;
+    ctx.fillRect(92, 18, 328, 48);
 
-    // Accent rim light horizon band
-    const rimGrad = ctx.createRadialGradient(130, 128, 6, 130, 128, 130);
-    rimGrad.addColorStop(0, accentHex);
-    rimGrad.addColorStop(0.45, 'rgba(212,175,55,0.28)');
-    rimGrad.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = rimGrad;
-    ctx.fillRect(0, 20, 270, 210);
+    // Left vertical tungsten-neutral stripbox
+    const leftStrip = ctx.createLinearGradient(56, 0, 108, 0);
+    leftStrip.addColorStop(0, 'rgba(255,244,226,0)');
+    leftStrip.addColorStop(0.5, 'rgba(255,240,214,0.82)');
+    leftStrip.addColorStop(1, 'rgba(255,244,226,0)');
+    ctx.fillStyle = leftStrip;
+    ctx.fillRect(56, 56, 52, 128);
 
-    // Cool sapphire opposing studio fill panel
-    const coolGrad = ctx.createRadialGradient(392, 118, 8, 392, 118, 118);
-    coolGrad.addColorStop(0, 'rgba(138,184,255,0.68)');
-    coolGrad.addColorStop(0.5, 'rgba(72,112,188,0.2)');
-    coolGrad.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = coolGrad;
-    ctx.fillRect(270, 10, 242, 220);
+    // Right cool daylight kicker stripbox
+    const rightStrip = ctx.createLinearGradient(390, 0, 444, 0);
+    rightStrip.addColorStop(0, 'rgba(210,228,255,0)');
+    rightStrip.addColorStop(0.5, 'rgba(214,232,255,0.72)');
+    rightStrip.addColorStop(1, 'rgba(210,228,255,0)');
+    ctx.fillStyle = rightStrip;
+    ctx.fillRect(390, 48, 54, 134);
 
-    // Crisp specular floor reflection gleam
-    const floorStrip = ctx.createLinearGradient(0, 152, 512, 152);
-    floorStrip.addColorStop(0, 'rgba(229,193,88,0)');
-    floorStrip.addColorStop(0.5, 'rgba(245,215,130,0.34)');
-    floorStrip.addColorStop(1, 'rgba(229,193,88,0)');
-    ctx.fillStyle = floorStrip;
-    ctx.fillRect(0, 148, 512, 18);
+    // Horizon cyclorama bounce band
+    const bounce = ctx.createLinearGradient(0, 136, 0, 168);
+    bounce.addColorStop(0, 'rgba(255,255,255,0)');
+    bounce.addColorStop(0.5, 'rgba(180,192,214,0.18)');
+    bounce.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = bounce;
+    ctx.fillRect(0, 136, 512, 32);
   }
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -89,46 +86,121 @@ function createStudioEnvTexture(accentHex: string): THREE.CanvasTexture {
   return tex;
 }
 
-function createFloorDialTexture(accentHex: string): THREE.CanvasTexture {
+/** Fine bead-blasted anodized billet aluminum grain texture. */
+function createAnodizedMetalTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
-  canvas.width = 1024;
-  canvas.height = 1024;
+  canvas.width = 256;
+  canvas.height = 256;
   const ctx = canvas.getContext('2d');
   if (ctx) {
-    const cx = 512;
-    const cy = 512;
-    ctx.clearRect(0, 0, 1024, 1024);
+    ctx.fillStyle = '#888888';
+    ctx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 3200; i++) {
+      const x = Math.random() * 256;
+      const y = Math.random() * 256;
+      const v = 112 + Math.floor(Math.random() * 44);
+      ctx.fillStyle = `rgb(${v},${v},${v})`;
+      ctx.fillRect(x, y, 2, 2);
+    }
+    for (let y = 0; y < 256; y += 2) {
+      ctx.fillStyle = y % 4 === 0 ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.04)';
+      ctx.fillRect(0, y, 256, 1);
+    }
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3, 3);
+  tex.needsUpdate = true;
+  return tex;
+}
 
-    // Subtle radial architectural glow
-    const bgGlow = ctx.createRadialGradient(cx, cy, 40, cx, cy, 495);
-    bgGlow.addColorStop(0, 'rgba(212, 175, 55, 0.14)');
-    bgGlow.addColorStop(0.55, 'rgba(212, 175, 55, 0.04)');
-    bgGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    ctx.fillStyle = bgGlow;
-    ctx.fillRect(0, 0, 1024, 1024);
+/** Realistic engraved cinema prime lens barrel markings (feet/meter witness ticks + T-stops). */
+function createLensScaleTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.fillStyle = '#121419';
+    ctx.fillRect(0, 0, 1024, 256);
 
-    [175, 255, 340, 425, 488].forEach((r, idx) => {
-      ctx.beginPath();
-      ctx.arc(cx, cy, r, 0, Math.PI * 2);
-      ctx.strokeStyle =
-        idx % 2 === 0 ? 'rgba(229, 193, 88, 0.25)' : 'rgba(255, 255, 255, 0.07)';
-      ctx.lineWidth = idx === 3 ? 2.4 : 1.2;
-      ctx.stroke();
+    // Subtle brushed sheen band
+    ctx.fillStyle = '#1b1e25';
+    ctx.fillRect(0, 74, 1024, 108);
+
+    // Witness horizontal divider lines
+    ctx.fillStyle = 'rgba(235, 228, 210, 0.28)';
+    ctx.fillRect(0, 74, 1024, 2);
+    ctx.fillRect(0, 182, 1024, 2);
+
+    // Precision tick marks
+    for (let x = 24; x < 1000; x += 16) {
+      const isMajor = x % 80 === 24;
+      ctx.fillStyle = isMajor ? '#e6c269' : '#d8d4ca';
+      ctx.fillRect(x, 76, isMajor ? 3 : 1.5, isMajor ? 22 : 12);
+    }
+
+    // Focus distance labels
+    ctx.fillStyle = '#f3efe6';
+    ctx.font = '700 22px "Inter", system-ui, sans-serif';
+    const focusMarks = ["3'", "4'", "5'", "7'", "10'", "15'", "25'", "50'", '∞'];
+    focusMarks.forEach((lbl, idx) => {
+      ctx.fillText(lbl, 42 + idx * 108, 124);
     });
 
-    for (let deg = 0; deg < 360; deg += 3) {
-      const rad = (deg * Math.PI) / 180;
-      const isMajor = deg % 30 === 0;
-      const isMid = deg % 15 === 0;
-      const innerR = isMajor ? 406 : isMid ? 414 : 419;
-      const outerR = 427;
-      ctx.beginPath();
-      ctx.moveTo(cx + Math.cos(rad) * innerR, cy + Math.sin(rad) * innerR);
-      ctx.lineTo(cx + Math.cos(rad) * outerR, cy + Math.sin(rad) * outerR);
-      ctx.strokeStyle = isMajor ? accentHex : 'rgba(229, 193, 88, 0.28)';
-      ctx.lineWidth = isMajor ? 2.4 : 1;
-      ctx.stroke();
-    }
+    // Metric sub-row
+    ctx.fillStyle = '#d4af37';
+    ctx.font = '600 16px "JetBrains Mono", monospace';
+    const meterMarks = ['0.9m', '1.2', '1.5', '2.1', '3.0', '4.5', '8.0', '15', '∞'];
+    meterMarks.forEach((lbl, idx) => {
+      ctx.fillText(lbl, 40 + idx * 108, 162);
+    });
+
+    // Cinema prime designation line
+    ctx.fillStyle = 'rgba(244,241,234,0.72)';
+    ctx.font = '700 18px "Inter", system-ui, sans-serif';
+    ctx.fillText('50MM  T1.4  MASTER ANAMORPHIC', 48, 224);
+    ctx.fillText('65MM SENSOR', 740, 224);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/** Miniature realistic operator OLED side-screen on the camera body (no floating HUD text). */
+function createCameraBodyOledTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.fillStyle = '#07090d';
+    ctx.fillRect(0, 0, 512, 256);
+
+    ctx.strokeStyle = '#2b303c';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(8, 8, 496, 240);
+
+    // Subtle REC badge
+    ctx.fillStyle = '#dc2626';
+    ctx.beginPath();
+    ctx.arc(46, 52, 10, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#f3f4f6';
+    ctx.font = '700 26px "JetBrains Mono", monospace';
+    ctx.fillText('RAW 6.5K', 70, 61);
+
+    ctx.fillStyle = '#e5c158';
+    ctx.font = '700 44px "JetBrains Mono", monospace';
+    ctx.fillText('24.000 FPS', 38, 136);
+
+    ctx.fillStyle = '#9ca3af';
+    ctx.font = '600 22px "JetBrains Mono", monospace';
+    ctx.fillText('180.0°   800 EI   5600K', 38, 206);
   }
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -136,21 +208,20 @@ function createFloorDialTexture(accentHex: string): THREE.CanvasTexture {
   return tex;
 }
 
-function createBokehSpriteTexture(): THREE.CanvasTexture {
+function createContactShadowTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
-  canvas.width = 64;
-  canvas.height = 64;
+  canvas.width = 256;
+  canvas.height = 256;
   const ctx = canvas.getContext('2d');
   if (ctx) {
-    const grad = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
-    grad.addColorStop(0, 'rgba(255, 250, 232, 1)');
-    grad.addColorStop(0.32, 'rgba(242, 210, 130, 0.62)');
-    grad.addColorStop(1, 'rgba(242, 210, 130, 0)');
+    const grad = ctx.createRadialGradient(128, 128, 14, 128, 128, 128);
+    grad.addColorStop(0, 'rgba(0, 0, 0, 0.92)');
+    grad.addColorStop(0.52, 'rgba(0, 0, 0, 0.45)');
+    grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
     ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 64, 64);
+    ctx.fillRect(0, 0, 256, 256);
   }
   const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
   tex.needsUpdate = true;
   return tex;
 }
@@ -215,7 +286,7 @@ export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
     const width = Math.max(container.clientWidth, 320);
     const height = Math.max(container.clientHeight, 240);
 
-    // Single-pass hardware renderer: zero shadow-map overhead and zero transmission FBO pass
+    // Single-pass hardware renderer (zero FBO transmission or shadowMap bottlenecks)
     const renderer = new THREE.WebGLRenderer({
       antialias: !isSoftwareGl,
       alpha: false,
@@ -225,7 +296,7 @@ export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
     renderer.setSize(width, height);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.15;
+    renderer.toneMappingExposure = 1.12;
     renderer.shadowMap.enabled = false;
     renderer.domElement.style.display = 'block';
     renderer.domElement.style.width = '100%';
@@ -242,469 +313,693 @@ export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
     renderer.domElement.addEventListener('webglcontextlost', handleContextLost);
     renderer.domElement.addEventListener('webglcontextrestored', handleContextRestored);
 
-    const safeAccent = /^#[0-9a-fA-F]{6}$/.test(accentColor) ? accentColor : '#D4AF37';
-
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#040509');
-    scene.fog = new THREE.FogExp2('#040509', 0.052);
+    scene.background = new THREE.Color('#06070a');
+    scene.fog = new THREE.FogExp2('#06070a', 0.068);
 
-    const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 80);
-    camera.position.set(-2.55, -0.58, 5.45);
+    const camera = new THREE.PerspectiveCamera(36, width / height, 0.1, 60);
+    // Hero low front-left macro-3/4 framing looking across the coated cine prime lens
+    camera.position.set(-1.55, 0.08, 2.38);
 
-    const studioEnvTex = registerTex(createStudioEnvTexture(safeAccent));
-    scene.environment = studioEnvTex;
-    scene.environmentIntensity = 1.1;
+    const envTex = registerTex(createStudioCycloramaEnv());
+    scene.environment = envTex;
+    scene.environmentIntensity = 1.15;
 
-    const dialTex = registerTex(createFloorDialTexture(safeAccent));
-    dialTex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
-    const bokehTex = registerTex(createBokehSpriteTexture());
+    const maxAniso = Math.min(6, renderer.capabilities.getMaxAnisotropy());
+    const anodizedTex = registerTex(createAnodizedMetalTexture());
+    anodizedTex.anisotropy = maxAniso;
 
-    // Sleek Architectural PBR Materials
-    const brushedGoldMat = registerMat(
+    const lensScaleTex = registerTex(createLensScaleTexture());
+    lensScaleTex.anisotropy = maxAniso;
+
+    const bodyOledTex = registerTex(createCameraBodyOledTexture());
+    const shadowTex = registerTex(createContactShadowTexture());
+
+    // Authentic Physical Cinema Hardware Materials
+    const matteMagnesiumMat = registerMat(
       new THREE.MeshPhysicalMaterial({
-        color: '#dfc05c',
-        metalness: 0.94,
-        roughness: 0.16,
-        clearcoat: 0.38,
-        clearcoatRoughness: 0.15,
+        color: '#17191f',
+        metalness: 0.72,
+        roughness: 0.44,
+        roughnessMap: anodizedTex,
+        bumpMap: anodizedTex,
+        bumpScale: 0.006,
+        clearcoat: 0.18,
+        clearcoatRoughness: 0.42,
       }),
     );
 
-    const obsidianMetalMat = registerMat(
-      new THREE.MeshPhysicalMaterial({
-        color: '#131722',
-        metalness: 0.86,
-        roughness: 0.24,
-        clearcoat: 0.65,
-        clearcoatRoughness: 0.18,
-      }),
-    );
-
-    const gunmetalMat = registerMat(
+    const darkGraphiteMat = registerMat(
       new THREE.MeshStandardMaterial({
-        color: '#2b3242',
-        metalness: 0.88,
-        roughness: 0.26,
+        color: '#252932',
+        metalness: 0.84,
+        roughness: 0.34,
+        roughnessMap: anodizedTex,
       }),
     );
 
-    const chromeAccentMat = registerMat(
+    const brushedSteelMat = registerMat(
       new THREE.MeshStandardMaterial({
-        color: '#d9e0ea',
+        color: '#cfd5df',
         metalness: 0.96,
-        roughness: 0.12,
+        roughness: 0.16,
       }),
     );
 
-    const accentGlowMat = registerMat(
+    const machinedBrassMat = registerMat(
       new THREE.MeshStandardMaterial({
-        color: safeAccent,
-        emissive: safeAccent,
-        emissiveIntensity: 1.65,
-        roughness: 0.18,
-        metalness: 0.25,
+        color: '#caa54b',
+        metalness: 0.92,
+        roughness: 0.22,
       }),
     );
 
-    const prismCrystalMat = registerMat(
+    const carbonMatteMat = registerMat(
       new THREE.MeshPhysicalMaterial({
-        color: '#e8f4ff',
-        emissive: safeAccent,
-        emissiveIntensity: 0.28,
-        metalness: 0.15,
+        color: '#111318',
+        metalness: 0.35,
+        roughness: 0.38,
+        roughnessMap: anodizedTex,
+        clearcoat: 0.3,
+        clearcoatRoughness: 0.32,
+      }),
+    );
+
+    const rubberGripMat = registerMat(
+      new THREE.MeshStandardMaterial({
+        color: '#0c0d11',
+        metalness: 0.08,
+        roughness: 0.86,
+      }),
+    );
+
+    const lensScaleMat = registerMat(
+      new THREE.MeshStandardMaterial({
+        map: lensScaleTex,
+        metalness: 0.65,
+        roughness: 0.32,
+      }),
+    );
+
+    const coatedOpticMat = registerMat(
+      new THREE.MeshPhysicalMaterial({
+        color: '#0a1426',
+        metalness: 0.14,
+        roughness: 0.02,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.02,
+        iridescence: 0.95,
+        iridescenceIOR: 1.38,
+        iridescenceThicknessRange: [220, 480],
+        reflectivity: 1.0,
+      }),
+    );
+
+    const innerOpticMat = registerMat(
+      new THREE.MeshPhysicalMaterial({
+        color: '#050b16',
+        metalness: 0.22,
         roughness: 0.04,
-        iridescence: 1.0,
+        iridescence: 0.78,
         iridescenceIOR: 1.45,
         clearcoat: 1.0,
-        clearcoatRoughness: 0.04,
-        flatShading: true,
       }),
     );
 
-    const stageFloorMat = registerMat(
+    const oledBodyMat = registerMat(
+      new THREE.MeshStandardMaterial({
+        map: bodyOledTex,
+        emissive: '#ffffff',
+        emissiveMap: bodyOledTex,
+        emissiveIntensity: 0.65,
+        roughness: 0.2,
+      }),
+    );
+
+    const tallyLedMat = registerMat(
+      new THREE.MeshStandardMaterial({
+        color: '#ef4444',
+        emissive: '#dc2626',
+        emissiveIntensity: 1.4,
+        roughness: 0.2,
+      }),
+    );
+
+    const followWhiteDiscMat = registerMat(
+      new THREE.MeshStandardMaterial({
+        color: '#ebe7de',
+        roughness: 0.38,
+        metalness: 0.05,
+      }),
+    );
+
+    const studioFloorMat = registerMat(
       new THREE.MeshPhysicalMaterial({
-        color: '#07090f',
-        metalness: 0.52,
-        roughness: 0.26,
-        clearcoat: 0.85,
-        clearcoatRoughness: 0.16,
+        color: '#090b0f',
+        metalness: 0.28,
+        roughness: 0.44,
+        clearcoat: 0.42,
+        clearcoatRoughness: 0.38,
       }),
     );
 
-    // Three-Point Cinematic Light Rig
-    const hemiLight = new THREE.HemisphereLight('#a9c7f8', '#1c150c', 0.55);
+    // Three-Point Film Studio Cyclorama Lights
+    const hemiLight = new THREE.HemisphereLight('#c8d4e8', '#141210', 0.42);
     scene.add(hemiLight);
 
-    const keyLight = new THREE.DirectionalLight('#fff1d4', 2.4);
-    keyLight.position.set(4.5, 5.8, 5.0);
-    scene.add(keyLight);
+    const keySweepLight = new THREE.DirectionalLight('#fff5e6', 2.8);
+    keySweepLight.position.set(2.4, 4.6, 3.8);
+    scene.add(keySweepLight);
 
-    const rimLight = new THREE.DirectionalLight(safeAccent, 2.2);
-    rimLight.position.set(-5.2, 2.6, -4.4);
-    scene.add(rimLight);
+    const rimLeftLight = new THREE.DirectionalLight('#d8e6ff', 1.75);
+    rimLeftLight.position.set(-4.4, 2.8, -2.5);
+    scene.add(rimLeftLight);
 
-    const coreLight = new THREE.PointLight(safeAccent, 4.2, 12, 1.5);
-    coreLight.position.set(0, 0.1, 0.4);
-    scene.add(coreLight);
+    const subtleAccentRim = /^#[0-9a-fA-F]{6}$/.test(accentColor) ? accentColor : '#d4af37';
+    const kickerLight = new THREE.DirectionalLight(subtleAccentRim, 0.85);
+    kickerLight.position.set(3.2, 1.4, -4.2);
+    scene.add(kickerLight);
 
     // =========================================================================
-    // 1. ARCHITECTURAL OBSIDIAN & GOLD FLOOR DAIS
+    // 1. CYCLORAMA STUDIO FLOOR + GROUND CONTACT SHADOW
     // =========================================================================
-    const stageGroup = new THREE.Group();
-    stageGroup.position.y = -1.72;
-    scene.add(stageGroup);
-
-    const floorMesh = new THREE.Mesh(
-      registerGeo(new THREE.CircleGeometry(15, 64)),
-      stageFloorMat,
+    const stageY = -1.18;
+    const studioFloor = new THREE.Mesh(
+      registerGeo(new THREE.CircleGeometry(14, 64)),
+      studioFloorMat,
     );
-    floorMesh.rotation.x = -Math.PI * 0.5;
-    stageGroup.add(floorMesh);
+    studioFloor.rotation.x = -Math.PI * 0.5;
+    studioFloor.position.y = stageY;
+    scene.add(studioFloor);
 
-    const dialMesh = new THREE.Mesh(
-      registerGeo(new THREE.PlaneGeometry(8.2, 8.2)),
+    const contactShadow = new THREE.Mesh(
+      registerGeo(new THREE.PlaneGeometry(3.2, 3.2)),
       registerMat(
         new THREE.MeshBasicMaterial({
-          map: dialTex,
+          map: shadowTex,
           transparent: true,
-          opacity: 0.78,
+          opacity: 0.9,
           depthWrite: false,
-          blending: THREE.AdditiveBlending,
         }),
       ),
     );
-    dialMesh.rotation.x = -Math.PI * 0.5;
-    dialMesh.position.y = 0.008;
-    stageGroup.add(dialMesh);
+    contactShadow.rotation.x = -Math.PI * 0.5;
+    contactShadow.position.y = stageY + 0.005;
+    scene.add(contactShadow);
 
-    // Stepped concentric architectural plinth rings
-    const daisSteps = [
-      { rTop: 2.38, rBot: 2.52, h: 0.1, y: 0.05, mat: obsidianMetalMat },
-      { rTop: 1.98, rBot: 2.12, h: 0.1, y: 0.14, mat: gunmetalMat },
-      { rTop: 1.54, rBot: 1.66, h: 0.08, y: 0.22, mat: obsidianMetalMat },
-    ];
-    daisSteps.forEach((step) => {
-      const m = new THREE.Mesh(
-        registerGeo(new THREE.CylinderGeometry(step.rTop, step.rBot, step.h, 48)),
-        step.mat,
+    // =========================================================================
+    // 2. MITCHELL STUDIO PEDESTAL & FLUID-HEAD PAN/TILT BASE
+    // =========================================================================
+    const tripodPedestal = new THREE.Group();
+    tripodPedestal.position.y = stageY;
+    scene.add(tripodPedestal);
+
+    const basePlate = new THREE.Mesh(
+      registerGeo(new THREE.CylinderGeometry(0.56, 0.64, 0.08, 36)),
+      matteMagnesiumMat,
+    );
+    basePlate.position.y = 0.04;
+    tripodPedestal.add(basePlate);
+
+    const riserCol = new THREE.Mesh(
+      registerGeo(new THREE.CylinderGeometry(0.18, 0.24, 0.48, 28)),
+      darkGraphiteMat,
+    );
+    riserCol.position.y = 0.31;
+    tripodPedestal.add(riserCol);
+
+    const fluidBowl = new THREE.Mesh(
+      registerGeo(new THREE.CylinderGeometry(0.24, 0.19, 0.14, 28)),
+      matteMagnesiumMat,
+    );
+    fluidBowl.position.y = 0.6;
+    tripodPedestal.add(fluidBowl);
+
+    // Pan-axis rotatable fluid head assembly
+    const fluidPanGroup = new THREE.Group();
+    fluidPanGroup.position.set(0, stageY + 0.72, 0);
+    scene.add(fluidPanGroup);
+
+    const headBlock = new THREE.Mesh(
+      registerGeo(new THREE.BoxGeometry(0.38, 0.22, 0.42)),
+      matteMagnesiumMat,
+    );
+    fluidPanGroup.add(headBlock);
+
+    // Machined fluid drag dial knobs on side of head
+    [-0.22, 0.22].forEach((xSide) => {
+      const knob = new THREE.Mesh(
+        registerGeo(new THREE.CylinderGeometry(0.065, 0.065, 0.055, 20)),
+        darkGraphiteMat,
       );
-      m.position.y = step.y;
-      stageGroup.add(m);
+      knob.rotation.z = Math.PI * 0.5;
+      knob.position.set(xSide, -0.02, 0.02);
+      fluidPanGroup.add(knob);
     });
 
-    const horizonGlowRing = new THREE.Mesh(
-      registerGeo(new THREE.TorusGeometry(2.44, 0.016, 10, 80)),
-      accentGlowMat,
+    // Studio Sliding Dovetail Bridge Plate + Dual 15mm Chrome Rails
+    const tiltPivotGroup = new THREE.Group();
+    tiltPivotGroup.position.set(0, 0.14, 0);
+    fluidPanGroup.add(tiltPivotGroup);
+
+    const dovetailPlate = new THREE.Mesh(
+      registerGeo(new THREE.BoxGeometry(0.32, 0.055, 1.38)),
+      darkGraphiteMat,
     );
-    horizonGlowRing.rotation.x = Math.PI * 0.5;
-    horizonGlowRing.position.y = 0.11;
-    stageGroup.add(horizonGlowRing);
+    dovetailPlate.position.set(0, 0, 0.08);
+    tiltPivotGroup.add(dovetailPlate);
+
+    const bridgeBlock = new THREE.Mesh(
+      registerGeo(new THREE.BoxGeometry(0.36, 0.1, 0.42)),
+      matteMagnesiumMat,
+    );
+    bridgeBlock.position.set(0, 0.075, 0.38);
+    tiltPivotGroup.add(bridgeBlock);
+
+    // Dual Stainless Steel 15mm Studio Support Rods extending forward (+Z)
+    [-0.105, 0.105].forEach((rx) => {
+      const rod = new THREE.Mesh(
+        registerGeo(new THREE.CylinderGeometry(0.017, 0.017, 1.48, 20)),
+        brushedSteelMat,
+      );
+      rod.rotation.x = Math.PI * 0.5;
+      rod.position.set(rx, 0.075, 0.54);
+      tiltPivotGroup.add(rod);
+
+      // Machined brass rod end-caps
+      const cap = new THREE.Mesh(
+        registerGeo(new THREE.CylinderGeometry(0.02, 0.02, 0.024, 16)),
+        machinedBrassMat,
+      );
+      cap.rotation.x = Math.PI * 0.5;
+      cap.position.set(rx, 0.075, 1.28);
+      tiltPivotGroup.add(cap);
+    });
 
     // =========================================================================
-    // 2. MONUMENTAL KINETIC GOLDEN APERTURE PORTAL (18 SCULPTED TURBINE BLADES)
+    // 3. BILLET CINEMA CAMERA CHASSIS (ARRI / PANAVISION INSPIRED PROPORTIONS)
     // =========================================================================
-    const sculptureRoot = new THREE.Group();
-    sculptureRoot.position.set(0, 0.16, 0);
-    scene.add(sculptureRoot);
+    const cameraBodyGroup = new THREE.Group();
+    cameraBodyGroup.position.set(0, 0.35, 0.02);
+    tiltPivotGroup.add(cameraBodyGroup);
 
-    // Heavy Architectural Outer Ring Frame
-    const outerFrame = new THREE.Mesh(
-      registerGeo(new THREE.TorusGeometry(2.08, 0.095, 18, 84)),
-      obsidianMetalMat,
+    // Main Chamfered Billet Body Profile (YZ side silhouette extruded along X)
+    const bodySideShape = new THREE.Shape();
+    bodySideShape.moveTo(-0.46, -0.22);
+    bodySideShape.lineTo(0.42, -0.22);
+    bodySideShape.lineTo(0.48, -0.15);
+    bodySideShape.lineTo(0.48, 0.18);
+    bodySideShape.lineTo(0.36, 0.26);
+    bodySideShape.lineTo(-0.38, 0.26);
+    bodySideShape.lineTo(-0.46, 0.16);
+    bodySideShape.closePath();
+
+    const bodyGeo = registerGeo(
+      new THREE.ExtrudeGeometry(bodySideShape, {
+        depth: 0.44,
+        bevelEnabled: true,
+        bevelThickness: 0.022,
+        bevelSize: 0.02,
+        bevelSegments: 3,
+      }),
     );
-    sculptureRoot.add(outerFrame);
+    bodyGeo.center();
+    bodyGeo.rotateY(Math.PI * 0.5); // Forward axis along +Z
 
-    const innerGoldCollar = new THREE.Mesh(
-      registerGeo(new THREE.TorusGeometry(1.92, 0.032, 14, 84)),
-      brushedGoldMat,
+    const mainBodyMesh = new THREE.Mesh(bodyGeo, matteMagnesiumMat);
+    cameraBodyGroup.add(mainBodyMesh);
+
+    // Upper Chamfered Bridge Crown Plate
+    const topDeck = new THREE.Mesh(
+      registerGeo(new THREE.BoxGeometry(0.42, 0.045, 0.78)),
+      darkGraphiteMat,
     );
-    innerGoldCollar.position.z = 0.075;
-    sculptureRoot.add(innerGoldCollar);
+    topDeck.position.set(0, 0.275, -0.02);
+    cameraBodyGroup.add(topDeck);
 
-    const rearGoldCollar = new THREE.Mesh(
-      registerGeo(new THREE.TorusGeometry(1.92, 0.026, 12, 84)),
-      accentGlowMat,
+    // Side Cooling Louver Vent Fins (InstancedMesh on both left & right sides)
+    const finGeo = registerGeo(new THREE.BoxGeometry(0.022, 0.15, 0.026));
+    const finMesh = new THREE.InstancedMesh(finGeo, darkGraphiteMat, 16);
+    let finIdx = 0;
+    [-0.245, 0.245].forEach((fx) => {
+      for (let i = 0; i < 8; i++) {
+        _scratchMat4.makeTranslation(fx, -0.06, -0.22 + i * 0.048);
+        finMesh.setMatrixAt(finIdx++, _scratchMat4);
+      }
+    });
+    finMesh.instanceMatrix.needsUpdate = true;
+    cameraBodyGroup.add(finMesh);
+
+    // Operator Side Recessed OLED Control Panel & Tactile Menu Knobs (-X / +X visible in arc)
+    const oledBezel = new THREE.Mesh(
+      registerGeo(new THREE.BoxGeometry(0.024, 0.17, 0.32)),
+      darkGraphiteMat,
     );
-    rearGoldCollar.position.z = -0.075;
-    sculptureRoot.add(rearGoldCollar);
+    oledBezel.position.set(0.246, 0.06, -0.04);
+    cameraBodyGroup.add(oledBezel);
 
-    // Instanced Precision Brass Studs around Portal Perimeter
-    const studCount = 48;
-    const studGeo = registerGeo(new THREE.CylinderGeometry(0.026, 0.026, 0.14, 8));
-    const studsInst = new THREE.InstancedMesh(studGeo, chromeAccentMat, studCount);
-    for (let i = 0; i < studCount; i++) {
-      const a = (i / studCount) * Math.PI * 2;
-      _scratchVecA.set(Math.cos(a) * 2.08, Math.sin(a) * 2.08, 0.05);
+    const oledScreen = new THREE.Mesh(
+      registerGeo(new THREE.PlaneGeometry(0.28, 0.14)),
+      oledBodyMat,
+    );
+    oledScreen.rotation.y = Math.PI * 0.5;
+    oledScreen.position.set(0.259, 0.06, -0.04);
+    cameraBodyGroup.add(oledScreen);
+
+    // Tactile Rotary Brass Function Knobs & Red REC Button next to OLED
+    for (let k = 0; k < 3; k++) {
+      const dial = new THREE.Mesh(
+        registerGeo(new THREE.CylinderGeometry(0.022, 0.022, 0.022, 16)),
+        k === 0 ? machinedBrassMat : brushedSteelMat,
+      );
+      dial.rotation.z = Math.PI * 0.5;
+      dial.position.set(0.256, 0.14 - k * 0.07, 0.2);
+      cameraBodyGroup.add(dial);
+    }
+
+    // Subtle Realistic Front/Top Red Tally LED
+    const tallyHousing = new THREE.Mesh(
+      registerGeo(new THREE.CylinderGeometry(0.016, 0.016, 0.018, 12)),
+      darkGraphiteMat,
+    );
+    tallyHousing.rotation.x = Math.PI * 0.5;
+    tallyHousing.position.set(-0.15, 0.21, 0.485);
+    cameraBodyGroup.add(tallyHousing);
+
+    const tallyLed = new THREE.Mesh(
+      registerGeo(new THREE.SphereGeometry(0.011, 12, 12)),
+      tallyLedMat,
+    );
+    tallyLed.position.set(-0.15, 0.21, 0.494);
+    cameraBodyGroup.add(tallyLed);
+
+    // Rear Coaxial Studio Magazine / Cinema Battery Module
+    const magBody = new THREE.Mesh(
+      registerGeo(new THREE.BoxGeometry(0.38, 0.42, 0.28)),
+      matteMagnesiumMat,
+    );
+    magBody.position.set(0, 0.01, -0.62);
+    cameraBodyGroup.add(magBody);
+
+    // Dual Coaxial Cinema Reel Dome Covers on Rear Magazine
+    [-0.1, 0.1].forEach((my) => {
+      const magHub = new THREE.Mesh(
+        registerGeo(new THREE.CylinderGeometry(0.11, 0.125, 0.055, 28)),
+        darkGraphiteMat,
+      );
+      magHub.rotation.z = Math.PI * 0.5;
+      magHub.position.set(-0.21, my * 1.15, -0.62);
+      cameraBodyGroup.add(magHub);
+
+      const centerScrew = new THREE.Mesh(
+        registerGeo(new THREE.CylinderGeometry(0.025, 0.025, 0.07, 16)),
+        machinedBrassMat,
+      );
+      centerScrew.rotation.z = Math.PI * 0.5;
+      centerScrew.position.set(-0.215, my * 1.15, -0.62);
+      cameraBodyGroup.add(centerScrew);
+    });
+
+    // Rear Gold-Plated SDI & Power Port Cluster
+    for (let p = 0; p < 4; p++) {
+      const bnc = new THREE.Mesh(
+        registerGeo(new THREE.CylinderGeometry(0.018, 0.018, 0.036, 12)),
+        p < 2 ? brushedSteelMat : machinedBrassMat,
+      );
+      bnc.rotation.x = Math.PI * 0.5;
+      bnc.position.set(-0.12 + p * 0.075, -0.1, -0.77);
+      cameraBodyGroup.add(bnc);
+    }
+
+    // Ergonomic Top Carry Handle + Knurled Rubber Grip + Articulated EVF Viewfinder
+    const handleGroup = new THREE.Group();
+    handleGroup.position.set(0, 0.3, 0.02);
+    cameraBodyGroup.add(handleGroup);
+
+    const handleFrontPost = new THREE.Mesh(
+      registerGeo(new THREE.BoxGeometry(0.08, 0.16, 0.09)),
+      darkGraphiteMat,
+    );
+    handleFrontPost.position.set(0, 0.08, 0.24);
+    handleGroup.add(handleFrontPost);
+
+    const handleRearPost = new THREE.Mesh(
+      registerGeo(new THREE.BoxGeometry(0.08, 0.16, 0.09)),
+      darkGraphiteMat,
+    );
+    handleRearPost.position.set(0, 0.08, -0.24);
+    handleGroup.add(handleRearPost);
+
+    const handleBar = new THREE.Mesh(
+      registerGeo(new THREE.BoxGeometry(0.092, 0.056, 0.62)),
+      matteMagnesiumMat,
+    );
+    handleBar.position.set(0, 0.17, -0.01);
+    handleGroup.add(handleBar);
+
+    const handleRubber = new THREE.Mesh(
+      registerGeo(new THREE.CylinderGeometry(0.032, 0.032, 0.36, 16)),
+      rubberGripMat,
+    );
+    handleRubber.rotation.x = Math.PI * 0.5;
+    handleRubber.position.set(0, 0.17, 0);
+    handleGroup.add(handleRubber);
+
+    // Left-Side Articulated Electronic Viewfinder (EVF) + Rubber Eyecup
+    const evfGroup = new THREE.Group();
+    evfGroup.position.set(-0.28, 0.3, 0.12);
+    cameraBodyGroup.add(evfGroup);
+
+    const evfArm = new THREE.Mesh(
+      registerGeo(new THREE.CylinderGeometry(0.018, 0.018, 0.24, 14)),
+      brushedSteelMat,
+    );
+    evfArm.rotation.z = Math.PI * 0.5;
+    evfArm.position.set(0.11, 0, 0.04);
+    evfGroup.add(evfArm);
+
+    const evfHousing = new THREE.Mesh(
+      registerGeo(new THREE.BoxGeometry(0.11, 0.11, 0.24)),
+      matteMagnesiumMat,
+    );
+    evfHousing.position.set(-0.02, 0, -0.02);
+    evfGroup.add(evfHousing);
+
+    const eyecupPoints = [
+      new THREE.Vector2(0.048, 0.0),
+      new THREE.Vector2(0.052, 0.04),
+      new THREE.Vector2(0.068, 0.1),
+      new THREE.Vector2(0.074, 0.12),
+      new THREE.Vector2(0.062, 0.12),
+      new THREE.Vector2(0.044, 0.02),
+    ];
+    const eyecupGeo = registerGeo(new THREE.LatheGeometry(eyecupPoints, 24));
+    eyecupGeo.rotateX(-Math.PI * 0.5);
+    const eyecupMesh = new THREE.Mesh(eyecupGeo, rubberGripMat);
+    eyecupMesh.position.set(-0.02, 0, -0.14);
+    evfGroup.add(eyecupMesh);
+
+    // =========================================================================
+    // 4. PRECISION PL-MOUNT ANAMORPHIC PRIME CINE LENS & INTERNAL IRIS
+    // =========================================================================
+    const lensGroup = new THREE.Group();
+    lensGroup.position.set(0, 0.02, 0.48);
+    cameraBodyGroup.add(lensGroup);
+
+    // Stainless PL-Mount Collar
+    const plMount = new THREE.Mesh(
+      registerGeo(new THREE.CylinderGeometry(0.225, 0.24, 0.06, 36)),
+      brushedSteelMat,
+    );
+    plMount.rotation.x = Math.PI * 0.5;
+    plMount.position.z = 0.03;
+    lensGroup.add(plMount);
+
+    // Stepped Cine-Prime Outer Barrel (LatheGeometry)
+    const barrelProfile = [
+      new THREE.Vector2(0.17, 0.05),
+      new THREE.Vector2(0.215, 0.05),
+      new THREE.Vector2(0.222, 0.16),
+      new THREE.Vector2(0.238, 0.18),
+      new THREE.Vector2(0.238, 0.38),
+      new THREE.Vector2(0.252, 0.4),
+      new THREE.Vector2(0.252, 0.54),
+      new THREE.Vector2(0.242, 0.56),
+      new THREE.Vector2(0.242, 0.62),
+      new THREE.Vector2(0.198, 0.62),
+      new THREE.Vector2(0.188, 0.54),
+      new THREE.Vector2(0.17, 0.36),
+    ];
+    const barrelGeo = registerGeo(new THREE.LatheGeometry(barrelProfile, 48));
+    barrelGeo.rotateX(Math.PI * 0.5);
+    const barrelMesh = new THREE.Mesh(barrelGeo, darkGraphiteMat);
+    lensGroup.add(barrelMesh);
+
+    // Rotating Geared Focus Scale Collar + 0.8 MOD Follow-Focus Gear Teeth
+    const focusRingGroup = new THREE.Group();
+    focusRingGroup.position.z = 0.29;
+    lensGroup.add(focusRingGroup);
+
+    const focusScaleSleeve = new THREE.Mesh(
+      registerGeo(new THREE.CylinderGeometry(0.242, 0.242, 0.16, 48, 1, true)),
+      lensScaleMat,
+    );
+    focusScaleSleeve.rotation.x = Math.PI * 0.5;
+    focusRingGroup.add(focusScaleSleeve);
+
+    // Machined Gear Ring Teeth (InstancedMesh)
+    const toothCount = 44;
+    const toothGeo = registerGeo(new THREE.BoxGeometry(0.012, 0.016, 0.036));
+    const teethInst = new THREE.InstancedMesh(toothGeo, brushedSteelMat, toothCount);
+    for (let i = 0; i < toothCount; i++) {
+      const a = (i / toothCount) * Math.PI * 2;
+      _scratchVecA.set(Math.cos(a) * 0.248, Math.sin(a) * 0.248, -0.055);
       _scratchQuat.setFromAxisAngle(_scratchVecB.set(0, 0, 1), a);
       _scratchMat4.compose(_scratchVecA, _scratchQuat, _scratchVecB.set(1, 1, 1));
-      studsInst.setMatrixAt(i, _scratchMat4);
+      teethInst.setMatrixAt(i, _scratchMat4);
     }
-    studsInst.instanceMatrix.needsUpdate = true;
-    sculptureRoot.add(studsInst);
+    teethInst.instanceMatrix.needsUpdate = true;
+    focusRingGroup.add(teethInst);
 
-    // 18 Swept Beveled Turbine Iris Blades radiating inward
-    const bladeShape = new THREE.Shape();
-    bladeShape.moveTo(0, -0.09);
-    bladeShape.lineTo(1.22, -0.14);
-    bladeShape.lineTo(1.36, 0.08);
-    bladeShape.lineTo(0.18, 0.24);
-    bladeShape.closePath();
+    // Machined Gold Cine Trim Ring
+    const cineGoldRing = new THREE.Mesh(
+      registerGeo(new THREE.TorusGeometry(0.246, 0.008, 10, 48)),
+      machinedBrassMat,
+    );
+    cineGoldRing.position.z = 0.42;
+    lensGroup.add(cineGoldRing);
 
-    const bladeGeo = registerGeo(
-      new THREE.ExtrudeGeometry(bladeShape, {
-        depth: 0.026,
+    // Deep Inner Optical Glass Element + 10-Blade Mechanical Diaphragm + Multi-Coated Front Convex Glass
+    const deepRearOptic = new THREE.Mesh(
+      registerGeo(new THREE.SphereGeometry(0.16, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.35)),
+      innerOpticMat,
+    );
+    deepRearOptic.rotation.x = Math.PI * 0.5;
+    deepRearOptic.position.z = 0.28;
+    lensGroup.add(deepRearOptic);
+
+    const irisBladeShape = new THREE.Shape();
+    irisBladeShape.moveTo(0, -0.018);
+    irisBladeShape.lineTo(0.14, -0.01);
+    irisBladeShape.lineTo(0.12, 0.088);
+    irisBladeShape.lineTo(-0.01, 0.068);
+    irisBladeShape.closePath();
+    const irisBladeGeo = registerGeo(
+      new THREE.ExtrudeGeometry(irisBladeShape, { depth: 0.004, bevelEnabled: false }),
+    );
+
+    const irisBlades: THREE.Mesh[] = [];
+    const irisGroup = new THREE.Group();
+    irisGroup.position.z = 0.44;
+    lensGroup.add(irisGroup);
+    for (let i = 0; i < 10; i++) {
+      const ang = (i / 10) * Math.PI * 2;
+      const mount = new THREE.Group();
+      mount.position.set(Math.cos(ang) * 0.165, Math.sin(ang) * 0.165, (i % 2) * 0.002);
+      mount.rotation.z = ang + Math.PI;
+      const blade = new THREE.Mesh(irisBladeGeo, matteMagnesiumMat);
+      mount.add(blade);
+      irisGroup.add(mount);
+      irisBlades.push(blade);
+    }
+
+    // Coated Anti-Reflective Front Optical Glass Dome (Zero FBO transmission cost)
+    const frontLensGlass = new THREE.Mesh(
+      registerGeo(new THREE.SphereGeometry(0.22, 40, 20, 0, Math.PI * 2, 0, Math.PI * 0.34)),
+      coatedOpticMat,
+    );
+    frontLensGlass.rotation.x = Math.PI * 0.5;
+    frontLensGlass.position.z = 0.41;
+    lensGroup.add(frontLensGlass);
+
+    // =========================================================================
+    // 5. STUDIO FOLLOW-FOCUS MECHANISM + CARBON-FIBER MATTE BOX & FRENCH FLAG
+    // =========================================================================
+    const followFocusGroup = new THREE.Group();
+    followFocusGroup.position.set(0.26, 0.02, 0.72);
+    cameraBodyGroup.add(followFocusGroup);
+
+    const ffArm = new THREE.Mesh(
+      registerGeo(new THREE.BoxGeometry(0.12, 0.06, 0.09)),
+      darkGraphiteMat,
+    );
+    ffArm.position.set(-0.04, -0.1, 0);
+    followFocusGroup.add(ffArm);
+
+    const ffWheelGroup = new THREE.Group();
+    ffWheelGroup.position.set(0.04, -0.08, 0);
+    followFocusGroup.add(ffWheelGroup);
+
+    const ffDrum = new THREE.Mesh(
+      registerGeo(new THREE.CylinderGeometry(0.065, 0.072, 0.055, 24)),
+      followWhiteDiscMat,
+    );
+    ffDrum.rotation.z = Math.PI * 0.5;
+    ffWheelGroup.add(ffDrum);
+
+    const ffKnob = new THREE.Mesh(
+      registerGeo(new THREE.CylinderGeometry(0.048, 0.048, 0.05, 20)),
+      matteMagnesiumMat,
+    );
+    ffKnob.rotation.z = Math.PI * 0.5;
+    ffKnob.position.x = 0.048;
+    ffWheelGroup.add(ffKnob);
+
+    // Wide Studio Carbon-Fiber Matte Box Mounted on Lens Front
+    const matteBoxGroup = new THREE.Group();
+    matteBoxGroup.position.set(0, 0.02, 1.12);
+    cameraBodyGroup.add(matteBoxGroup);
+
+    const mbFrameOuter = new THREE.Shape();
+    mbFrameOuter.moveTo(-0.34, -0.22);
+    mbFrameOuter.lineTo(0.34, -0.22);
+    mbFrameOuter.lineTo(0.38, 0.22);
+    mbFrameOuter.lineTo(-0.38, 0.22);
+    mbFrameOuter.closePath();
+
+    const mbHole = new THREE.Path();
+    mbHole.moveTo(-0.3, -0.18);
+    mbHole.lineTo(0.3, -0.18);
+    mbHole.lineTo(0.33, 0.18);
+    mbHole.lineTo(-0.33, 0.18);
+    mbHole.closePath();
+    mbFrameOuter.holes.push(mbHole);
+
+    const matteBoxGeo = registerGeo(
+      new THREE.ExtrudeGeometry(mbFrameOuter, {
+        depth: 0.18,
         bevelEnabled: true,
         bevelThickness: 0.01,
         bevelSize: 0.008,
         bevelSegments: 2,
       }),
     );
+    const matteBoxMesh = new THREE.Mesh(matteBoxGeo, carbonMatteMat);
+    matteBoxGroup.add(matteBoxMesh);
 
-    const bladeCount = 18;
-    const bladePivotGroups: THREE.Group[] = [];
-    for (let i = 0; i < bladeCount; i++) {
-      const angle = (i / bladeCount) * Math.PI * 2;
-      const mount = new THREE.Group();
-      mount.position.set(Math.cos(angle) * 1.9, Math.sin(angle) * 1.9, (i % 2 === 0 ? 1 : -1) * 0.018);
-      mount.rotation.z = angle + Math.PI;
-
-      const hinge = new THREE.Group();
-      const mesh = new THREE.Mesh(
-        bladeGeo,
-        i % 3 === 0 ? brushedGoldMat : gunmetalMat,
+    // Filter stage locking brass thumbscrews on top of matte box
+    [-0.14, 0.14].forEach((kx) => {
+      const thumb = new THREE.Mesh(
+        registerGeo(new THREE.CylinderGeometry(0.015, 0.015, 0.036, 12)),
+        machinedBrassMat,
       );
-      hinge.add(mesh);
-      mount.add(hinge);
-      sculptureRoot.add(mount);
-
-      bladePivotGroups.push(hinge);
-    }
-
-    // =========================================================================
-    // 3. COUNTER-PRECESSING GYROSCOPIC ARCS
-    // =========================================================================
-    const gyroRingA = new THREE.Group();
-    const arcGeoA = registerGeo(new THREE.TorusGeometry(1.56, 0.03, 12, 64, Math.PI * 0.78));
-    [-0.1, 1.0].forEach((rotOffset, idx) => {
-      const arc = new THREE.Mesh(arcGeoA, idx === 0 ? brushedGoldMat : obsidianMetalMat);
-      arc.rotation.z = rotOffset * Math.PI;
-      gyroRingA.add(arc);
+      thumb.position.set(kx, 0.24, 0.06);
+      matteBoxGroup.add(thumb);
     });
-    sculptureRoot.add(gyroRingA);
 
-    const gyroRingB = new THREE.Group();
-    const arcGeoB = registerGeo(new THREE.TorusGeometry(1.26, 0.022, 12, 64, Math.PI * 0.82));
-    [0.25, 1.25].forEach((rotOffset, idx) => {
-      const arc = new THREE.Mesh(arcGeoB, idx === 0 ? accentGlowMat : chromeAccentMat);
-      arc.rotation.z = rotOffset * Math.PI;
-      gyroRingB.add(arc);
-    });
-    sculptureRoot.add(gyroRingB);
+    // Articulated Top Carbon-Fiber French Flag Eyebrow
+    const frenchFlagPivot = new THREE.Group();
+    frenchFlagPivot.position.set(0, 0.22, 0.18);
+    matteBoxGroup.add(frenchFlagPivot);
 
-    // =========================================================================
-    // 4. HOVERING IRIDESCENT PRISM CORE + FRESNEL AURA SHELL
-    // =========================================================================
-    const coreGroup = new THREE.Group();
-    sculptureRoot.add(coreGroup);
-
-    const prismCore = new THREE.Mesh(
-      registerGeo(new THREE.OctahedronGeometry(0.56, 1)),
-      prismCrystalMat,
+    const frenchFlagPlate = new THREE.Mesh(
+      registerGeo(new THREE.BoxGeometry(0.76, 0.012, 0.22)),
+      carbonMatteMat,
     );
-    coreGroup.add(prismCore);
+    frenchFlagPlate.position.set(0, 0, 0.11);
+    frenchFlagPivot.add(frenchFlagPlate);
 
-    const innerSpark = new THREE.Mesh(
-      registerGeo(new THREE.OctahedronGeometry(0.24, 0)),
-      registerMat(new THREE.MeshBasicMaterial({ color: '#fff8e3' })),
-    );
-    coreGroup.add(innerSpark);
-
-    const auraUniforms = {
-      uColor: { value: _scratchColorA.set(safeAccent).clone() },
-      uTime: { value: 0 },
-      uBoost: { value: 1.0 },
-    };
-    const auraMat = registerMat(
-      new THREE.ShaderMaterial({
-        uniforms: auraUniforms,
-        transparent: true,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-        side: THREE.FrontSide,
-        vertexShader: /* glsl */ `
-          varying vec3 vNorm;
-          varying vec3 vView;
-          void main() {
-            vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
-            vNorm = normalize(normalMatrix * normal);
-            vView = normalize(-mvPos.xyz);
-            gl_Position = projectionMatrix * mvPos;
-          }
-        `,
-        fragmentShader: /* glsl */ `
-          uniform vec3 uColor;
-          uniform float uTime;
-          uniform float uBoost;
-          varying vec3 vNorm;
-          varying vec3 vView;
-          void main() {
-            float fresnel = pow(1.0 - max(0.0, dot(normalize(vNorm), normalize(vView))), 2.3);
-            float pulse = 0.84 + 0.16 * sin(uTime * 3.0);
-            gl_FragColor = vec4(uColor * 1.35 + vec3(0.28), fresnel * pulse * 0.72 * uBoost);
-          }
-        `,
-      }),
-    );
-    const auraSphere = new THREE.Mesh(
-      registerGeo(new THREE.SphereGeometry(0.76, 32, 24)),
-      auraMat,
-    );
-    coreGroup.add(auraSphere);
-
-    // =========================================================================
-    // 5. THREE SWEEPING LUMINOUS LIGHT-RIBBON HELICES (CatmullRomCurve3)
-    // =========================================================================
-    const ribbonUniforms = {
-      uColorA: { value: _scratchColorA.set(safeAccent).clone() },
-      uColorB: { value: _scratchColorB.set('#fff5d6').clone() },
-      uTime: { value: 0 },
-    };
-    const ribbonMat = registerMat(
-      new THREE.ShaderMaterial({
-        uniforms: ribbonUniforms,
-        transparent: true,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-        side: THREE.DoubleSide,
-        vertexShader: /* glsl */ `
-          varying vec2 vUv;
-          void main() {
-            vUv = uv;
-            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-          }
-        `,
-        fragmentShader: /* glsl */ `
-          uniform vec3 uColorA;
-          uniform vec3 uColorB;
-          uniform float uTime;
-          varying vec2 vUv;
-          void main() {
-            float endFade = smoothstep(0.0, 0.16, vUv.x) * smoothstep(1.0, 0.84, vUv.x);
-            float wave = pow(0.5 + 0.5 * sin(vUv.x * 16.0 - uTime * 3.8), 2.4);
-            vec3 col = mix(uColorA, uColorB, wave * 0.8);
-            gl_FragColor = vec4(col, endFade * (0.32 + 0.68 * wave));
-          }
-        `,
-      }),
-    );
-
-    const ribbonsGroup = new THREE.Group();
-    sculptureRoot.add(ribbonsGroup);
-
-    for (let r = 0; r < 3; r++) {
-      const baseAngle = (r / 3) * Math.PI * 2;
-      const pts: THREE.Vector3[] = [];
-      for (let s = 0; s <= 32; s++) {
-        const u = s / 32;
-        const theta = baseAngle + u * Math.PI * 2.15;
-        const rad = 1.18 + Math.sin(u * Math.PI) * 1.15;
-        const zOff = (u - 0.5) * 3.4;
-        pts.push(new THREE.Vector3(Math.cos(theta) * rad, Math.sin(theta) * rad, zOff));
-      }
-      const curve = new THREE.CatmullRomCurve3(pts);
-      const tubeGeo = registerGeo(new THREE.TubeGeometry(curve, 84, 0.022, 8, false));
-      ribbonsGroup.add(new THREE.Mesh(tubeGeo, ribbonMat));
-    }
-
-    // =========================================================================
-    // 6. VOLUMETRIC PORTAL LIGHT CONE + 240 BOKEH DUST MOTES
-    // =========================================================================
-    const beamUniforms = {
-      uColor: { value: _scratchColorA.set(safeAccent).clone() },
-      uTime: { value: 0 },
-      uOpen: { value: 0.25 },
-    };
-    const beamMat = registerMat(
-      new THREE.ShaderMaterial({
-        uniforms: beamUniforms,
-        transparent: true,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-        side: THREE.DoubleSide,
-        vertexShader: /* glsl */ `
-          varying vec2 vUv;
-          varying vec3 vNormalView;
-          varying vec3 vViewDir;
-          void main() {
-            vUv = uv;
-            vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
-            vNormalView = normalize(normalMatrix * normal);
-            vViewDir = normalize(-mvPos.xyz);
-            gl_Position = projectionMatrix * mvPos;
-          }
-        `,
-        fragmentShader: /* glsl */ `
-          uniform vec3 uColor;
-          uniform float uTime;
-          uniform float uOpen;
-          varying vec2 vUv;
-          varying vec3 vNormalView;
-          varying vec3 vViewDir;
-          void main() {
-            float axial = smoothstep(0.0, 0.16, vUv.y) * pow(1.0 - vUv.y, 1.65);
-            float fresnel = pow(abs(dot(normalize(vNormalView), normalize(vViewDir))), 1.5);
-            float shimmer = 0.88 + 0.12 * sin(vUv.x * 18.85 + uTime * 1.9);
-            float alpha = axial * fresnel * shimmer * (0.08 + 0.28 * uOpen);
-            gl_FragColor = vec4(uColor * 1.25 + vec3(0.18), alpha);
-          }
-        `,
-      }),
-    );
-
-    const beamGeo = registerGeo(new THREE.CylinderGeometry(0.75, 2.55, 7.2, 40, 1, true));
-    const beamUv = beamGeo.attributes.uv as THREE.BufferAttribute;
-    for (let i = 0; i < beamUv.count; i++) {
-      beamUv.setY(i, 1 - beamUv.getY(i));
-    }
-    beamGeo.rotateX(Math.PI * 0.5);
-    const beamMesh = new THREE.Mesh(beamGeo, beamMat);
-    beamMesh.position.z = 3.25;
-    sculptureRoot.add(beamMesh);
-
-    const moteCount = isSoftwareGl ? 90 : 240;
-    const motePositions = new Float32Array(moteCount * 3);
-    const moteSeeds = new Float32Array(moteCount * 3);
-    for (let i = 0; i < moteCount; i++) {
-      const z = -2.0 + Math.random() * 7.8;
-      const spread = 1.2 + Math.random() * 3.4;
-      const theta = Math.random() * Math.PI * 2;
-      motePositions[i * 3] = Math.cos(theta) * spread;
-      motePositions[i * 3 + 1] = 0.15 + Math.sin(theta) * spread * 0.72;
-      motePositions[i * 3 + 2] = z;
-
-      moteSeeds[i * 3] = Math.random() * 100;
-      moteSeeds[i * 3 + 1] = 0.35 + Math.random() * 0.65;
-      moteSeeds[i * 3 + 2] = motePositions[i * 3 + 1];
-    }
-    const moteGeo = registerGeo(new THREE.BufferGeometry());
-    moteGeo.setAttribute('position', new THREE.BufferAttribute(motePositions, 3));
-
-    const moteMat = registerMat(
-      new THREE.PointsMaterial({
-        map: bokehTex,
-        color: '#ffeac0',
-        size: 0.085,
-        transparent: true,
-        opacity: 0.62,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-        sizeAttenuation: true,
-      }),
-    );
-    const motesPoints = new THREE.Points(moteGeo, moteMat);
-    scene.add(motesPoints);
-
-    // Subtle responsive pointer parallax
+    // Subtle pointer parallax
     let pointerX = 0;
     let pointerY = 0;
     const handlePointerMove = (e: PointerEvent) => {
@@ -726,25 +1021,24 @@ export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
     });
     resizeObserver.observe(container);
 
-    // Pre-compile initial shader state cleanly once before animation begins
+    // Pre-compile shaders cleanly once on init
     renderer.compile(scene, camera);
 
-    // Animation State & Clamped Accumulated Timeline (Immune to frame-1 compile jumps!)
     let rafId = 0;
     let disposed = false;
     let fadeTimer = 0;
     let prevNow = performance.now();
     let animTime = 0;
     let showcaseSec = 0;
-    let portalProgress = 0;
+    let revealProgress = 0;
 
-    let smoothCamX = -2.55;
-    let smoothCamY = -0.58;
-    let smoothCamZ = 5.45;
-    let smoothLookX = 0.15;
-    let smoothLookY = 0.08;
-    let smoothRoll = 0.0;
-    let smoothFov = 42;
+    let smoothCamX = -1.55;
+    let smoothCamY = 0.08;
+    let smoothCamZ = 2.38;
+    let smoothLookX = 0.0;
+    let smoothLookY = 0.06;
+    let smoothLookZ = 0.65;
+    let smoothFov = 36;
 
     const triggerExit = () => {
       if (completionTriggeredRef.current || disposed) return;
@@ -760,7 +1054,6 @@ export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
     const tick = (now: number) => {
       if (disposed) return;
 
-      // Clamp delta strictly to <= 22ms so any initial shader compile never causes a visible jump
       const rawDt = Math.max(0.001, (now - prevNow) / 1000);
       prevNow = now;
       const dt = Math.min(0.022, rawDt);
@@ -768,116 +1061,97 @@ export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
       animTime += dt;
       const ready = sceneReadyRef.current;
 
-      // Pace normalized timeline: smoothly glides toward 0.84 while waiting, then finishes portal dive
       const timeCap = ready ? 1.0 : 0.84;
       showcaseSec += dt * (ready ? 1.0 : 0.72);
       const targetProgress = Math.min(timeCap, showcaseSec / MIN_SHOWCASE_SEC);
-      portalProgress = THREE.MathUtils.damp(portalProgress, targetProgress, ready ? 5.8 : 3.6, dt);
-      if (ready && targetProgress >= 0.995 && portalProgress > 0.98) {
-        portalProgress = 1.0;
+      revealProgress = THREE.MathUtils.damp(revealProgress, targetProgress, ready ? 5.6 : 3.6, dt);
+      if (ready && targetProgress >= 0.995 && revealProgress > 0.98) {
+        revealProgress = 1.0;
       }
 
       if (!prefersReducedMotion) {
-        // Gentle harmonic turbine wave + expanding portal iris bloom
-        const openEase = easeInOutCubic((portalProgress - 0.12) / 0.82);
-        for (let i = 0; i < bladeCount; i++) {
-          const wave = Math.sin(animTime * 2.1 - (i / bladeCount) * Math.PI * 2) * 0.045;
-          const baseTilt = THREE.MathUtils.lerp(0.28, 1.38, openEase);
-          bladePivotGroups[i].rotation.z = baseTilt + wave * (1 - openEase * 0.75);
+        const mechT = easeInOutCubic(revealProgress);
+
+        // 1. Real fluid-head horizontal pan & subtle operator tilt settling level
+        fluidPanGroup.rotation.y = THREE.MathUtils.lerp(0.24, -0.06, mechT);
+        tiltPivotGroup.rotation.x = THREE.MathUtils.lerp(0.05, -0.015, mechT);
+
+        // 2. Follow-focus handwheel & geared prime focus barrel turning in mechanical sync
+        const focusTurn = Math.sin(mechT * Math.PI * 0.92) * 1.15;
+        focusRingGroup.rotation.z = focusTurn;
+        ffWheelGroup.rotation.x = -focusTurn * 1.6;
+
+        // 3. Internal 10-blade optical diaphragm breathing open cleanly
+        const irisOpen = easeInOutCubic((revealProgress - 0.1) / 0.75);
+        const bladeTilt = THREE.MathUtils.lerp(0.26, 0.84, irisOpen);
+        for (let b = 0; b < irisBlades.length; b++) {
+          irisBlades[b].rotation.z = bladeTilt;
         }
 
-        // Smooth continuous counter-rotation of outer ring + gyroscopic arcs
-        sculptureRoot.rotation.z = animTime * 0.08;
-        gyroRingA.rotation.x = Math.sin(animTime * 0.55) * 0.34 * (1 - openEase * 0.85);
-        gyroRingA.rotation.y = animTime * 0.42;
-        gyroRingB.rotation.x = Math.cos(animTime * 0.48) * 0.42 * (1 - openEase * 0.85);
-        gyroRingB.rotation.y = -animTime * 0.58;
+        // 4. Matte box top French flag lowering smoothly into shooting brow angle
+        frenchFlagPivot.rotation.x = THREE.MathUtils.lerp(0.65, 0.24, easeOutQuart(revealProgress));
 
-        // Prism diamond hovers & rotates smoothly, parting gracefully right before camera passes through
-        const diveT = easeInOutCubic((portalProgress - 0.74) / 0.26);
-        coreGroup.rotation.y = animTime * 0.75;
-        coreGroup.rotation.x = Math.sin(animTime * 0.9) * 0.22;
-        const prismScale = THREE.MathUtils.lerp(1.0, 0.08, diveT);
-        coreGroup.scale.setScalar(prismScale);
-        coreGroup.position.y = Math.sin(animTime * 1.4) * 0.07 + diveT * 0.45;
+        // 5. Overhead studio softbox key light gliding across the billet metal chamfers
+        const keyAngle = THREE.MathUtils.lerp(-0.65, 0.72, mechT);
+        keySweepLight.position.set(Math.sin(keyAngle) * 4.8, 4.4, Math.cos(keyAngle) * 4.2);
 
-        // Flowing golden ribbon helices rotate slowly in depth
-        ribbonsGroup.rotation.z = -animTime * 0.28;
+        // 6. Authentic Film Commercial Product Camera Arc:
+        // Low front-left lens close-up -> right 3/4 body & follow-focus sweep -> hero lens push-in
+        const arcPhase = easeInOutCubic(Math.min(1, revealProgress / 0.88));
+        const pushPhase = easeInOutCubic((revealProgress - 0.74) / 0.26);
 
-        // Shader uniforms & core luminescence
-        ribbonUniforms.uTime.value = animTime;
-        auraUniforms.uTime.value = animTime;
-        auraUniforms.uBoost.value = 0.8 + openEase * 0.65;
-        beamUniforms.uTime.value = animTime;
-        beamUniforms.uOpen.value = 0.25 + openEase * 0.85;
-        coreLight.intensity = 3.2 + openEase * 3.4;
-
-        // Floating bokeh dust shimmer
-        const posAttr = moteGeo.attributes.position as THREE.BufferAttribute;
-        for (let i = 0; i < moteCount; i++) {
-          const seed = moteSeeds[i * 3];
-          const spd = moteSeeds[i * 3 + 1];
-          const baseY = moteSeeds[i * 3 + 2];
-          posAttr.setY(i, baseY + Math.sin(animTime * spd + seed) * 0.09);
-        }
-        posAttr.needsUpdate = true;
-
-        // =====================================================================
-        // SWEEPING LOW-ANGLE CRANE ARC -> PORTAL PUSH-THROUGH CAMERA
-        // =====================================================================
-        const sweepT = easeOutQuart(Math.min(1, portalProgress / 0.85));
-        const orbitAngle = THREE.MathUtils.lerp(-0.48, 0.0, sweepT);
-        const orbitRadius = THREE.MathUtils.lerp(6.0, 3.85, sweepT);
-
-        // Arc crests softly mid-glide then glides straight through center aperture z = -1.1
-        const craneArcY =
-          Math.sin(sweepT * Math.PI) * 0.68 +
-          THREE.MathUtils.lerp(-0.62, 0.16, sweepT);
-
-        const targetX =
-          Math.sin(orbitAngle) * orbitRadius +
-          pointerX * 0.24 * (1 - diveT);
-        const targetY =
-          craneArcY - pointerY * 0.16 * (1 - diveT);
-        const targetZ = THREE.MathUtils.lerp(
-          Math.cos(orbitAngle) * orbitRadius,
-          -1.15,
-          diveT,
+        const orbitTheta = THREE.MathUtils.lerp(-0.62, 0.78, arcPhase);
+        const finalTheta = THREE.MathUtils.lerp(orbitTheta, 0.08, pushPhase);
+        const radius = THREE.MathUtils.lerp(
+          THREE.MathUtils.lerp(2.75, 2.95, Math.sin(arcPhase * Math.PI)),
+          1.45,
+          pushPhase,
         );
 
-        smoothCamX = THREE.MathUtils.damp(smoothCamX, targetX, 6.2, dt);
-        smoothCamY = THREE.MathUtils.damp(smoothCamY, targetY, 6.2, dt);
-        smoothCamZ = THREE.MathUtils.damp(smoothCamZ, targetZ, 6.2, dt);
+        const targetCamX =
+          Math.sin(finalTheta) * radius + pointerX * 0.16 * (1 - pushPhase);
+        const targetCamY =
+          THREE.MathUtils.lerp(0.06, 0.42, Math.sin(arcPhase * Math.PI)) * (1 - pushPhase) +
+          THREE.MathUtils.lerp(0.06, 0.03, pushPhase) -
+          pointerY * 0.1 * (1 - pushPhase);
+        const targetCamZ =
+          0.35 + Math.cos(finalTheta) * radius + pointerX * 0.08 * (1 - pushPhase);
+
+        smoothCamX = THREE.MathUtils.damp(smoothCamX, targetCamX, 5.8, dt);
+        smoothCamY = THREE.MathUtils.damp(smoothCamY, targetCamY, 5.8, dt);
+        smoothCamZ = THREE.MathUtils.damp(smoothCamZ, targetCamZ, 5.8, dt);
 
         camera.position.set(smoothCamX, smoothCamY, smoothCamZ);
 
-        // Subtle banked cinema roll during arc sweep, leveling smoothly to 0 on entry
-        const targetRoll = Math.sin(sweepT * Math.PI) * -0.055 * (1 - diveT);
-        smoothRoll = THREE.MathUtils.damp(smoothRoll, targetRoll, 5.5, dt);
+        // Gaze smoothly shifts from front lens collar -> camera chassis -> center of prime lens glass
+        const tLookX = THREE.MathUtils.lerp(0.02, 0.0, pushPhase);
+        const tLookY = THREE.MathUtils.lerp(0.06, -0.02, pushPhase);
+        const tLookZ = THREE.MathUtils.lerp(
+          THREE.MathUtils.lerp(0.68, 0.18, Math.sin(arcPhase * Math.PI)),
+          0.92,
+          pushPhase,
+        );
 
-        const targetLookX = THREE.MathUtils.lerp(0.14, 0, sweepT);
-        const targetLookY = THREE.MathUtils.lerp(0.08, 0.16, sweepT);
-        smoothLookX = THREE.MathUtils.damp(smoothLookX, targetLookX, 6.0, dt);
-        smoothLookY = THREE.MathUtils.damp(smoothLookY, targetLookY, 6.0, dt);
+        smoothLookX = THREE.MathUtils.damp(smoothLookX, tLookX, 6.2, dt);
+        smoothLookY = THREE.MathUtils.damp(smoothLookY, tLookY, 6.2, dt);
+        smoothLookZ = THREE.MathUtils.damp(smoothLookZ, tLookZ, 6.2, dt);
+        camera.lookAt(smoothLookX, smoothLookY, smoothLookZ);
 
-        camera.lookAt(smoothLookX, smoothLookY, THREE.MathUtils.lerp(0, -3.5, diveT));
-        camera.rotateZ(smoothRoll);
-
-        // Dynamic cinema lens FOV breath: 42° wide hero -> 55° portal push-through
-        const targetFov = THREE.MathUtils.lerp(42, 55, easeInOutCubic(portalProgress));
+        // Cinema lens focal breath (36mm portrait -> 42mm push-in)
+        const targetFov = THREE.MathUtils.lerp(36, 44, pushPhase);
         if (Math.abs(targetFov - smoothFov) > 0.02) {
           smoothFov = THREE.MathUtils.damp(smoothFov, targetFov, 5.5, dt);
           camera.fov = smoothFov;
           camera.updateProjectionMatrix();
         }
       } else {
-        camera.position.set(0, 0.12, 4.9);
-        camera.lookAt(0, 0.16, 0);
+        camera.position.set(1.9, 0.28, 2.55);
+        camera.lookAt(0, 0.02, 0.35);
       }
 
       renderer.render(scene, camera);
 
-      if (ready && (portalProgress >= 0.996 || (prefersReducedMotion && animTime > 0.6))) {
+      if (ready && (revealProgress >= 0.996 || (prefersReducedMotion && animTime > 0.6))) {
         triggerExit();
         return;
       }
@@ -917,20 +1191,20 @@ export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
 
   return (
     <div
-      className={`fixed inset-0 z-40 overflow-hidden bg-[#040509] text-[#F4F1EA] transition-opacity duration-500 ${
+      className={`fixed inset-0 z-40 overflow-hidden bg-[#06070a] text-[#F4F1EA] transition-opacity duration-500 ${
         isFadingOut ? 'pointer-events-none opacity-0' : 'opacity-100'
       }`}
       aria-live="polite"
     >
-      {/* 3D WebGL Aperture Showcase Stage */}
+      {/* 3D WebGL Realistic Cinema Camera Studio Stage */}
       <div ref={mountRef} className="absolute inset-0 h-full w-full" />
 
-      {/* Subtle Bottom Vignette for Clean Legibility (Zero Backdrop-Blur) */}
+      {/* Subtle Soft Cyclorama Edge Vignette */}
       <div
         className="pointer-events-none absolute inset-0"
         style={{
           background:
-            'radial-gradient(circle at 50% 45%, rgba(4,5,9,0) 40%, rgba(4,5,9,0.72) 100%)',
+            'radial-gradient(circle at 50% 48%, rgba(6,7,10,0) 44%, rgba(6,7,10,0.74) 100%)',
         }}
       />
 
