@@ -172,6 +172,32 @@ function createContactShadowTexture(): THREE.CanvasTexture {
   return tex;
 }
 
+/** Fast 128x64 diagonal black-and-white cinema clapper stick stripe texture. */
+function createClapperStripeTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 64;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.fillStyle = '#111216';
+    ctx.fillRect(0, 0, 128, 64);
+    ctx.fillStyle = '#ece9e1';
+    for (let x = -64; x < 160; x += 32) {
+      ctx.beginPath();
+      ctx.moveTo(x, 64);
+      ctx.lineTo(x + 16, 64);
+      ctx.lineTo(x + 42, 0);
+      ctx.lineTo(x + 26, 0);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
 export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
   theaterName,
   accentColor,
@@ -268,8 +294,8 @@ export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
     scene.background = new THREE.Color('#06070a');
     scene.fog = new THREE.FogExp2('#06070a', 0.068);
 
-    const camera = new THREE.PerspectiveCamera(36, width / height, 0.1, 55);
-    camera.position.set(-1.55, 0.08, 2.38);
+    const camera = new THREE.PerspectiveCamera(38, width / height, 0.1, 55);
+    camera.position.set(-1.72, 0.06, 2.55);
 
     const envTex = registerTex(createStudioCycloramaEnv());
     scene.environment = envTex;
@@ -278,6 +304,7 @@ export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
     const lensScaleTex = registerTex(createLensScaleTexture());
     const bodyOledTex = registerTex(createCameraBodyOledTexture());
     const shadowTex = registerTex(createContactShadowTexture());
+    const clapperStripeTex = registerTex(createClapperStripeTexture());
 
     // Mobile-optimized MeshStandardMaterials (instant shader compile across Adreno/Mali/Apple)
     const matteMagnesiumMat = registerMat(
@@ -304,6 +331,14 @@ export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
       }),
     );
 
+    const aluminumCanisterMat = registerMat(
+      new THREE.MeshStandardMaterial({
+        color: '#b4bcc8',
+        metalness: 0.88,
+        roughness: 0.28,
+      }),
+    );
+
     const machinedBrassMat = registerMat(
       new THREE.MeshStandardMaterial({
         color: '#caa54b',
@@ -325,6 +360,23 @@ export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
         color: '#0c0d11',
         metalness: 0.08,
         roughness: 0.86,
+      }),
+    );
+
+    const clapperStripeMat = registerMat(
+      new THREE.MeshStandardMaterial({
+        map: clapperStripeTex,
+        roughness: 0.48,
+        metalness: 0.05,
+      }),
+    );
+
+    const fresnelBulbMat = registerMat(
+      new THREE.MeshStandardMaterial({
+        color: '#ffd99e',
+        emissive: '#ffb85c',
+        emissiveIntensity: 1.5,
+        roughness: 0.25,
       }),
     );
 
@@ -426,7 +478,7 @@ export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
     scene.add(studioFloor);
 
     const contactShadow = new THREE.Mesh(
-      registerGeo(new THREE.PlaneGeometry(3.2, 3.2)),
+      registerGeo(new THREE.PlaneGeometry(3.6, 4.2)),
       registerMat(
         new THREE.MeshBasicMaterial({
           map: shadowTex,
@@ -440,35 +492,86 @@ export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
     contactShadow.position.y = stageY + 0.005;
     scene.add(contactShadow);
 
-    // 2. Mitchell Studio Pedestal & Fluid-Head Pan/Tilt Base
-    const tripodPedestal = new THREE.Group();
-    tripodPedestal.position.y = stageY;
-    scene.add(tripodPedestal);
+    // 2. Heavy-Duty Steel Cinema Dolly Track + Rolling 4-Wheel Dolly Car & Fluid Head
+    const dollyTrackGroup = new THREE.Group();
+    dollyTrackGroup.position.y = stageY;
+    scene.add(dollyTrackGroup);
 
-    const basePlate = new THREE.Mesh(
-      registerGeo(new THREE.CylinderGeometry(0.56, 0.64, 0.08, 24)),
+    const railGeo = registerGeo(new THREE.CylinderGeometry(0.026, 0.026, 4.8, 12));
+    [-0.52, 0.52].forEach((rx) => {
+      const rail = new THREE.Mesh(railGeo, brushedSteelMat);
+      rail.rotation.x = Math.PI * 0.5;
+      rail.position.set(rx, 0.045, 0);
+      dollyTrackGroup.add(rail);
+    });
+
+    const tieGeo = registerGeo(new THREE.BoxGeometry(1.24, 0.025, 0.08));
+    const tieInst = new THREE.InstancedMesh(tieGeo, darkGraphiteMat, 9);
+    for (let t = 0; t < 9; t++) {
+      _scratchMat4.makeTranslation(0, 0.012, -2.0 + t * 0.5);
+      tieInst.setMatrixAt(t, _scratchMat4);
+    }
+    tieInst.instanceMatrix.needsUpdate = true;
+    dollyTrackGroup.add(tieInst);
+
+    // Rolling 4-Wheel Cinema Dolly Chassis carrying Pedestal & Camera Rig
+    const dollyCarGroup = new THREE.Group();
+    dollyCarGroup.position.set(0, stageY + 0.06, -0.18);
+    scene.add(dollyCarGroup);
+
+    const dollyDeck = new THREE.Mesh(
+      registerGeo(new THREE.BoxGeometry(1.16, 0.065, 1.05)),
       matteMagnesiumMat,
     );
-    basePlate.position.y = 0.04;
-    tripodPedestal.add(basePlate);
+    dollyDeck.position.y = 0.08;
+    dollyCarGroup.add(dollyDeck);
 
-    const riserCol = new THREE.Mesh(
-      registerGeo(new THREE.CylinderGeometry(0.18, 0.24, 0.48, 20)),
+    const dollyTrimDeck = new THREE.Mesh(
+      registerGeo(new THREE.BoxGeometry(0.92, 0.025, 0.86)),
       darkGraphiteMat,
     );
-    riserCol.position.y = 0.31;
-    tripodPedestal.add(riserCol);
+    dollyTrimDeck.position.y = 0.125;
+    dollyCarGroup.add(dollyTrimDeck);
+
+    const dollyWheels: THREE.Mesh[] = [];
+    const wheelGeo = registerGeo(new THREE.CylinderGeometry(0.062, 0.062, 0.055, 16));
+    [
+      [-0.52, -0.36],
+      [0.52, -0.36],
+      [-0.52, 0.36],
+      [0.52, 0.36],
+    ].forEach(([wx, wz]) => {
+      const w = new THREE.Mesh(wheelGeo, rubberGripMat);
+      w.rotation.z = Math.PI * 0.5;
+      w.position.set(wx, 0.032, wz);
+      dollyCarGroup.add(w);
+      dollyWheels.push(w);
+    });
+
+    const basePlate = new THREE.Mesh(
+      registerGeo(new THREE.CylinderGeometry(0.32, 0.38, 0.06, 20)),
+      matteMagnesiumMat,
+    );
+    basePlate.position.y = 0.16;
+    dollyCarGroup.add(basePlate);
+
+    const riserCol = new THREE.Mesh(
+      registerGeo(new THREE.CylinderGeometry(0.16, 0.21, 0.38, 18)),
+      darkGraphiteMat,
+    );
+    riserCol.position.y = 0.38;
+    dollyCarGroup.add(riserCol);
 
     const fluidBowl = new THREE.Mesh(
-      registerGeo(new THREE.CylinderGeometry(0.24, 0.19, 0.14, 20)),
+      registerGeo(new THREE.CylinderGeometry(0.22, 0.17, 0.12, 18)),
       matteMagnesiumMat,
     );
     fluidBowl.position.y = 0.6;
-    tripodPedestal.add(fluidBowl);
+    dollyCarGroup.add(fluidBowl);
 
     const fluidPanGroup = new THREE.Group();
-    fluidPanGroup.position.set(0, stageY + 0.72, 0);
-    scene.add(fluidPanGroup);
+    fluidPanGroup.position.set(0, 0.72, 0);
+    dollyCarGroup.add(fluidPanGroup);
 
     const headBlock = new THREE.Mesh(
       registerGeo(new THREE.BoxGeometry(0.38, 0.22, 0.42)),
@@ -900,6 +1003,161 @@ export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
     frenchFlagPlate.position.set(0, 0, 0.11);
     frenchFlagPivot.add(frenchFlagPlate);
 
+    // =========================================================================
+    // 6. REAL FILMMAKING STUDIO PROPS (CLAPPER SLATE, BOOM MIC, FILM CANISTERS, FRESNEL LAMP)
+    // =========================================================================
+    // A. Director's / AC Hinged Clapperboard Slate beside front-left track
+    const clapperGroup = new THREE.Group();
+    clapperGroup.position.set(-1.05, stageY + 0.26, 0.96);
+    clapperGroup.rotation.set(-0.22, 0.48, 0.03);
+    scene.add(clapperGroup);
+
+    // Equipment Apple-Box Stand Supporting Slate
+    const appleBox = new THREE.Mesh(
+      registerGeo(new THREE.BoxGeometry(0.46, 0.22, 0.3)),
+      carbonMatteMat,
+    );
+    appleBox.position.set(-1.05, stageY + 0.11, 0.96);
+    appleBox.rotation.y = 0.48;
+    scene.add(appleBox);
+
+    const slateBoard = new THREE.Mesh(
+      registerGeo(new THREE.BoxGeometry(0.38, 0.26, 0.018)),
+      matteMagnesiumMat,
+    );
+    clapperGroup.add(slateBoard);
+
+    // Subtle matte white film-slate divider rules on board front face
+    [0.055, -0.015, -0.075].forEach((ly) => {
+      const rule = new THREE.Mesh(
+        registerGeo(new THREE.BoxGeometry(0.33, 0.006, 0.02)),
+        followWhiteDiscMat,
+      );
+      rule.position.y = ly;
+      clapperGroup.add(rule);
+    });
+
+    // Lower stationary striped clapper stick
+    const clapStickLower = new THREE.Mesh(
+      registerGeo(new THREE.BoxGeometry(0.38, 0.036, 0.022)),
+      clapperStripeMat,
+    );
+    clapStickLower.position.y = 0.148;
+    clapperGroup.add(clapStickLower);
+
+    // Hinged upper clapper stick (snaps shut in animation)
+    const clapStickPivot = new THREE.Group();
+    clapStickPivot.position.set(-0.185, 0.168, 0);
+    clapperGroup.add(clapStickPivot);
+
+    const clapStickUpper = new THREE.Mesh(
+      registerGeo(new THREE.BoxGeometry(0.38, 0.036, 0.022)),
+      clapperStripeMat,
+    );
+    clapStickUpper.position.set(0.185, 0.018, 0);
+    clapStickPivot.add(clapStickUpper);
+
+    // B. Brushed Aluminum 65mm/70mm Film Canisters & Lens Case (rear-left)
+    const propClusterLeft = new THREE.Group();
+    propClusterLeft.position.set(-1.26, stageY, -0.62);
+    scene.add(propClusterLeft);
+
+    const flightCase = new THREE.Mesh(
+      registerGeo(new THREE.BoxGeometry(0.56, 0.34, 0.42)),
+      carbonMatteMat,
+    );
+    flightCase.position.set(0, 0.17, 0);
+    flightCase.rotation.y = 0.28;
+    propClusterLeft.add(flightCase);
+
+    const canisterGeo = registerGeo(new THREE.CylinderGeometry(0.21, 0.21, 0.065, 20));
+    [0, 1, 2].forEach((ci) => {
+      const can = new THREE.Mesh(canisterGeo, aluminumCanisterMat);
+      can.position.set(0.06 + (ci % 2) * 0.015, 0.375 + ci * 0.067, -0.02);
+      propClusterLeft.add(can);
+    });
+
+    // C. Studio C-Stand & Overhead Boom Shotgun Microphone
+    const boomStandGroup = new THREE.Group();
+    boomStandGroup.position.set(-1.42, stageY, -0.25);
+    scene.add(boomStandGroup);
+
+    const standPole = new THREE.Mesh(
+      registerGeo(new THREE.CylinderGeometry(0.022, 0.028, 2.35, 10)),
+      brushedSteelMat,
+    );
+    standPole.position.y = 1.18;
+    boomStandGroup.add(standPole);
+
+    const boomArmGroup = new THREE.Group();
+    boomArmGroup.position.set(0, 2.28, 0);
+    boomArmGroup.rotation.set(0.12, 0.38, -0.24);
+    boomStandGroup.add(boomArmGroup);
+
+    const boomPole = new THREE.Mesh(
+      registerGeo(new THREE.CylinderGeometry(0.014, 0.016, 1.55, 10)),
+      carbonMatteMat,
+    );
+    boomPole.rotation.z = Math.PI * 0.5;
+    boomPole.position.x = 0.65;
+    boomArmGroup.add(boomPole);
+
+    const boomMicBlimp = new THREE.Mesh(
+      registerGeo(new THREE.CylinderGeometry(0.048, 0.044, 0.34, 12)),
+      rubberGripMat,
+    );
+    boomMicBlimp.rotation.z = Math.PI * 0.5;
+    boomMicBlimp.position.set(1.42, -0.07, 0);
+    boomArmGroup.add(boomMicBlimp);
+
+    // D. Studio Fresnel Cinema Lamp + 4-Leaf Barn Doors (rear-right background)
+    const fresnelGroup = new THREE.Group();
+    fresnelGroup.position.set(1.62, stageY, -1.28);
+    fresnelGroup.rotation.y = -0.78;
+    scene.add(fresnelGroup);
+
+    const lampStand = new THREE.Mesh(
+      registerGeo(new THREE.CylinderGeometry(0.022, 0.03, 1.95, 10)),
+      darkGraphiteMat,
+    );
+    lampStand.position.y = 0.98;
+    fresnelGroup.add(lampStand);
+
+    const lampHead = new THREE.Group();
+    lampHead.position.set(0, 1.92, 0);
+    lampHead.rotation.x = 0.32;
+    fresnelGroup.add(lampHead);
+
+    const lampCan = new THREE.Mesh(
+      registerGeo(new THREE.CylinderGeometry(0.14, 0.15, 0.28, 16)),
+      matteMagnesiumMat,
+    );
+    lampCan.rotation.x = Math.PI * 0.5;
+    lampHead.add(lampCan);
+
+    const lampGlowDisc = new THREE.Mesh(
+      registerGeo(new THREE.CircleGeometry(0.115, 16)),
+      fresnelBulbMat,
+    );
+    lampGlowDisc.position.z = 0.145;
+    lampHead.add(lampGlowDisc);
+
+    // 4-Leaf Barn Doors on Lamp Front
+    [
+      [0, 0.14, 0.24, 0.14, -0.45, 0],
+      [0, -0.14, 0.24, 0.14, 0.45, 0],
+      [-0.14, 0, 0.14, 0.24, 0, -0.45],
+      [0.14, 0, 0.14, 0.24, 0, 0.45],
+    ].forEach(([bx, by, bw, bh, rx, ry]) => {
+      const door = new THREE.Mesh(
+        registerGeo(new THREE.BoxGeometry(bw, bh, 0.01)),
+        carbonMatteMat,
+      );
+      door.position.set(bx, by, 0.2);
+      door.rotation.set(rx, ry, 0);
+      lampHead.add(door);
+    });
+
     let pointerX = 0;
     let pointerY = 0;
     const handlePointerMove = (e: PointerEvent) => {
@@ -931,13 +1189,13 @@ export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
     let showcaseSec = 0;
     let revealProgress = 0;
 
-    let smoothCamX = -1.55;
-    let smoothCamY = 0.08;
-    let smoothCamZ = 2.38;
-    let smoothLookX = 0.0;
-    let smoothLookY = 0.06;
-    let smoothLookZ = 0.65;
-    let smoothFov = 36;
+    let smoothCamX = -1.72;
+    let smoothCamY = 0.06;
+    let smoothCamZ = 2.55;
+    let smoothLookX = -0.1;
+    let smoothLookY = 0.02;
+    let smoothLookZ = 0.58;
+    let smoothFov = 38;
 
     const triggerExit = () => {
       if (completionTriggeredRef.current || disposed) return;
@@ -971,6 +1229,18 @@ export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
       if (!prefersReducedMotion) {
         const mechT = easeInOutCubic(revealProgress);
 
+        // Dolly car glides smoothly forward along the steel rails with spinning wheels
+        const dollyTravel = THREE.MathUtils.lerp(-0.22, 0.16, mechT);
+        dollyCarGroup.position.z = dollyTravel;
+        const wheelSpin = dollyTravel / 0.062;
+        for (let w = 0; w < dollyWheels.length; w++) {
+          dollyWheels[w].rotation.x = wheelSpin;
+        }
+
+        // Director's Clapperboard stick snaps briskly closed early in the take
+        const clapT = easeOutQuart(Math.min(1, revealProgress / 0.28));
+        clapStickPivot.rotation.z = THREE.MathUtils.lerp(0.46, 0.0, clapT);
+
         fluidPanGroup.rotation.y = THREE.MathUtils.lerp(0.24, -0.06, mechT);
         tiltPivotGroup.rotation.x = THREE.MathUtils.lerp(0.05, -0.015, mechT);
 
@@ -992,10 +1262,10 @@ export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
         const arcPhase = easeInOutCubic(Math.min(1, revealProgress / 0.88));
         const pushPhase = easeInOutCubic((revealProgress - 0.72) / 0.28);
 
-        const orbitTheta = THREE.MathUtils.lerp(-0.62, 0.78, arcPhase);
-        const finalTheta = THREE.MathUtils.lerp(orbitTheta, 0.08, pushPhase);
+        const orbitTheta = THREE.MathUtils.lerp(-0.66, 0.76, arcPhase);
+        const finalTheta = THREE.MathUtils.lerp(orbitTheta, 0.06, pushPhase);
         const radius = THREE.MathUtils.lerp(
-          THREE.MathUtils.lerp(2.75, 2.95, Math.sin(arcPhase * Math.PI)),
+          THREE.MathUtils.lerp(2.95, 3.12, Math.sin(arcPhase * Math.PI)),
           1.45,
           pushPhase,
         );
@@ -1003,8 +1273,8 @@ export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
         const targetCamX =
           Math.sin(finalTheta) * radius + pointerX * 0.16 * (1 - pushPhase);
         const targetCamY =
-          THREE.MathUtils.lerp(0.06, 0.42, Math.sin(arcPhase * Math.PI)) * (1 - pushPhase) +
-          THREE.MathUtils.lerp(0.06, 0.03, pushPhase) -
+          THREE.MathUtils.lerp(0.04, 0.42, Math.sin(arcPhase * Math.PI)) * (1 - pushPhase) +
+          THREE.MathUtils.lerp(0.04, 0.02, pushPhase) -
           pointerY * 0.1 * (1 - pushPhase);
         const targetCamZ =
           0.35 + Math.cos(finalTheta) * radius + pointerX * 0.08 * (1 - pushPhase);
@@ -1015,11 +1285,11 @@ export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
 
         camera.position.set(smoothCamX, smoothCamY, smoothCamZ);
 
-        const tLookX = THREE.MathUtils.lerp(0.02, 0.0, pushPhase);
-        const tLookY = THREE.MathUtils.lerp(0.06, -0.02, pushPhase);
+        const tLookX = THREE.MathUtils.lerp(-0.08, 0.0, pushPhase);
+        const tLookY = THREE.MathUtils.lerp(0.02, -0.02, pushPhase);
         const tLookZ = THREE.MathUtils.lerp(
-          THREE.MathUtils.lerp(0.68, 0.18, Math.sin(arcPhase * Math.PI)),
-          0.92,
+          THREE.MathUtils.lerp(0.62, 0.16, Math.sin(arcPhase * Math.PI)),
+          0.95 + dollyTravel,
           pushPhase,
         );
 
@@ -1028,7 +1298,7 @@ export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
         smoothLookZ = THREE.MathUtils.damp(smoothLookZ, tLookZ, 7.2, dt);
         camera.lookAt(smoothLookX, smoothLookY, smoothLookZ);
 
-        const targetFov = THREE.MathUtils.lerp(36, 44, pushPhase);
+        const targetFov = THREE.MathUtils.lerp(38, 44, pushPhase);
         if (Math.abs(targetFov - smoothFov) > 0.02) {
           smoothFov = THREE.MathUtils.damp(smoothFov, targetFov, 6.5, dt);
           camera.fov = smoothFov;
