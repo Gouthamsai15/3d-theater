@@ -1,29 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { detectWebGLSupport } from '../../utils/formatters';
 
 interface TheaterLoading3DProps {
   theaterName: string;
-  category: string;
-  seatLabel: string;
   accentColor: string;
   sceneReady: boolean;
   onComplete: () => void;
 }
 
-interface StageCopy {
-  label: string;
-}
-
-const MIN_SHOWCASE_MS = 2500;
-const FADE_OUT_MS = 440;
-
-const STAGE_MESSAGES: StageCopy[] = [
-  { label: 'Calibrating 70mm optical core' },
-  { label: 'Aligning auditorium acoustics & lighting' },
-  { label: 'Opening theater doors' },
-];
+const MIN_SHOWCASE_SEC = 2.75;
+const FADE_OUT_MS = 420;
 
 // Module-scoped scratch math objects to prevent per-frame GC allocations
 const _scratchColorA = new THREE.Color();
@@ -33,92 +20,76 @@ const _scratchVecB = new THREE.Vector3();
 const _scratchQuat = new THREE.Quaternion();
 const _scratchMat4 = new THREE.Matrix4();
 
-function createBrushedMetalTexture(): THREE.CanvasTexture {
+function easeInOutCubic(t: number): number {
+  const x = Math.min(1, Math.max(0, t));
+  return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+}
+
+function easeOutQuart(t: number): number {
+  const x = Math.min(1, Math.max(0, t));
+  return 1 - Math.pow(1 - x, 4);
+}
+
+/**
+ * Generates an equirectangular studio reflection texture in <2ms on CPU,
+ * giving crisp metallic highlights with zero PMREM shader-compile stall.
+ */
+function createStudioEnvTexture(accentHex: string): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
-  canvas.width = 256;
+  canvas.width = 512;
   canvas.height = 256;
   const ctx = canvas.getContext('2d');
   if (ctx) {
-    ctx.fillStyle = '#888888';
-    ctx.fillRect(0, 0, 256, 256);
-    for (let y = 0; y < 256; y++) {
-      const lum = 105 + Math.floor(Math.sin(y * 0.7) * 18 + (Math.random() - 0.5) * 34);
-      ctx.fillStyle = `rgb(${lum},${lum},${lum})`;
-      ctx.fillRect(0, y, 256, 1);
-    }
-    for (let i = 0; i < 420; i++) {
-      const x = Math.random() * 256;
-      const y = Math.random() * 256;
-      const w = 24 + Math.random() * 90;
-      const alpha = 0.05 + Math.random() * 0.12;
-      ctx.fillStyle = Math.random() > 0.5 ? `rgba(255,255,255,${alpha})` : `rgba(0,0,0,${alpha})`;
-      ctx.fillRect(x, y, w, 1);
-    }
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, 256);
+    bgGrad.addColorStop(0, '#070910');
+    bgGrad.addColorStop(0.38, '#171c29');
+    bgGrad.addColorStop(0.5, '#2b241c');
+    bgGrad.addColorStop(0.62, '#12151f');
+    bgGrad.addColorStop(1, '#040508');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, 512, 256);
+
+    // Overhead warm softbox key strip
+    const topStrip = ctx.createLinearGradient(80, 18, 430, 88);
+    topStrip.addColorStop(0, 'rgba(255,244,218,0)');
+    topStrip.addColorStop(0.35, 'rgba(255,244,218,0.88)');
+    topStrip.addColorStop(0.65, 'rgba(255,234,186,0.92)');
+    topStrip.addColorStop(1, 'rgba(255,244,218,0)');
+    ctx.fillStyle = topStrip;
+    ctx.fillRect(80, 26, 350, 34);
+
+    // Accent rim light horizon band
+    const rimGrad = ctx.createRadialGradient(130, 128, 6, 130, 128, 130);
+    rimGrad.addColorStop(0, accentHex);
+    rimGrad.addColorStop(0.45, 'rgba(212,175,55,0.28)');
+    rimGrad.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = rimGrad;
+    ctx.fillRect(0, 20, 270, 210);
+
+    // Cool sapphire opposing studio fill panel
+    const coolGrad = ctx.createRadialGradient(392, 118, 8, 392, 118, 118);
+    coolGrad.addColorStop(0, 'rgba(138,184,255,0.68)');
+    coolGrad.addColorStop(0.5, 'rgba(72,112,188,0.2)');
+    coolGrad.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = coolGrad;
+    ctx.fillRect(270, 10, 242, 220);
+
+    // Crisp specular floor reflection gleam
+    const floorStrip = ctx.createLinearGradient(0, 152, 512, 152);
+    floorStrip.addColorStop(0, 'rgba(229,193,88,0)');
+    floorStrip.addColorStop(0.5, 'rgba(245,215,130,0.34)');
+    floorStrip.addColorStop(1, 'rgba(229,193,88,0)');
+    ctx.fillStyle = floorStrip;
+    ctx.fillRect(0, 148, 512, 18);
   }
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(2, 2);
-  tex.needsUpdate = true;
-  return tex;
-}
-
-function createFilmStripTexture(accentHex: string): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 128;
-  const ctx = canvas.getContext('2d');
-  if (ctx) {
-    // Glossy celluloid dark base
-    ctx.fillStyle = '#0e0c0a';
-    ctx.fillRect(0, 0, 512, 128);
-
-    // Subtle metallic edge rails
-    ctx.fillStyle = '#1b1712';
-    ctx.fillRect(0, 0, 512, 20);
-    ctx.fillRect(0, 108, 512, 20);
-
-    // Illuminated 70mm frame cells
-    const frameCount = 4;
-    const frameW = 512 / frameCount;
-    for (let f = 0; f < frameCount; f++) {
-      const fx = f * frameW + 8;
-      const fw = frameW - 16;
-      const grad = ctx.createLinearGradient(fx, 24, fx + fw, 104);
-      grad.addColorStop(0, '#2c1e0e');
-      grad.addColorStop(0.45, accentHex);
-      grad.addColorStop(1, '#3b2b14');
-      ctx.fillStyle = grad;
-      ctx.fillRect(fx, 25, fw, 78);
-
-      // Subtle widescreen letterbox inside each film frame
-      ctx.fillStyle = 'rgba(8, 8, 12, 0.45)';
-      ctx.fillRect(fx + 4, 30, fw - 8, 68);
-
-      // Horizon cinema highlight inside frame
-      ctx.fillStyle = 'rgba(255, 242, 205, 0.55)';
-      ctx.fillRect(fx + 10, 58, fw - 20, 12);
-    }
-
-    // Perforated sprocket holes along top and bottom margins
-    ctx.fillStyle = '#e7cf8b';
-    const holeStep = 16;
-    for (let x = 4; x < 512; x += holeStep) {
-      ctx.fillRect(x, 5, 9, 10);
-      ctx.fillRect(x, 113, 9, 10);
-    }
-  }
-
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.ClampToEdgeWrapping;
-  tex.repeat.set(3.5, 1);
+  tex.mapping = THREE.EquirectangularReflectionMapping;
   tex.needsUpdate = true;
   return tex;
 }
 
-function createTurntableDialTexture(accentHex: string): THREE.CanvasTexture {
+function createFloorDialTexture(accentHex: string): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 1024;
   canvas.height = 1024;
@@ -128,40 +99,36 @@ function createTurntableDialTexture(accentHex: string): THREE.CanvasTexture {
     const cy = 512;
     ctx.clearRect(0, 0, 1024, 1024);
 
-    // Subtle concentric calibration tracks
-    const radii = [210, 275, 345, 420, 475];
-    radii.forEach((r, idx) => {
+    // Subtle radial architectural glow
+    const bgGlow = ctx.createRadialGradient(cx, cy, 40, cx, cy, 495);
+    bgGlow.addColorStop(0, 'rgba(212, 175, 55, 0.14)');
+    bgGlow.addColorStop(0.55, 'rgba(212, 175, 55, 0.04)');
+    bgGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = bgGlow;
+    ctx.fillRect(0, 0, 1024, 1024);
+
+    [175, 255, 340, 425, 488].forEach((r, idx) => {
       ctx.beginPath();
       ctx.arc(cx, cy, r, 0, Math.PI * 2);
-      ctx.strokeStyle = idx % 2 === 0 ? 'rgba(212, 175, 55, 0.24)' : 'rgba(255, 255, 255, 0.08)';
-      ctx.lineWidth = idx === 2 ? 2.2 : 1.2;
+      ctx.strokeStyle =
+        idx % 2 === 0 ? 'rgba(229, 193, 88, 0.25)' : 'rgba(255, 255, 255, 0.07)';
+      ctx.lineWidth = idx === 3 ? 2.4 : 1.2;
       ctx.stroke();
     });
 
-    // Precision degree tick marks around outer circle
     for (let deg = 0; deg < 360; deg += 3) {
       const rad = (deg * Math.PI) / 180;
       const isMajor = deg % 30 === 0;
       const isMid = deg % 15 === 0;
-      const innerR = isMajor ? 404 : isMid ? 412 : 416;
-      const outerR = 423;
+      const innerR = isMajor ? 406 : isMid ? 414 : 419;
+      const outerR = 427;
       ctx.beginPath();
       ctx.moveTo(cx + Math.cos(rad) * innerR, cy + Math.sin(rad) * innerR);
       ctx.lineTo(cx + Math.cos(rad) * outerR, cy + Math.sin(rad) * outerR);
       ctx.strokeStyle = isMajor ? accentHex : 'rgba(229, 193, 88, 0.28)';
-      ctx.lineWidth = isMajor ? 2.5 : 1;
+      ctx.lineWidth = isMajor ? 2.4 : 1;
       ctx.stroke();
     }
-
-    // Crosshair optical axes
-    ctx.strokeStyle = 'rgba(212, 175, 55, 0.14)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(cx - 485, cy);
-    ctx.lineTo(cx + 485, cy);
-    ctx.moveTo(cx, cy - 485);
-    ctx.lineTo(cx, cy + 485);
-    ctx.stroke();
   }
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -169,25 +136,7 @@ function createTurntableDialTexture(accentHex: string): THREE.CanvasTexture {
   return tex;
 }
 
-function createContactShadowTexture(): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = 256;
-  const ctx = canvas.getContext('2d');
-  if (ctx) {
-    const grad = ctx.createRadialGradient(128, 128, 12, 128, 128, 128);
-    grad.addColorStop(0, 'rgba(0, 0, 0, 0.85)');
-    grad.addColorStop(0.55, 'rgba(0, 0, 0, 0.36)');
-    grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 256, 256);
-  }
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.needsUpdate = true;
-  return tex;
-}
-
-function createDustSpriteTexture(): THREE.CanvasTexture {
+function createBokehSpriteTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 64;
   canvas.height = 64;
@@ -195,7 +144,7 @@ function createDustSpriteTexture(): THREE.CanvasTexture {
   if (ctx) {
     const grad = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
     grad.addColorStop(0, 'rgba(255, 250, 232, 1)');
-    grad.addColorStop(0.32, 'rgba(242, 210, 130, 0.65)');
+    grad.addColorStop(0.32, 'rgba(242, 210, 130, 0.62)');
     grad.addColorStop(1, 'rgba(242, 210, 130, 0)');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 64, 64);
@@ -206,139 +155,8 @@ function createDustSpriteTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-/**
- * Builds a flat 3D ribbon strip along a smooth CatmullRomCurve3 so film sprocket textures
- * travel cleanly over guide rollers without twisting.
- */
-function buildFilmRibbonGeometry(
-  points: THREE.Vector3[],
-  width: number,
-  segments = 96,
-): THREE.BufferGeometry {
-  const curve = new THREE.CatmullRomCurve3(points, false, 'catmullrom', 0.35);
-  const sideAxis = new THREE.Vector3(0, 0, 1);
-  const halfW = width * 0.5;
-
-  const positions = new Float32Array((segments + 1) * 2 * 3);
-  const normals = new Float32Array((segments + 1) * 2 * 3);
-  const uvs = new Float32Array((segments + 1) * 2 * 2);
-  const indices: number[] = [];
-
-  const pt = new THREE.Vector3();
-  const tangent = new THREE.Vector3();
-  const normal = new THREE.Vector3();
-
-  for (let i = 0; i <= segments; i++) {
-    const t = i / segments;
-    curve.getPointAt(t, pt);
-    curve.getTangentAt(t, tangent).normalize();
-    normal.crossVectors(tangent, sideAxis).normalize();
-
-    const vIdx = i * 2;
-    positions[vIdx * 3] = pt.x;
-    positions[vIdx * 3 + 1] = pt.y;
-    positions[vIdx * 3 + 2] = pt.z - halfW;
-
-    positions[(vIdx + 1) * 3] = pt.x;
-    positions[(vIdx + 1) * 3 + 1] = pt.y;
-    positions[(vIdx + 1) * 3 + 2] = pt.z + halfW;
-
-    normals[vIdx * 3] = normal.x;
-    normals[vIdx * 3 + 1] = normal.y;
-    normals[vIdx * 3 + 2] = normal.z;
-
-    normals[(vIdx + 1) * 3] = normal.x;
-    normals[(vIdx + 1) * 3 + 1] = normal.y;
-    normals[(vIdx + 1) * 3 + 2] = normal.z;
-
-    uvs[vIdx * 2] = t;
-    uvs[vIdx * 2 + 1] = 0;
-
-    uvs[(vIdx + 1) * 2] = t;
-    uvs[(vIdx + 1) * 2 + 1] = 1;
-
-    if (i < segments) {
-      const a = vIdx;
-      const b = vIdx + 1;
-      const c = vIdx + 2;
-      const d = vIdx + 3;
-      indices.push(a, b, c, b, d, c);
-    }
-  }
-
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-  geo.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
-  geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
-  geo.setIndex(indices);
-  return geo;
-}
-
-/** Builds a precision 70mm film reel sub-assembly (flanges, spokes, coiled celluloid spool, locknut). */
-function buildFilmReelAssembly(
-  outerRadius: number,
-  flangeMat: THREE.Material,
-  spoolMat: THREE.Material,
-  hubMat: THREE.Material,
-  registerGeo: (g: THREE.BufferGeometry) => THREE.BufferGeometry,
-): THREE.Group {
-  const reel = new THREE.Group();
-  const spoolRadius = outerRadius * 0.72;
-  const reelWidth = 0.22;
-
-  // Inner coiled film pack
-  const spool = new THREE.Mesh(
-    registerGeo(new THREE.CylinderGeometry(spoolRadius, spoolRadius, reelWidth * 0.78, 36)),
-    spoolMat,
-  );
-  spool.rotation.x = Math.PI * 0.5;
-  spool.castShadow = true;
-  reel.add(spool);
-
-  // Front and rear machined outer rim rings
-  [-reelWidth * 0.45, reelWidth * 0.45].forEach((zPos) => {
-    const rim = new THREE.Mesh(
-      registerGeo(new THREE.TorusGeometry(outerRadius, 0.032, 12, 48)),
-      flangeMat,
-    );
-    rim.position.z = zPos;
-    rim.castShadow = true;
-    reel.add(rim);
-
-    // 6 machined radial spokes per flange
-    for (let i = 0; i < 6; i++) {
-      const spoke = new THREE.Mesh(
-        registerGeo(new THREE.BoxGeometry(outerRadius * 1.88, 0.048, 0.022)),
-        flangeMat,
-      );
-      spoke.rotation.z = (i * Math.PI) / 3;
-      spoke.position.z = zPos;
-      reel.add(spoke);
-    }
-  });
-
-  // Central knurled lock hub
-  const hub = new THREE.Mesh(
-    registerGeo(new THREE.CylinderGeometry(outerRadius * 0.21, outerRadius * 0.24, reelWidth * 1.24, 24)),
-    hubMat,
-  );
-  hub.rotation.x = Math.PI * 0.5;
-  reel.add(hub);
-
-  const cap = new THREE.Mesh(
-    registerGeo(new THREE.CylinderGeometry(outerRadius * 0.11, outerRadius * 0.14, reelWidth * 1.42, 16)),
-    flangeMat,
-  );
-  cap.rotation.x = Math.PI * 0.5;
-  reel.add(cap);
-
-  return reel;
-}
-
 export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
   theaterName,
-  category,
-  seatLabel,
   accentColor,
   sceneReady,
   onComplete,
@@ -350,24 +168,9 @@ export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
   const onCompleteRef = useRef(onComplete);
   onCompleteRef.current = onComplete;
 
-  const skipRequestedRef = useRef(false);
   const completionTriggeredRef = useRef(false);
-
-  const [progressPct, setProgressPct] = useState(0);
-  const [stageIndex, setStageIndex] = useState(0);
   const [isFadingOut, setIsFadingOut] = useState(false);
   const [contextLost, setContextLost] = useState(false);
-
-  const handleSkip = () => {
-    skipRequestedRef.current = true;
-    if (!completionTriggeredRef.current && sceneReadyRef.current) {
-      completionTriggeredRef.current = true;
-      setProgressPct(100);
-      setStageIndex(2);
-      setIsFadingOut(true);
-      window.setTimeout(() => onCompleteRef.current(), 280);
-    }
-  };
 
   useEffect(() => {
     const container = mountRef.current;
@@ -385,8 +188,6 @@ export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
       const timer = window.setInterval(() => {
         if (sceneReadyRef.current) {
           window.clearInterval(timer);
-          setProgressPct(100);
-          setStageIndex(2);
           setIsFadingOut(true);
           window.setTimeout(() => onCompleteRef.current(), 350);
         }
@@ -394,7 +195,6 @@ export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
       return () => window.clearInterval(timer);
     }
 
-    // Track disposable GPU resources strictly
     const geometries: THREE.BufferGeometry[] = [];
     const materials: THREE.Material[] = [];
     const textures: THREE.Texture[] = [];
@@ -415,18 +215,18 @@ export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
     const width = Math.max(container.clientWidth, 320);
     const height = Math.max(container.clientHeight, 240);
 
+    // Single-pass hardware renderer: zero shadow-map overhead and zero transmission FBO pass
     const renderer = new THREE.WebGLRenderer({
       antialias: !isSoftwareGl,
       alpha: false,
       powerPreference: isSoftwareGl ? 'default' : 'high-performance',
     });
-    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.setSize(width, height);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.1;
-    renderer.shadowMap.enabled = !isSoftwareGl;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMappingExposure = 1.15;
+    renderer.shadowMap.enabled = false;
     renderer.domElement.style.display = 'block';
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
@@ -442,85 +242,57 @@ export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
     renderer.domElement.addEventListener('webglcontextlost', handleContextLost);
     renderer.domElement.addEventListener('webglcontextrestored', handleContextRestored);
 
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#050609');
-    scene.fog = new THREE.FogExp2('#050609', 0.056);
-
-    const camera = new THREE.PerspectiveCamera(44, width / height, 0.1, 80);
-    camera.position.set(4.5, 2.05, 5.1);
-
-    // Environment reflection map via RoomEnvironment (disposed cleanly on unmount)
-    const pmremGenerator = new THREE.PMREMGenerator(renderer);
-    const roomEnv = new RoomEnvironment();
-    const envTarget = pmremGenerator.fromScene(roomEnv, 0.04);
-    scene.environment = envTarget.texture;
-    scene.environmentIntensity = 0.85;
-    roomEnv.dispose();
-    pmremGenerator.dispose();
-
-    const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
     const safeAccent = /^#[0-9a-fA-F]{6}$/.test(accentColor) ? accentColor : '#D4AF37';
 
-    // Procedural PBR textures
-    const brushedTex = registerTex(createBrushedMetalTexture());
-    brushedTex.anisotropy = maxAniso;
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#040509');
+    scene.fog = new THREE.FogExp2('#040509', 0.052);
 
-    const filmStripTex = registerTex(createFilmStripTexture(safeAccent));
-    filmStripTex.anisotropy = maxAniso;
+    const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 80);
+    camera.position.set(-2.55, -0.58, 5.45);
 
-    const dialTex = registerTex(createTurntableDialTexture(safeAccent));
-    dialTex.anisotropy = maxAniso;
+    const studioEnvTex = registerTex(createStudioEnvTexture(safeAccent));
+    scene.environment = studioEnvTex;
+    scene.environmentIntensity = 1.1;
 
-    const shadowTex = registerTex(createContactShadowTexture());
-    const dustSpriteTex = registerTex(createDustSpriteTexture());
+    const dialTex = registerTex(createFloorDialTexture(safeAccent));
+    dialTex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+    const bokehTex = registerTex(createBokehSpriteTexture());
 
-    // PBR Materials
-    const chassisObsidianMat = registerMat(
-      new THREE.MeshPhysicalMaterial({
-        color: '#171a21',
-        metalness: 0.78,
-        roughness: 0.34,
-        roughnessMap: brushedTex,
-        bumpMap: brushedTex,
-        bumpScale: 0.008,
-        clearcoat: 0.45,
-        clearcoatRoughness: 0.25,
-      }),
-    );
-
+    // Sleek Architectural PBR Materials
     const brushedGoldMat = registerMat(
       new THREE.MeshPhysicalMaterial({
-        color: '#d9b44a',
+        color: '#dfc05c',
         metalness: 0.94,
-        roughness: 0.18,
-        roughnessMap: brushedTex,
-        anisotropy: isSoftwareGl ? 0 : 0.82,
-        clearcoat: 0.25,
+        roughness: 0.16,
+        clearcoat: 0.38,
+        clearcoatRoughness: 0.15,
       }),
     );
 
-    const darkTitaniumMat = registerMat(
+    const obsidianMetalMat = registerMat(
+      new THREE.MeshPhysicalMaterial({
+        color: '#131722',
+        metalness: 0.86,
+        roughness: 0.24,
+        clearcoat: 0.65,
+        clearcoatRoughness: 0.18,
+      }),
+    );
+
+    const gunmetalMat = registerMat(
       new THREE.MeshStandardMaterial({
-        color: '#2e333e',
+        color: '#2b3242',
         metalness: 0.88,
-        roughness: 0.28,
-        roughnessMap: brushedTex,
+        roughness: 0.26,
       }),
     );
 
-    const chromeSteelMat = registerMat(
+    const chromeAccentMat = registerMat(
       new THREE.MeshStandardMaterial({
-        color: '#cfd5df',
+        color: '#d9e0ea',
         metalness: 0.96,
-        roughness: 0.14,
-      }),
-    );
-
-    const spoolCelluloidMat = registerMat(
-      new THREE.MeshStandardMaterial({
-        color: '#120d08',
-        metalness: 0.22,
-        roughness: 0.22,
+        roughness: 0.12,
       }),
     );
 
@@ -528,503 +300,330 @@ export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
       new THREE.MeshStandardMaterial({
         color: safeAccent,
         emissive: safeAccent,
-        emissiveIntensity: 1.55,
-        roughness: 0.2,
-        metalness: 0.3,
+        emissiveIntensity: 1.65,
+        roughness: 0.18,
+        metalness: 0.25,
       }),
     );
 
-    const lampCoreMat = registerMat(
-      new THREE.MeshBasicMaterial({
-        color: '#fff6de',
-      }),
-    );
-
-    const sapphireLensMat = registerMat(
+    const prismCrystalMat = registerMat(
       new THREE.MeshPhysicalMaterial({
-        color: '#d6ecff',
-        metalness: 0.02,
-        roughness: 0.03,
-        ior: 1.76,
-        iridescence: 0.92,
-        iridescenceIOR: 1.38,
+        color: '#e8f4ff',
+        emissive: safeAccent,
+        emissiveIntensity: 0.28,
+        metalness: 0.15,
+        roughness: 0.04,
+        iridescence: 1.0,
+        iridescenceIOR: 1.45,
         clearcoat: 1.0,
         clearcoatRoughness: 0.04,
-        transparent: true,
-        opacity: isSoftwareGl ? 0.34 : 0.95,
-        transmission: isSoftwareGl ? 0 : 0.88,
-        thickness: 0.42,
-      }),
-    );
-
-    const filmStripMat = registerMat(
-      new THREE.MeshStandardMaterial({
-        map: filmStripTex,
-        emissiveMap: filmStripTex,
-        emissive: new THREE.Color('#ffdca8'),
-        emissiveIntensity: 0.32,
-        roughness: 0.28,
-        metalness: 0.15,
-        side: THREE.DoubleSide,
+        flatShading: true,
       }),
     );
 
     const stageFloorMat = registerMat(
       new THREE.MeshPhysicalMaterial({
-        color: '#0a0b10',
-        metalness: 0.35,
-        roughness: 0.46,
-        clearcoat: 0.5,
-        clearcoatRoughness: 0.35,
+        color: '#07090f',
+        metalness: 0.52,
+        roughness: 0.26,
+        clearcoat: 0.85,
+        clearcoatRoughness: 0.16,
       }),
     );
 
-    // Studio Lighting Rig
-    const hemiLight = new THREE.HemisphereLight('#b9cef2', '#17120c', 0.48);
+    // Three-Point Cinematic Light Rig
+    const hemiLight = new THREE.HemisphereLight('#a9c7f8', '#1c150c', 0.55);
     scene.add(hemiLight);
 
-    const keyLight = new THREE.DirectionalLight('#fff0d6', 2.45);
-    keyLight.position.set(4.8, 6.2, 4.4);
-    if (!isSoftwareGl) {
-      keyLight.castShadow = true;
-      keyLight.shadow.mapSize.set(1024, 1024);
-      keyLight.shadow.camera.near = 1;
-      keyLight.shadow.camera.far = 20;
-      keyLight.shadow.camera.left = -4.5;
-      keyLight.shadow.camera.right = 4.5;
-      keyLight.shadow.camera.top = 4.5;
-      keyLight.shadow.camera.bottom = -4.5;
-      keyLight.shadow.bias = -0.0005;
-    }
+    const keyLight = new THREE.DirectionalLight('#fff1d4', 2.4);
+    keyLight.position.set(4.5, 5.8, 5.0);
     scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(safeAccent, 1.9);
-    rimLight.position.set(-5.2, 3.2, -4.6);
+    const rimLight = new THREE.DirectionalLight(safeAccent, 2.2);
+    rimLight.position.set(-5.2, 2.6, -4.4);
     scene.add(rimLight);
 
-    const underFillLight = new THREE.DirectionalLight('#496b9e', 0.65);
-    underFillLight.position.set(0, -3.5, 3.5);
-    scene.add(underFillLight);
+    const coreLight = new THREE.PointLight(safeAccent, 4.2, 12, 1.5);
+    coreLight.position.set(0, 0.1, 0.4);
+    scene.add(coreLight);
 
-    // Stage / Turntable Ground & Calibration Dial
+    // =========================================================================
+    // 1. ARCHITECTURAL OBSIDIAN & GOLD FLOOR DAIS
+    // =========================================================================
     const stageGroup = new THREE.Group();
-    stageGroup.position.y = -1.68;
+    stageGroup.position.y = -1.72;
     scene.add(stageGroup);
 
     const floorMesh = new THREE.Mesh(
-      registerGeo(new THREE.CircleGeometry(14, 64)),
+      registerGeo(new THREE.CircleGeometry(15, 64)),
       stageFloorMat,
     );
     floorMesh.rotation.x = -Math.PI * 0.5;
-    floorMesh.receiveShadow = !isSoftwareGl;
     stageGroup.add(floorMesh);
 
     const dialMesh = new THREE.Mesh(
-      registerGeo(new THREE.PlaneGeometry(7.2, 7.2)),
+      registerGeo(new THREE.PlaneGeometry(8.2, 8.2)),
       registerMat(
         new THREE.MeshBasicMaterial({
           map: dialTex,
           transparent: true,
-          opacity: 0.72,
+          opacity: 0.78,
           depthWrite: false,
+          blending: THREE.AdditiveBlending,
         }),
       ),
     );
     dialMesh.rotation.x = -Math.PI * 0.5;
-    dialMesh.position.y = 0.006;
+    dialMesh.position.y = 0.008;
     stageGroup.add(dialMesh);
 
-    const contactShadow = new THREE.Mesh(
-      registerGeo(new THREE.PlaneGeometry(4.4, 4.4)),
-      registerMat(
-        new THREE.MeshBasicMaterial({
-          map: shadowTex,
-          transparent: true,
-          opacity: 0.85,
-          depthWrite: false,
-        }),
-      ),
+    // Stepped concentric architectural plinth rings
+    const daisSteps = [
+      { rTop: 2.38, rBot: 2.52, h: 0.1, y: 0.05, mat: obsidianMetalMat },
+      { rTop: 1.98, rBot: 2.12, h: 0.1, y: 0.14, mat: gunmetalMat },
+      { rTop: 1.54, rBot: 1.66, h: 0.08, y: 0.22, mat: obsidianMetalMat },
+    ];
+    daisSteps.forEach((step) => {
+      const m = new THREE.Mesh(
+        registerGeo(new THREE.CylinderGeometry(step.rTop, step.rBot, step.h, 48)),
+        step.mat,
+      );
+      m.position.y = step.y;
+      stageGroup.add(m);
+    });
+
+    const horizonGlowRing = new THREE.Mesh(
+      registerGeo(new THREE.TorusGeometry(2.44, 0.016, 10, 80)),
+      accentGlowMat,
     );
-    contactShadow.rotation.x = -Math.PI * 0.5;
-    contactShadow.position.y = 0.01;
-    stageGroup.add(contactShadow);
+    horizonGlowRing.rotation.x = Math.PI * 0.5;
+    horizonGlowRing.position.y = 0.11;
+    stageGroup.add(horizonGlowRing);
 
-    // Stepped Precision Pedestal & Gimbal Yoke Arms
-    const pedestalGroup = new THREE.Group();
-    stageGroup.add(pedestalGroup);
+    // =========================================================================
+    // 2. MONUMENTAL KINETIC GOLDEN APERTURE PORTAL (18 SCULPTED TURBINE BLADES)
+    // =========================================================================
+    const sculptureRoot = new THREE.Group();
+    sculptureRoot.position.set(0, 0.16, 0);
+    scene.add(sculptureRoot);
 
-    const baseTier1 = new THREE.Mesh(
-      registerGeo(new THREE.CylinderGeometry(1.52, 1.66, 0.14, 8)),
-      chassisObsidianMat,
+    // Heavy Architectural Outer Ring Frame
+    const outerFrame = new THREE.Mesh(
+      registerGeo(new THREE.TorusGeometry(2.08, 0.095, 18, 84)),
+      obsidianMetalMat,
     );
-    baseTier1.position.y = 0.07;
-    baseTier1.receiveShadow = !isSoftwareGl;
-    pedestalGroup.add(baseTier1);
+    sculptureRoot.add(outerFrame);
 
-    const baseGoldCollar = new THREE.Mesh(
-      registerGeo(new THREE.TorusGeometry(1.42, 0.024, 12, 48)),
+    const innerGoldCollar = new THREE.Mesh(
+      registerGeo(new THREE.TorusGeometry(1.92, 0.032, 14, 84)),
       brushedGoldMat,
     );
-    baseGoldCollar.rotation.x = Math.PI * 0.5;
-    baseGoldCollar.position.y = 0.145;
-    pedestalGroup.add(baseGoldCollar);
+    innerGoldCollar.position.z = 0.075;
+    sculptureRoot.add(innerGoldCollar);
 
-    const baseTier2 = new THREE.Mesh(
-      registerGeo(new THREE.CylinderGeometry(1.06, 1.32, 0.2, 32)),
-      darkTitaniumMat,
+    const rearGoldCollar = new THREE.Mesh(
+      registerGeo(new THREE.TorusGeometry(1.92, 0.026, 12, 84)),
+      accentGlowMat,
     );
-    baseTier2.position.y = 0.24;
-    pedestalGroup.add(baseTier2);
+    rearGoldCollar.position.z = -0.075;
+    sculptureRoot.add(rearGoldCollar);
 
-    const riserColumn = new THREE.Mesh(
-      registerGeo(new THREE.CylinderGeometry(0.46, 0.58, 0.42, 24)),
-      chassisObsidianMat,
-    );
-    riserColumn.position.y = 0.52;
-    pedestalGroup.add(riserColumn);
+    // Instanced Precision Brass Studs around Portal Perimeter
+    const studCount = 48;
+    const studGeo = registerGeo(new THREE.CylinderGeometry(0.026, 0.026, 0.14, 8));
+    const studsInst = new THREE.InstancedMesh(studGeo, chromeAccentMat, studCount);
+    for (let i = 0; i < studCount; i++) {
+      const a = (i / studCount) * Math.PI * 2;
+      _scratchVecA.set(Math.cos(a) * 2.08, Math.sin(a) * 2.08, 0.05);
+      _scratchQuat.setFromAxisAngle(_scratchVecB.set(0, 0, 1), a);
+      _scratchMat4.compose(_scratchVecA, _scratchQuat, _scratchVecB.set(1, 1, 1));
+      studsInst.setMatrixAt(i, _scratchMat4);
+    }
+    studsInst.instanceMatrix.needsUpdate = true;
+    sculptureRoot.add(studsInst);
 
-    // Dual Yoke Cradle Arms supporting the projector body
-    const yokeArmShape = new THREE.Shape();
-    yokeArmShape.moveTo(-0.22, 0);
-    yokeArmShape.lineTo(0.24, 0);
-    yokeArmShape.lineTo(0.18, 1.05);
-    yokeArmShape.lineTo(-0.15, 1.05);
-    yokeArmShape.closePath();
+    // 18 Swept Beveled Turbine Iris Blades radiating inward
+    const bladeShape = new THREE.Shape();
+    bladeShape.moveTo(0, -0.09);
+    bladeShape.lineTo(1.22, -0.14);
+    bladeShape.lineTo(1.36, 0.08);
+    bladeShape.lineTo(0.18, 0.24);
+    bladeShape.closePath();
 
-    const yokeArmGeo = registerGeo(
-      new THREE.ExtrudeGeometry(yokeArmShape, {
-        depth: 0.1,
+    const bladeGeo = registerGeo(
+      new THREE.ExtrudeGeometry(bladeShape, {
+        depth: 0.026,
         bevelEnabled: true,
-        bevelThickness: 0.02,
-        bevelSize: 0.02,
+        bevelThickness: 0.01,
+        bevelSize: 0.008,
         bevelSegments: 2,
       }),
     );
-    yokeArmGeo.center();
 
-    [-0.78, 0.78].forEach((zSide) => {
-      const arm = new THREE.Mesh(yokeArmGeo, darkTitaniumMat);
-      arm.position.set(-0.08, 1.15, zSide);
-      arm.castShadow = !isSoftwareGl;
-      pedestalGroup.add(arm);
+    const bladeCount = 18;
+    const bladePivotGroups: THREE.Group[] = [];
+    for (let i = 0; i < bladeCount; i++) {
+      const angle = (i / bladeCount) * Math.PI * 2;
+      const mount = new THREE.Group();
+      mount.position.set(Math.cos(angle) * 1.9, Math.sin(angle) * 1.9, (i % 2 === 0 ? 1 : -1) * 0.018);
+      mount.rotation.z = angle + Math.PI;
 
-      const pivotPin = new THREE.Mesh(
-        registerGeo(new THREE.CylinderGeometry(0.11, 0.11, 0.18, 20)),
-        brushedGoldMat,
+      const hinge = new THREE.Group();
+      const mesh = new THREE.Mesh(
+        bladeGeo,
+        i % 3 === 0 ? brushedGoldMat : gunmetalMat,
       );
-      pivotPin.rotation.x = Math.PI * 0.5;
-      pivotPin.position.set(-0.08, 1.56, zSide + (zSide > 0 ? 0.04 : -0.04));
-      pedestalGroup.add(pivotPin);
+      hinge.add(mesh);
+      mount.add(hinge);
+      sculptureRoot.add(mount);
+
+      bladePivotGroups.push(hinge);
+    }
+
+    // =========================================================================
+    // 3. COUNTER-PRECESSING GYROSCOPIC ARCS
+    // =========================================================================
+    const gyroRingA = new THREE.Group();
+    const arcGeoA = registerGeo(new THREE.TorusGeometry(1.56, 0.03, 12, 64, Math.PI * 0.78));
+    [-0.1, 1.0].forEach((rotOffset, idx) => {
+      const arc = new THREE.Mesh(arcGeoA, idx === 0 ? brushedGoldMat : obsidianMetalMat);
+      arc.rotation.z = rotOffset * Math.PI;
+      gyroRingA.add(arc);
     });
+    sculptureRoot.add(gyroRingA);
 
-    // Main Suspended 70mm Laser-Film Projector Core (centered near origin y=0)
-    const projectorGroup = new THREE.Group();
-    projectorGroup.position.set(0, 0.05, 0);
-    scene.add(projectorGroup);
+    const gyroRingB = new THREE.Group();
+    const arcGeoB = registerGeo(new THREE.TorusGeometry(1.26, 0.022, 12, 64, Math.PI * 0.82));
+    [0.25, 1.25].forEach((rotOffset, idx) => {
+      const arc = new THREE.Mesh(arcGeoB, idx === 0 ? accentGlowMat : chromeAccentMat);
+      arc.rotation.z = rotOffset * Math.PI;
+      gyroRingB.add(arc);
+    });
+    sculptureRoot.add(gyroRingB);
 
-    // Angular chamfered chassis body (ExtrudeGeometry)
-    const chassisShape = new THREE.Shape();
-    chassisShape.moveTo(-1.26, -0.44);
-    chassisShape.lineTo(0.72, -0.44);
-    chassisShape.lineTo(0.92, -0.22);
-    chassisShape.lineTo(0.92, 0.38);
-    chassisShape.lineTo(0.62, 0.56);
-    chassisShape.lineTo(-1.05, 0.56);
-    chassisShape.lineTo(-1.34, 0.24);
-    chassisShape.closePath();
+    // =========================================================================
+    // 4. HOVERING IRIDESCENT PRISM CORE + FRESNEL AURA SHELL
+    // =========================================================================
+    const coreGroup = new THREE.Group();
+    sculptureRoot.add(coreGroup);
 
-    const chassisGeo = registerGeo(
-      new THREE.ExtrudeGeometry(chassisShape, {
-        depth: 1.12,
-        bevelEnabled: true,
-        bevelThickness: 0.06,
-        bevelSize: 0.05,
-        bevelSegments: 3,
+    const prismCore = new THREE.Mesh(
+      registerGeo(new THREE.OctahedronGeometry(0.56, 1)),
+      prismCrystalMat,
+    );
+    coreGroup.add(prismCore);
+
+    const innerSpark = new THREE.Mesh(
+      registerGeo(new THREE.OctahedronGeometry(0.24, 0)),
+      registerMat(new THREE.MeshBasicMaterial({ color: '#fff8e3' })),
+    );
+    coreGroup.add(innerSpark);
+
+    const auraUniforms = {
+      uColor: { value: _scratchColorA.set(safeAccent).clone() },
+      uTime: { value: 0 },
+      uBoost: { value: 1.0 },
+    };
+    const auraMat = registerMat(
+      new THREE.ShaderMaterial({
+        uniforms: auraUniforms,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.FrontSide,
+        vertexShader: /* glsl */ `
+          varying vec3 vNorm;
+          varying vec3 vView;
+          void main() {
+            vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+            vNorm = normalize(normalMatrix * normal);
+            vView = normalize(-mvPos.xyz);
+            gl_Position = projectionMatrix * mvPos;
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform vec3 uColor;
+          uniform float uTime;
+          uniform float uBoost;
+          varying vec3 vNorm;
+          varying vec3 vView;
+          void main() {
+            float fresnel = pow(1.0 - max(0.0, dot(normalize(vNorm), normalize(vView))), 2.3);
+            float pulse = 0.84 + 0.16 * sin(uTime * 3.0);
+            gl_FragColor = vec4(uColor * 1.35 + vec3(0.28), fresnel * pulse * 0.72 * uBoost);
+          }
+        `,
       }),
     );
-    chassisGeo.center();
-
-    const chassisMesh = new THREE.Mesh(chassisGeo, chassisObsidianMat);
-    chassisMesh.position.set(-0.18, 0, 0);
-    chassisMesh.castShadow = !isSoftwareGl;
-    chassisMesh.receiveShadow = !isSoftwareGl;
-    projectorGroup.add(chassisMesh);
-
-    // Side brushed gold armor rails + recessed accent light channels
-    [-0.64, 0.64].forEach((zSide) => {
-      const goldRail = new THREE.Mesh(
-        registerGeo(new THREE.BoxGeometry(1.78, 0.11, 0.06)),
-        brushedGoldMat,
-      );
-      goldRail.position.set(-0.22, -0.18, zSide);
-      projectorGroup.add(goldRail);
-
-      const glowStrip = new THREE.Mesh(
-        registerGeo(new THREE.BoxGeometry(1.38, 0.028, 0.03)),
-        accentGlowMat,
-      );
-      glowStrip.position.set(-0.2, 0.04, zSide);
-      projectorGroup.add(glowStrip);
-    });
-
-    // Top Heat-Sink Cooling Fin Array (InstancedMesh)
-    const finCount = 16;
-    const finGeo = registerGeo(new THREE.BoxGeometry(0.036, 0.15, 0.78));
-    const finsMesh = new THREE.InstancedMesh(finGeo, darkTitaniumMat, finCount);
-    for (let i = 0; i < finCount; i++) {
-      _scratchMat4.makeTranslation(-1.05 + i * 0.095, 0.62, 0);
-      finsMesh.setMatrixAt(i, _scratchMat4);
-    }
-    finsMesh.instanceMatrix.needsUpdate = true;
-    projectorGroup.add(finsMesh);
-
-    // Internal glowing lamp core visible between fins & optical gate
-    const ventGlowMesh = new THREE.Mesh(
-      registerGeo(new THREE.BoxGeometry(1.42, 0.04, 0.56)),
-      accentGlowMat,
+    const auraSphere = new THREE.Mesh(
+      registerGeo(new THREE.SphereGeometry(0.76, 32, 24)),
+      auraMat,
     );
-    ventGlowMesh.position.set(-0.34, 0.56, 0);
-    projectorGroup.add(ventGlowMesh);
+    coreGroup.add(auraSphere);
 
-    // Telescopic Anamorphic Prime Lens Assembly (LatheGeometry)
-    const lensGroup = new THREE.Group();
-    lensGroup.position.set(0.82, 0.03, 0);
-    projectorGroup.add(lensGroup);
-
-    const barrelPoints = [
-      new THREE.Vector2(0.46, 0.0),
-      new THREE.Vector2(0.56, 0.0),
-      new THREE.Vector2(0.58, 0.24),
-      new THREE.Vector2(0.5, 0.28),
-      new THREE.Vector2(0.5, 0.52),
-      new THREE.Vector2(0.54, 0.54),
-      new THREE.Vector2(0.54, 0.74),
-      new THREE.Vector2(0.47, 0.78),
-      new THREE.Vector2(0.44, 1.05),
-      new THREE.Vector2(0.49, 1.12),
-      new THREE.Vector2(0.42, 1.16),
-      new THREE.Vector2(0.37, 1.14),
-      new THREE.Vector2(0.37, 0.1),
-    ];
-    const barrelGeo = registerGeo(new THREE.LatheGeometry(barrelPoints, 48));
-    barrelGeo.rotateZ(-Math.PI * 0.5);
-
-    const barrelMesh = new THREE.Mesh(barrelGeo, darkTitaniumMat);
-    barrelMesh.castShadow = !isSoftwareGl;
-    lensGroup.add(barrelMesh);
-
-    // Brushed gold focus & aperture rings around lens barrel
-    [0.16, 0.62, 1.08].forEach((xOffset, idx) => {
-      const collar = new THREE.Mesh(
-        registerGeo(new THREE.TorusGeometry(idx === 2 ? 0.49 : 0.56 - idx * 0.02, 0.025, 12, 48)),
-        brushedGoldMat,
-      );
-      collar.rotation.y = Math.PI * 0.5;
-      collar.position.x = xOffset;
-      lensGroup.add(collar);
-    });
-
-    // Illuminated xenon arc core deep inside the lens chamber
-    const arcEmitter = new THREE.Mesh(
-      registerGeo(new THREE.CircleGeometry(0.3, 32)),
-      lampCoreMat,
-    );
-    arcEmitter.rotation.y = Math.PI * 0.5;
-    arcEmitter.position.x = 0.24;
-    lensGroup.add(arcEmitter);
-
-    const chamberPointLight = new THREE.PointLight(safeAccent, 2.8, 9, 1.7);
-    chamberPointLight.position.set(1.25, 0.03, 0);
-    projectorGroup.add(chamberPointLight);
-
-    // 8-Blade Mechanical Aperture Iris inside the lens throat
-    const irisCenterGroup = new THREE.Group();
-    irisCenterGroup.position.x = 0.88;
-    lensGroup.add(irisCenterGroup);
-
-    const irisBladeShape = new THREE.Shape();
-    irisBladeShape.moveTo(0, -0.04);
-    irisBladeShape.lineTo(0.34, -0.02);
-    irisBladeShape.lineTo(0.28, 0.22);
-    irisBladeShape.lineTo(-0.02, 0.16);
-    irisBladeShape.closePath();
-
-    const irisBladeGeo = registerGeo(
-      new THREE.ExtrudeGeometry(irisBladeShape, {
-        depth: 0.012,
-        bevelEnabled: false,
+    // =========================================================================
+    // 5. THREE SWEEPING LUMINOUS LIGHT-RIBBON HELICES (CatmullRomCurve3)
+    // =========================================================================
+    const ribbonUniforms = {
+      uColorA: { value: _scratchColorA.set(safeAccent).clone() },
+      uColorB: { value: _scratchColorB.set('#fff5d6').clone() },
+      uTime: { value: 0 },
+    };
+    const ribbonMat = registerMat(
+      new THREE.ShaderMaterial({
+        uniforms: ribbonUniforms,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+        vertexShader: /* glsl */ `
+          varying vec2 vUv;
+          void main() {
+            vUv = uv;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform vec3 uColorA;
+          uniform vec3 uColorB;
+          uniform float uTime;
+          varying vec2 vUv;
+          void main() {
+            float endFade = smoothstep(0.0, 0.16, vUv.x) * smoothstep(1.0, 0.84, vUv.x);
+            float wave = pow(0.5 + 0.5 * sin(vUv.x * 16.0 - uTime * 3.8), 2.4);
+            vec3 col = mix(uColorA, uColorB, wave * 0.8);
+            gl_FragColor = vec4(col, endFade * (0.32 + 0.68 * wave));
+          }
+        `,
       }),
     );
 
-    const irisBlades: THREE.Mesh[] = [];
-    const irisBladeCount = 8;
-    const irisRingRadius = 0.34;
-    for (let i = 0; i < irisBladeCount; i++) {
-      const angle = (i / irisBladeCount) * Math.PI * 2;
-      const ringAnchor = new THREE.Group();
-      ringAnchor.position.set(0, Math.sin(angle) * irisRingRadius, Math.cos(angle) * irisRingRadius);
-      ringAnchor.rotation.x = angle;
+    const ribbonsGroup = new THREE.Group();
+    sculptureRoot.add(ribbonsGroup);
 
-      const hingeGroup = new THREE.Group();
-      hingeGroup.rotation.y = Math.PI * 0.5;
-
-      const bladeMesh = new THREE.Mesh(irisBladeGeo, darkTitaniumMat);
-      bladeMesh.position.z = (i % 2) * 0.008;
-      hingeGroup.add(bladeMesh);
-
-      ringAnchor.add(hingeGroup);
-      irisCenterGroup.add(ringAnchor);
-      irisBlades.push(bladeMesh);
+    for (let r = 0; r < 3; r++) {
+      const baseAngle = (r / 3) * Math.PI * 2;
+      const pts: THREE.Vector3[] = [];
+      for (let s = 0; s <= 32; s++) {
+        const u = s / 32;
+        const theta = baseAngle + u * Math.PI * 2.15;
+        const rad = 1.18 + Math.sin(u * Math.PI) * 1.15;
+        const zOff = (u - 0.5) * 3.4;
+        pts.push(new THREE.Vector3(Math.cos(theta) * rad, Math.sin(theta) * rad, zOff));
+      }
+      const curve = new THREE.CatmullRomCurve3(pts);
+      const tubeGeo = registerGeo(new THREE.TubeGeometry(curve, 84, 0.022, 8, false));
+      ribbonsGroup.add(new THREE.Mesh(tubeGeo, ribbonMat));
     }
 
-    // Sapphire Front Objective Curved Lens Element
-    const sapphireCap = new THREE.Mesh(
-      registerGeo(new THREE.SphereGeometry(0.41, 40, 24, 0, Math.PI * 2, 0, Math.PI * 0.36)),
-      sapphireLensMat,
-    );
-    sapphireCap.rotation.z = -Math.PI * 0.5;
-    sapphireCap.position.x = 0.94;
-    lensGroup.add(sapphireCap);
-
-    // Dual Counter-Rotating 70mm Film Reels & Animated Perforated Film Loop
-    const topReel = buildFilmReelAssembly(
-      0.72,
-      brushedGoldMat,
-      spoolCelluloidMat,
-      darkTitaniumMat,
-      registerGeo,
-    );
-    topReel.position.set(-0.55, 1.32, 0);
-    projectorGroup.add(topReel);
-
-    const rearReel = buildFilmReelAssembly(
-      0.58,
-      brushedGoldMat,
-      spoolCelluloidMat,
-      darkTitaniumMat,
-      registerGeo,
-    );
-    rearReel.position.set(-1.68, 0.72, 0);
-    projectorGroup.add(rearReel);
-
-    // Reel mounting struts & guide rollers
-    const strutA = new THREE.Mesh(
-      registerGeo(new THREE.BoxGeometry(0.14, 0.95, 0.14)),
-      darkTitaniumMat,
-    );
-    strutA.position.set(-0.55, 0.85, -0.18);
-    projectorGroup.add(strutA);
-
-    const strutB = new THREE.Mesh(
-      registerGeo(new THREE.BoxGeometry(0.82, 0.13, 0.13)),
-      darkTitaniumMat,
-    );
-    strutB.position.set(-1.32, 0.52, -0.18);
-    strutB.rotation.z = -0.35;
-    projectorGroup.add(strutB);
-
-    // Chrome guide rollers along film path
-    const rollerCoords: [number, number][] = [
-      [-0.08, 0.86],
-      [0.34, 0.62],
-      [0.34, -0.26],
-      [-1.08, 0.18],
-    ];
-    const rollerMeshes: THREE.Mesh[] = [];
-    const rollerGeo = registerGeo(new THREE.CylinderGeometry(0.068, 0.068, 0.24, 20));
-    rollerCoords.forEach(([rx, ry]) => {
-      const roller = new THREE.Mesh(rollerGeo, chromeSteelMat);
-      roller.rotation.x = Math.PI * 0.5;
-      roller.position.set(rx, ry, 0.0);
-      projectorGroup.add(roller);
-      rollerMeshes.push(roller);
-    });
-
-    // Animated 3D Sweeping 70mm Celluloid Film Strip Ribbon around reels & gate
-    const filmPathPoints = [
-      new THREE.Vector3(-0.98, 1.32, 0),
-      new THREE.Vector3(-0.35, 1.18, 0),
-      new THREE.Vector3(-0.08, 0.93, 0),
-      new THREE.Vector3(0.38, 0.65, 0),
-      new THREE.Vector3(0.41, 0.08, 0),
-      new THREE.Vector3(0.38, -0.32, 0),
-      new THREE.Vector3(-0.22, -0.28, 0),
-      new THREE.Vector3(-1.08, 0.12, 0),
-      new THREE.Vector3(-1.68, 0.45, 0),
-    ];
-    const filmRibbonMesh = new THREE.Mesh(
-      registerGeo(buildFilmRibbonGeometry(filmPathPoints, 0.16, 110)),
-      filmStripMat,
-    );
-    filmRibbonMesh.position.z = 0.01;
-    projectorGroup.add(filmRibbonMesh);
-
-    // Illuminated Optical Gate Frame where film passes behind the lens
-    const gateFrame = new THREE.Mesh(
-      registerGeo(new THREE.BoxGeometry(0.18, 0.42, 0.28)),
-      accentGlowMat,
-    );
-    gateFrame.position.set(0.42, 0.03, 0);
-    projectorGroup.add(gateFrame);
-
-    // 3 Concentric Gyroscopic Calibration Rings + Instanced Calibration Studs
-    const gyroRoot = new THREE.Group();
-    gyroRoot.position.set(0.15, 0.05, 0);
-    scene.add(gyroRoot);
-
-    const ringSpecs = [
-      { radius: 2.15, tube: 0.028, mat: brushedGoldMat, studs: 32 },
-      { radius: 2.58, tube: 0.022, mat: darkTitaniumMat, studs: 40 },
-      { radius: 3.02, tube: 0.016, mat: accentGlowMat, studs: 48 },
-    ];
-    const gyroRings: THREE.Group[] = [];
-    const studGeo = registerGeo(new THREE.CylinderGeometry(0.026, 0.026, 0.06, 8));
-
-    ringSpecs.forEach((spec, idx) => {
-      const ringGroup = new THREE.Group();
-      const torus = new THREE.Mesh(
-        registerGeo(new THREE.TorusGeometry(spec.radius, spec.tube, 14, 96)),
-        spec.mat,
-      );
-      torus.rotation.y = Math.PI * 0.5;
-      ringGroup.add(torus);
-
-      // 4 machined caliper brackets around each gyro ring
-      for (let b = 0; b < 4; b++) {
-        const a = (b * Math.PI) / 2;
-        const bracket = new THREE.Mesh(
-          registerGeo(new THREE.BoxGeometry(0.12, 0.09, 0.1)),
-          idx === 1 ? brushedGoldMat : darkTitaniumMat,
-        );
-        bracket.position.set(0, Math.sin(a) * spec.radius, Math.cos(a) * spec.radius);
-        bracket.rotation.x = a;
-        ringGroup.add(bracket);
-      }
-
-      // Instanced precision calibration studs along the circumference
-      const studInst = new THREE.InstancedMesh(studGeo, chromeSteelMat, spec.studs);
-      for (let s = 0; s < spec.studs; s++) {
-        const a = (s / spec.studs) * Math.PI * 2;
-        _scratchVecA.set(0, Math.sin(a) * spec.radius, Math.cos(a) * spec.radius);
-        _scratchQuat.setFromAxisAngle(_scratchVecB.set(1, 0, 0), a);
-        _scratchMat4.compose(_scratchVecA, _scratchQuat, _scratchVecB.set(1, 1, 1));
-        studInst.setMatrixAt(s, _scratchMat4);
-      }
-      studInst.instanceMatrix.needsUpdate = true;
-      ringGroup.add(studInst);
-
-      gyroRoot.add(ringGroup);
-      gyroRings.push(ringGroup);
-    });
-
-    // Volumetric Optical Beam Cone (ShaderMaterial with Fresnel + Axial Falloff)
+    // =========================================================================
+    // 6. VOLUMETRIC PORTAL LIGHT CONE + 240 BOKEH DUST MOTES
+    // =========================================================================
     const beamUniforms = {
       uColor: { value: _scratchColorA.set(safeAccent).clone() },
-      uCoreColor: { value: _scratchColorB.set('#fff5dc').clone() },
       uTime: { value: 0 },
-      uOpen: { value: 0.15 },
+      uOpen: { value: 0.25 },
     };
-
     const beamMat = registerMat(
       new THREE.ShaderMaterial({
         uniforms: beamUniforms,
@@ -1046,51 +645,45 @@ export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
         `,
         fragmentShader: /* glsl */ `
           uniform vec3 uColor;
-          uniform vec3 uCoreColor;
           uniform float uTime;
           uniform float uOpen;
           varying vec2 vUv;
           varying vec3 vNormalView;
           varying vec3 vViewDir;
           void main() {
-            float axial = smoothstep(0.0, 0.14, vUv.y) * pow(1.0 - vUv.y, 1.55);
-            float fresnel = pow(abs(dot(normalize(vNormalView), normalize(vViewDir))), 1.35);
-            float shimmer = 0.88 + 0.12 * sin(vUv.x * 25.1327 + uTime * 2.2) * sin(vUv.y * 12.0 - uTime * 3.1);
-            vec3 col = mix(uColor, uCoreColor, smoothstep(0.4, 0.98, fresnel) * (1.0 - vUv.y * 0.6));
-            float alpha = axial * fresnel * shimmer * (0.04 + 0.42 * uOpen);
-            gl_FragColor = vec4(col, alpha);
+            float axial = smoothstep(0.0, 0.16, vUv.y) * pow(1.0 - vUv.y, 1.65);
+            float fresnel = pow(abs(dot(normalize(vNormalView), normalize(vViewDir))), 1.5);
+            float shimmer = 0.88 + 0.12 * sin(vUv.x * 18.85 + uTime * 1.9);
+            float alpha = axial * fresnel * shimmer * (0.08 + 0.28 * uOpen);
+            gl_FragColor = vec4(uColor * 1.25 + vec3(0.18), alpha);
           }
         `,
       }),
     );
 
-    const beamLength = 7.4;
-    const beamGeo = registerGeo(new THREE.CylinderGeometry(0.38, 2.35, beamLength, 48, 16, true));
-    // Flip UV.y so 0 is at narrow lens throat and 1 is far edge
-    const uvAttr = beamGeo.attributes.uv as THREE.BufferAttribute;
-    for (let i = 0; i < uvAttr.count; i++) {
-      uvAttr.setY(i, 1 - uvAttr.getY(i));
+    const beamGeo = registerGeo(new THREE.CylinderGeometry(0.75, 2.55, 7.2, 40, 1, true));
+    const beamUv = beamGeo.attributes.uv as THREE.BufferAttribute;
+    for (let i = 0; i < beamUv.count; i++) {
+      beamUv.setY(i, 1 - beamUv.getY(i));
     }
-    beamGeo.rotateZ(Math.PI * 0.5);
+    beamGeo.rotateX(Math.PI * 0.5);
     const beamMesh = new THREE.Mesh(beamGeo, beamMat);
-    beamMesh.position.set(1.9 + beamLength * 0.5, 0.08, 0);
-    projectorGroup.add(beamMesh);
+    beamMesh.position.z = 3.25;
+    sculptureRoot.add(beamMesh);
 
-    // 180 Shimmering Optical Dust Motes floating through the projection cone
-    const moteCount = 180;
+    const moteCount = isSoftwareGl ? 90 : 240;
     const motePositions = new Float32Array(moteCount * 3);
     const moteSeeds = new Float32Array(moteCount * 3);
     for (let i = 0; i < moteCount; i++) {
-      const dist = 1.6 + Math.random() * 6.5;
-      const spread = 0.45 + (dist - 1.6) * 0.34;
+      const z = -2.0 + Math.random() * 7.8;
+      const spread = 1.2 + Math.random() * 3.4;
       const theta = Math.random() * Math.PI * 2;
-      const r = Math.sqrt(Math.random()) * spread;
-      motePositions[i * 3] = dist;
-      motePositions[i * 3 + 1] = 0.08 + Math.sin(theta) * r;
-      motePositions[i * 3 + 2] = Math.cos(theta) * r;
+      motePositions[i * 3] = Math.cos(theta) * spread;
+      motePositions[i * 3 + 1] = 0.15 + Math.sin(theta) * spread * 0.72;
+      motePositions[i * 3 + 2] = z;
 
       moteSeeds[i * 3] = Math.random() * 100;
-      moteSeeds[i * 3 + 1] = 0.3 + Math.random() * 0.7;
+      moteSeeds[i * 3 + 1] = 0.35 + Math.random() * 0.65;
       moteSeeds[i * 3 + 2] = motePositions[i * 3 + 1];
     }
     const moteGeo = registerGeo(new THREE.BufferGeometry());
@@ -1098,11 +691,11 @@ export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
 
     const moteMat = registerMat(
       new THREE.PointsMaterial({
-        map: dustSpriteTex,
-        color: '#ffe9b8',
+        map: bokehTex,
+        color: '#ffeac0',
         size: 0.085,
         transparent: true,
-        opacity: 0.65,
+        opacity: 0.62,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
         sizeAttenuation: true,
@@ -1111,7 +704,7 @@ export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
     const motesPoints = new THREE.Points(moteGeo, moteMat);
     scene.add(motesPoints);
 
-    // Subtle pointer parallax
+    // Subtle responsive pointer parallax
     let pointerX = 0;
     let pointerY = 0;
     const handlePointerMove = (e: PointerEvent) => {
@@ -1122,7 +715,6 @@ export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
     };
     window.addEventListener('pointermove', handlePointerMove, { passive: true });
 
-    // ResizeObserver for crisp layout adaptation
     const resizeObserver = new ResizeObserver((entries) => {
       const entry = entries[0];
       if (!entry) return;
@@ -1134,25 +726,29 @@ export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
     });
     resizeObserver.observe(container);
 
-    // Animation State & Lifecycle Timing
+    // Pre-compile initial shader state cleanly once before animation begins
+    renderer.compile(scene, camera);
+
+    // Animation State & Clamped Accumulated Timeline (Immune to frame-1 compile jumps!)
     let rafId = 0;
     let disposed = false;
     let fadeTimer = 0;
-    const startTime = performance.now();
-    let prevTime = startTime;
-    let visualProgress = 0;
-    let smoothCamX = 4.5;
-    let smoothCamY = 2.05;
-    let smoothCamZ = 5.1;
-    let lastReportedPct = -1;
-    let lastReportedStage = -1;
-    let clenchingLock = 0;
+    let prevNow = performance.now();
+    let animTime = 0;
+    let showcaseSec = 0;
+    let portalProgress = 0;
+
+    let smoothCamX = -2.55;
+    let smoothCamY = -0.58;
+    let smoothCamZ = 5.45;
+    let smoothLookX = 0.15;
+    let smoothLookY = 0.08;
+    let smoothRoll = 0.0;
+    let smoothFov = 42;
 
     const triggerExit = () => {
       if (completionTriggeredRef.current || disposed) return;
       completionTriggeredRef.current = true;
-      setProgressPct(100);
-      setStageIndex(2);
       setIsFadingOut(true);
       fadeTimer = window.setTimeout(() => {
         if (!disposed) {
@@ -1164,136 +760,129 @@ export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
     const tick = (now: number) => {
       if (disposed) return;
 
-      const dt = Math.min(0.05, Math.max(0.001, (now - prevTime) / 1000));
-      prevTime = now;
-      const elapsedMs = now - startTime;
-      const elapsedSec = elapsedMs / 1000;
+      // Clamp delta strictly to <= 22ms so any initial shader compile never causes a visible jump
+      const rawDt = Math.max(0.001, (now - prevNow) / 1000);
+      prevNow = now;
+      const dt = Math.min(0.022, rawDt);
 
-      // Determine normalized target progress (waits cleanly near 88% if sceneReady is still false)
-      const timeProgress = Math.min(1, elapsedMs / MIN_SHOWCASE_MS);
+      animTime += dt;
       const ready = sceneReadyRef.current;
-      const skipped = skipRequestedRef.current;
 
-      let targetProgress: number;
-      if (prefersReducedMotion) {
-        targetProgress = ready ? 1 : Math.min(0.85, timeProgress);
-      } else if (skipped && ready) {
-        targetProgress = 1;
-      } else if (!ready) {
-        targetProgress = Math.min(0.88, timeProgress * 0.88);
-      } else {
-        targetProgress = timeProgress;
-      }
-
-      visualProgress = THREE.MathUtils.damp(visualProgress, targetProgress, ready ? 6.5 : 4.0, dt);
-      if (targetProgress >= 0.995 && visualProgress > 0.975) {
-        visualProgress = 1;
-      }
-
-      const pct = Math.min(100, Math.round(visualProgress * 100));
-      if (pct !== lastReportedPct) {
-        lastReportedPct = pct;
-        setProgressPct(pct);
-      }
-
-      const nextStage = pct < 38 ? 0 : pct < 80 ? 1 : 2;
-      if (nextStage !== lastReportedStage) {
-        lastReportedStage = nextStage;
-        setStageIndex(nextStage);
+      // Pace normalized timeline: smoothly glides toward 0.84 while waiting, then finishes portal dive
+      const timeCap = ready ? 1.0 : 0.84;
+      showcaseSec += dt * (ready ? 1.0 : 0.72);
+      const targetProgress = Math.min(timeCap, showcaseSec / MIN_SHOWCASE_SEC);
+      portalProgress = THREE.MathUtils.damp(portalProgress, targetProgress, ready ? 5.8 : 3.6, dt);
+      if (ready && targetProgress >= 0.995 && portalProgress > 0.98) {
+        portalProgress = 1.0;
       }
 
       if (!prefersReducedMotion) {
-        // Counter-rotating 70mm film reels & guide rollers
-        const reelSpeed = 1.6 + visualProgress * 2.1;
-        topReel.rotation.z -= dt * reelSpeed;
-        rearReel.rotation.z -= dt * reelSpeed * 0.86;
-        for (let r = 0; r < rollerMeshes.length; r++) {
-          rollerMeshes[r].rotation.y += dt * reelSpeed * 2.8;
+        // Gentle harmonic turbine wave + expanding portal iris bloom
+        const openEase = easeInOutCubic((portalProgress - 0.12) / 0.82);
+        for (let i = 0; i < bladeCount; i++) {
+          const wave = Math.sin(animTime * 2.1 - (i / bladeCount) * Math.PI * 2) * 0.045;
+          const baseTilt = THREE.MathUtils.lerp(0.28, 1.38, openEase);
+          bladePivotGroups[i].rotation.z = baseTilt + wave * (1 - openEase * 0.75);
         }
 
-        // Scroll continuous sprocket-perforated 70mm film strip through the optical gate
-        filmStripTex.offset.x -= dt * (0.48 + visualProgress * 0.45);
+        // Smooth continuous counter-rotation of outer ring + gyroscopic arcs
+        sculptureRoot.rotation.z = animTime * 0.08;
+        gyroRingA.rotation.x = Math.sin(animTime * 0.55) * 0.34 * (1 - openEase * 0.85);
+        gyroRingA.rotation.y = animTime * 0.42;
+        gyroRingB.rotation.x = Math.cos(animTime * 0.48) * 0.42 * (1 - openEase * 0.85);
+        gyroRingB.rotation.y = -animTime * 0.58;
 
-        // Subtle projector pitch breathing
-        projectorGroup.rotation.z = Math.sin(elapsedSec * 1.1) * 0.025;
-        projectorGroup.position.y = 0.05 + Math.sin(elapsedSec * 1.4) * 0.02;
+        // Prism diamond hovers & rotates smoothly, parting gracefully right before camera passes through
+        const diveT = easeInOutCubic((portalProgress - 0.74) / 0.26);
+        coreGroup.rotation.y = animTime * 0.75;
+        coreGroup.rotation.x = Math.sin(animTime * 0.9) * 0.22;
+        const prismScale = THREE.MathUtils.lerp(1.0, 0.08, diveT);
+        coreGroup.scale.setScalar(prismScale);
+        coreGroup.position.y = Math.sin(animTime * 1.4) * 0.07 + diveT * 0.45;
 
-        // Gyro rings precess independently then smoothly lock coaxial into a portal at >= 72%
-        const alignT = THREE.MathUtils.smoothstep(visualProgress, 0.7, 0.98);
-        clenchingLock = THREE.MathUtils.damp(clenchingLock, alignT, 6, dt);
+        // Flowing golden ribbon helices rotate slowly in depth
+        ribbonsGroup.rotation.z = -animTime * 0.28;
 
-        const spinA = elapsedSec * 0.85;
-        const spinB = -elapsedSec * 0.62;
-        const spinC = elapsedSec * 0.44;
+        // Shader uniforms & core luminescence
+        ribbonUniforms.uTime.value = animTime;
+        auraUniforms.uTime.value = animTime;
+        auraUniforms.uBoost.value = 0.8 + openEase * 0.65;
+        beamUniforms.uTime.value = animTime;
+        beamUniforms.uOpen.value = 0.25 + openEase * 0.85;
+        coreLight.intensity = 3.2 + openEase * 3.4;
 
-        gyroRings[0].rotation.set(
-          THREE.MathUtils.lerp(Math.sin(spinA * 0.7) * 0.55, 0, clenchingLock),
-          THREE.MathUtils.lerp(spinA, 0, clenchingLock),
-          THREE.MathUtils.lerp(0.38, 0, clenchingLock),
-        );
-        gyroRings[1].rotation.set(
-          THREE.MathUtils.lerp(0.65, 0, clenchingLock),
-          THREE.MathUtils.lerp(spinB, 0, clenchingLock),
-          THREE.MathUtils.lerp(Math.cos(spinB * 0.8) * 0.5, 0, clenchingLock),
-        );
-        gyroRings[2].rotation.set(
-          THREE.MathUtils.lerp(-0.42 + Math.sin(spinC) * 0.35, 0, clenchingLock),
-          THREE.MathUtils.lerp(spinC * 0.85, 0, clenchingLock),
-          THREE.MathUtils.lerp(-0.28, 0, clenchingLock),
-        );
-
-        // 8-Blade Mechanical Iris opens smoothly flat in the YZ optical aperture plane
-        const irisOpen = THREE.MathUtils.smoothstep(visualProgress, 0.12, 0.94);
-        const bladeAngle = THREE.MathUtils.lerp(0.16, 1.18, irisOpen);
-        for (let b = 0; b < irisBlades.length; b++) {
-          irisBlades[b].rotation.z = bladeAngle;
-        }
-
-        // Lamp core & volumetric beam brighten dynamically with iris opening
-        beamUniforms.uTime.value = elapsedSec;
-        beamUniforms.uOpen.value = 0.15 + irisOpen * 0.95;
-        chamberPointLight.intensity = 1.4 + irisOpen * 3.8 + Math.sin(elapsedSec * 8) * 0.08;
-        accentGlowMat.emissiveIntensity = 1.15 + irisOpen * 1.1;
-
-        // Dust mote gentle upward shimmer inside projection beam
-        const motePosAttr = moteGeo.attributes.position as THREE.BufferAttribute;
+        // Floating bokeh dust shimmer
+        const posAttr = moteGeo.attributes.position as THREE.BufferAttribute;
         for (let i = 0; i < moteCount; i++) {
           const seed = moteSeeds[i * 3];
-          const speed = moteSeeds[i * 3 + 1];
+          const spd = moteSeeds[i * 3 + 1];
           const baseY = moteSeeds[i * 3 + 2];
-          motePosAttr.setY(i, baseY + Math.sin(elapsedSec * speed + seed) * 0.08);
+          posAttr.setY(i, baseY + Math.sin(animTime * spd + seed) * 0.09);
         }
-        motePosAttr.needsUpdate = true;
+        posAttr.needsUpdate = true;
 
-        // Camera choreography: heroic slow orbit sweeping around to lens-front, then diving in
-        const orbitAngle = THREE.MathUtils.lerp(0.88, 0.06, THREE.MathUtils.smoothstep(visualProgress, 0.0, 0.88));
-        const diveT = THREE.MathUtils.smoothstep(visualProgress, 0.82, 1.0);
-        const orbitRadius = THREE.MathUtils.lerp(5.85, 2.35, diveT);
-        const targetCamX = Math.cos(orbitAngle) * orbitRadius + pointerX * 0.35 * (1 - diveT);
-        const targetCamY = THREE.MathUtils.lerp(1.75, 0.12, THREE.MathUtils.smoothstep(visualProgress, 0.25, 0.98)) - pointerY * 0.24 * (1 - diveT);
-        const targetCamZ = Math.sin(orbitAngle) * orbitRadius + pointerX * 0.22 * (1 - diveT);
+        // =====================================================================
+        // SWEEPING LOW-ANGLE CRANE ARC -> PORTAL PUSH-THROUGH CAMERA
+        // =====================================================================
+        const sweepT = easeOutQuart(Math.min(1, portalProgress / 0.85));
+        const orbitAngle = THREE.MathUtils.lerp(-0.48, 0.0, sweepT);
+        const orbitRadius = THREE.MathUtils.lerp(6.0, 3.85, sweepT);
 
-        smoothCamX = THREE.MathUtils.damp(smoothCamX, targetCamX, 4.5, dt);
-        smoothCamY = THREE.MathUtils.damp(smoothCamY, targetCamY, 4.5, dt);
-        smoothCamZ = THREE.MathUtils.damp(smoothCamZ, targetCamZ, 4.5, dt);
+        // Arc crests softly mid-glide then glides straight through center aperture z = -1.1
+        const craneArcY =
+          Math.sin(sweepT * Math.PI) * 0.68 +
+          THREE.MathUtils.lerp(-0.62, 0.16, sweepT);
+
+        const targetX =
+          Math.sin(orbitAngle) * orbitRadius +
+          pointerX * 0.24 * (1 - diveT);
+        const targetY =
+          craneArcY - pointerY * 0.16 * (1 - diveT);
+        const targetZ = THREE.MathUtils.lerp(
+          Math.cos(orbitAngle) * orbitRadius,
+          -1.15,
+          diveT,
+        );
+
+        smoothCamX = THREE.MathUtils.damp(smoothCamX, targetX, 6.2, dt);
+        smoothCamY = THREE.MathUtils.damp(smoothCamY, targetY, 6.2, dt);
+        smoothCamZ = THREE.MathUtils.damp(smoothCamZ, targetZ, 6.2, dt);
 
         camera.position.set(smoothCamX, smoothCamY, smoothCamZ);
-        const lookX = THREE.MathUtils.lerp(0.25, 1.85, diveT);
-        camera.lookAt(lookX, 0.05, 0);
+
+        // Subtle banked cinema roll during arc sweep, leveling smoothly to 0 on entry
+        const targetRoll = Math.sin(sweepT * Math.PI) * -0.055 * (1 - diveT);
+        smoothRoll = THREE.MathUtils.damp(smoothRoll, targetRoll, 5.5, dt);
+
+        const targetLookX = THREE.MathUtils.lerp(0.14, 0, sweepT);
+        const targetLookY = THREE.MathUtils.lerp(0.08, 0.16, sweepT);
+        smoothLookX = THREE.MathUtils.damp(smoothLookX, targetLookX, 6.0, dt);
+        smoothLookY = THREE.MathUtils.damp(smoothLookY, targetLookY, 6.0, dt);
+
+        camera.lookAt(smoothLookX, smoothLookY, THREE.MathUtils.lerp(0, -3.5, diveT));
+        camera.rotateZ(smoothRoll);
+
+        // Dynamic cinema lens FOV breath: 42° wide hero -> 55° portal push-through
+        const targetFov = THREE.MathUtils.lerp(42, 55, easeInOutCubic(portalProgress));
+        if (Math.abs(targetFov - smoothFov) > 0.02) {
+          smoothFov = THREE.MathUtils.damp(smoothFov, targetFov, 5.5, dt);
+          camera.fov = smoothFov;
+          camera.updateProjectionMatrix();
+        }
       } else {
-        camera.position.set(4.1, 1.4, 3.6);
-        camera.lookAt(0.25, 0.05, 0);
+        camera.position.set(0, 0.12, 4.9);
+        camera.lookAt(0, 0.16, 0);
       }
 
       renderer.render(scene, camera);
 
-      if (ready && (visualProgress >= 0.999 || (prefersReducedMotion && elapsedMs > 550))) {
+      if (ready && (portalProgress >= 0.996 || (prefersReducedMotion && animTime > 0.6))) {
         triggerExit();
         return;
       }
 
       if (isSoftwareGl) {
-        // Cooperative pacing on software renderers per threejs guidelines
         window.setTimeout(() => {
           if (!disposed) {
             rafId = requestAnimationFrame(tick);
@@ -1318,7 +907,6 @@ export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
       geometries.forEach((g) => g.dispose());
       materials.forEach((m) => m.dispose());
       textures.forEach((t) => t.dispose());
-      envTarget.dispose();
       renderer.dispose();
 
       if (renderer.domElement.parentNode === container) {
@@ -1329,81 +917,35 @@ export const TheaterLoading3D: React.FC<TheaterLoading3DProps> = ({
 
   return (
     <div
-      className={`fixed inset-0 z-40 overflow-hidden bg-[#050609] text-[#F4F1EA] transition-opacity duration-500 ${
+      className={`fixed inset-0 z-40 overflow-hidden bg-[#040509] text-[#F4F1EA] transition-opacity duration-500 ${
         isFadingOut ? 'pointer-events-none opacity-0' : 'opacity-100'
       }`}
       aria-live="polite"
     >
-      {/* 3D WebGL Projection Showcase Stage */}
+      {/* 3D WebGL Aperture Showcase Stage */}
       <div ref={mountRef} className="absolute inset-0 h-full w-full" />
 
-      {/* Subtle radial edge vignette (solid/transparent gradient, zero backdrop-blur) */}
+      {/* Subtle Bottom Vignette for Clean Legibility (Zero Backdrop-Blur) */}
       <div
         className="pointer-events-none absolute inset-0"
         style={{
           background:
-            'radial-gradient(circle at 50% 48%, rgba(5,6,9,0) 38%, rgba(5,6,9,0.72) 100%)',
+            'radial-gradient(circle at 50% 45%, rgba(4,5,9,0) 40%, rgba(4,5,9,0.72) 100%)',
         }}
       />
 
-      {/* Software / Context-Loss Fallback Center Card */}
+      {/* Software / Context-Loss Fallback */}
       {contextLost && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center">
-          <div className="h-11 w-11 animate-spin rounded-full border-2 border-[#D4AF37]/25 border-t-[#D4AF37]" />
-          <p className="mt-5 font-display text-3xl text-[#F4F1EA]">{theaterName}</p>
+        <div className="absolute inset-0 flex items-center justify-center p-6 text-center">
+          <div className="h-10 w-10 animate-spin rounded-full border-2 border-[#D4AF37]/25 border-t-[#D4AF37]" />
         </div>
       )}
 
-      {/* Top-Left Editorial Title HUD (Unboxed, Zero Pills/Dots) */}
-      <header className="pointer-events-none absolute top-6 left-6 right-6 z-10 sm:top-8 sm:left-10">
-        <p className="text-[11px] font-medium uppercase tracking-[0.22em] text-[#D4AF37]/85">
-          {category} &middot; Seat {seatLabel}
-        </p>
-        <h2 className="mt-1.5 font-display text-3xl font-medium tracking-tight text-[#F4F1EA] sm:text-4xl">
+      {/* Theater Name Only — Zero Other Text */}
+      <div className="pointer-events-none absolute inset-x-0 bottom-10 z-10 flex justify-center px-6 text-center sm:bottom-12">
+        <h2 className="font-display text-3xl font-medium tracking-[0.06em] text-[#F4F1EA] drop-shadow-[0_4px_24px_rgba(0,0,0,0.85)] sm:text-5xl">
           {theaterName}
         </h2>
-      </header>
-
-      {/* Bottom Precision Progress & Skip Dock (Solid RGBA Surface, No Backdrop Blur) */}
-      <div className="absolute inset-x-0 bottom-6 z-10 flex justify-center px-5 sm:bottom-8">
-        <div className="flex w-full max-w-md flex-col gap-2.5 rounded-xl border border-white/12 bg-[#090A0F]/88 px-5 py-4 shadow-2xl">
-          <div className="flex items-center justify-between gap-4">
-            <span className="text-xs font-medium tracking-wide text-neutral-300">
-              {STAGE_MESSAGES[stageIndex]?.label ?? STAGE_MESSAGES[0].label}
-            </span>
-            <span className="font-mono-tabular text-xs font-semibold text-[#E5C158]">
-              {progressPct}%
-            </span>
-          </div>
-
-          <div className="h-1 w-full overflow-hidden rounded-full bg-white/10">
-            <div
-              className="h-full rounded-full transition-[width] duration-150 ease-out"
-              style={{
-                width: `${progressPct}%`,
-                backgroundColor: /^#[0-9a-fA-F]{6}$/.test(accentColor) ? accentColor : '#D4AF37',
-              }}
-            />
-          </div>
-
-          <div className="flex items-center justify-between pt-0.5">
-            <span className="text-[11px] text-neutral-500">
-              Preparing auditorium entrance
-            </span>
-            <button
-              type="button"
-              onClick={handleSkip}
-              disabled={!sceneReady}
-              className={`rounded px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider transition-colors whitespace-nowrap ${
-                sceneReady
-                  ? 'text-[#E5C158] hover:bg-white/8 hover:text-[#F4F1EA] cursor-pointer'
-                  : 'text-neutral-600 cursor-default'
-              }`}
-            >
-              Skip
-            </button>
-          </div>
-        </div>
       </div>
     </div>
   );

@@ -870,7 +870,7 @@ export const EntranceCorridor3D: React.FC<EntranceCorridor3DProps> = ({
 
         bays.push(
           <group key={`corridor-bay-${bi}-${side}`} position={[wx, topTierY, bz]}>
-            {/* Flanking Structural Pilaster / Column */}
+            {/* Flanking Structural Pilaster / Column with Base Plinth, Capital & Wall Sconce */}
             <mesh
               position={[inDir * 0.04, wallH / 2, -baySpacing * 0.47]}
               material={materials.trimMat}
@@ -878,11 +878,48 @@ export const EntranceCorridor3D: React.FC<EntranceCorridor3DProps> = ({
             >
               <boxGeometry args={[0.16, wallH, 0.16]} />
             </mesh>
+            {/* Pilaster Pedestal Plinth & Crown Capital */}
+            <mesh
+              position={[inDir * 0.05, 0.14, -baySpacing * 0.47]}
+              material={materials.metalMat}
+            >
+              <boxGeometry args={[0.2, 0.28, 0.22]} />
+            </mesh>
+            <mesh
+              position={[inDir * 0.05, wallH - 0.12, -baySpacing * 0.47]}
+              material={materials.metalMat}
+            >
+              <boxGeometry args={[0.21, 0.18, 0.23]} />
+            </mesh>
             <mesh
               position={[inDir * 0.06, wallH * 0.5, -baySpacing * 0.47]}
               material={materials.accentGlowMat}
             >
               <boxGeometry args={[0.025, wallH * 0.84, 0.028]} />
+            </mesh>
+
+            {/* Architectural Cylindrical Up/Down Wall Sconce on Pilaster Face */}
+            <group position={[inDir * 0.13, wallH * 0.58, -baySpacing * 0.47]}>
+              <mesh material={materials.metalMat}>
+                <cylinderGeometry args={[0.042, 0.042, 0.34, 14]} />
+              </mesh>
+              <mesh position={[0, 0.178, 0]} material={materials.accentGlowMat}>
+                <cylinderGeometry args={[0.045, 0.045, 0.026, 14]} />
+              </mesh>
+              <mesh position={[0, -0.178, 0]} material={materials.secondaryGlowMat}>
+                <cylinderGeometry args={[0.045, 0.045, 0.026, 14]} />
+              </mesh>
+              <mesh position={[-inDir * 0.035, 0, 0]} material={materials.trimMat}>
+                <boxGeometry args={[0.06, 0.12, 0.05]} />
+              </mesh>
+            </group>
+
+            {/* Lower Wainscot Dado Base & Horizontal Metallic Dado Rail */}
+            <mesh position={[inDir * 0.035, 0.44, 0]} material={materials.trimMat}>
+              <boxGeometry args={[0.045, 0.88, baySpacing * 0.82]} />
+            </mesh>
+            <mesh position={[inDir * 0.062, 0.9, 0]} material={materials.metalMat}>
+              <boxGeometry args={[0.045, 0.045, baySpacing * 0.84]} />
             </mesh>
 
             {/* Pattern-Specific Architectural Sculptural Bay */}
@@ -1098,7 +1135,7 @@ export const EntranceCorridor3D: React.FC<EntranceCorridor3DProps> = ({
       {/* ===================================================================== */}
       {!isBeach && (
         <group>
-          {/* Main Corridor Floor + Woven/Stone Runner + Illuminated Guide Rails */}
+          {/* Main Corridor Floor + Woven/Stone Runner + Brushed Metal Binders + Illuminated Guide Rails */}
           <mesh
             position={[theme.portalX, topTierY - 0.08, (backZ + corridorEndZ) * 0.5]}
             material={materials.floorMat}
@@ -1114,18 +1151,63 @@ export const EntranceCorridor3D: React.FC<EntranceCorridor3DProps> = ({
             <boxGeometry args={[Math.min(theme.portalW * 0.86, 1.95), 0.016, theme.corridorLength - 0.2]} />
           </mesh>
           {[-1, 1].map((side) => (
-            <mesh
-              key={`floor-led-${side}`}
-              position={[
-                theme.portalX + side * (Math.min(theme.portalW * 0.43, 0.98) + 0.03),
-                topTierY + 0.016,
-                (backZ + corridorEndZ) * 0.5,
-              ]}
-              material={materials.accentGlowMat}
-            >
-              <boxGeometry args={[0.022, 0.012, theme.corridorLength - 0.35]} />
-            </mesh>
+            <group key={`floor-rails-${side}`}>
+              <mesh
+                position={[
+                  theme.portalX + side * (Math.min(theme.portalW * 0.43, 0.98) + 0.03),
+                  topTierY + 0.016,
+                  (backZ + corridorEndZ) * 0.5,
+                ]}
+                material={materials.accentGlowMat}
+              >
+                <boxGeometry args={[0.022, 0.012, theme.corridorLength - 0.35]} />
+              </mesh>
+              <mesh
+                position={[
+                  theme.portalX + side * (Math.min(theme.portalW * 0.43, 0.98) + 0.055),
+                  topTierY + 0.012,
+                  (backZ + corridorEndZ) * 0.5,
+                ]}
+                material={materials.metalMat}
+              >
+                <boxGeometry args={[0.028, 0.014, theme.corridorLength - 0.22]} />
+              </mesh>
+              {/* Continuous Perimeter Wall Baseboard + Floor Cove Accent Wash */}
+              <mesh
+                position={[
+                  theme.portalX + side * (theme.corridorWidth / 2 - 0.025),
+                  topTierY + 0.09,
+                  (backZ + corridorEndZ) * 0.5,
+                ]}
+                material={materials.trimMat}
+              >
+                <boxGeometry args={[0.06, 0.18, theme.corridorLength - 0.12]} />
+              </mesh>
+              <mesh
+                position={[
+                  theme.portalX + side * (theme.corridorWidth / 2 - 0.055),
+                  topTierY + 0.014,
+                  (backZ + corridorEndZ) * 0.5,
+                ]}
+                material={materials.secondaryGlowMat}
+              >
+                <boxGeometry args={[0.016, 0.014, theme.corridorLength - 0.25]} />
+              </mesh>
+            </group>
           ))}
+
+          {/* Turnstile Plaza Inlaid Architectural Floor Medallion */}
+          <group position={[theme.portalX, topTierY + 0.018, gateZ]}>
+            <mesh rotation={[-Math.PI / 2, 0, 0]} material={materials.trimMat} receiveShadow>
+              <circleGeometry args={[1.08, 40]} />
+            </mesh>
+            <mesh position={[0, 0.002, 0]} rotation={[-Math.PI / 2, 0, 0]} material={materials.metalMat}>
+              <ringGeometry args={[0.96, 1.06, 40]} />
+            </mesh>
+            <mesh position={[0, 0.003, 0]} rotation={[-Math.PI / 2, 0, 0]} material={materials.accentGlowMat}>
+              <ringGeometry args={[0.72, 0.75, 40]} />
+            </mesh>
+          </group>
 
           {/* Vestibule Collar (z = backZ+0.14 .. backZ+2.74, stays cleanly below booth floor) */}
           <mesh
@@ -1149,13 +1231,23 @@ export const EntranceCorridor3D: React.FC<EntranceCorridor3DProps> = ({
               </mesh>
               <mesh
                 position={[
+                  theme.portalX + side * (theme.corridorWidth / 2 - 0.04),
+                  topTierY + vestibuleClearH - 0.06,
+                  backZ + 1.44,
+                ]}
+                material={materials.metalMat}
+              >
+                <boxGeometry args={[0.09, 0.09, 2.55]} />
+              </mesh>
+              <mesh
+                position={[
                   theme.portalX + side * (theme.corridorWidth / 2 - 0.02),
-                  topTierY + vestibuleClearH - 0.08,
+                  topTierY + vestibuleClearH - 0.12,
                   backZ + 1.44,
                 ]}
                 material={materials.accentGlowMat}
               >
-                <boxGeometry args={[0.04, 0.035, 2.4]} />
+                <boxGeometry args={[0.04, 0.032, 2.4]} />
               </mesh>
             </group>
           ))}
@@ -1167,42 +1259,98 @@ export const EntranceCorridor3D: React.FC<EntranceCorridor3DProps> = ({
           >
             <boxGeometry args={[theme.corridorWidth + 0.4, 0.16, indoorMainLen + 0.2]} />
           </mesh>
+          {/* Longitudinal Crown Cornice Beams Flanking Ceiling Perimeter */}
+          {[-1, 1].map((side) => (
+            <mesh
+              key={`crown-cornice-${side}`}
+              position={[
+                theme.portalX + side * (theme.corridorWidth / 2 - 0.08),
+                topTierY + theme.corridorHeight - 0.07,
+                indoorMainMidZ,
+              ]}
+              material={materials.metalMat}
+            >
+              <boxGeometry args={[0.16, 0.14, indoorMainLen]} />
+            </mesh>
+          ))}
           {/* Soffit Step Bulkhead Sealing Vestibule-to-Grand-Hall Ceiling Jump */}
           {theme.corridorHeight - vestibuleClearH > 0.05 && (
-            <mesh
-              position={[
-                theme.portalX,
-                topTierY + (theme.corridorHeight + vestibuleClearH) * 0.5,
-                indoorMainStartZ,
-              ]}
-              material={materials.primaryWallMat}
-            >
-              <boxGeometry
-                args={[
-                  theme.corridorWidth + 0.3,
-                  theme.corridorHeight - vestibuleClearH + 0.12,
-                  0.18,
+            <group>
+              <mesh
+                position={[
+                  theme.portalX,
+                  topTierY + (theme.corridorHeight + vestibuleClearH) * 0.5,
+                  indoorMainStartZ,
                 ]}
-              />
-            </mesh>
+                material={materials.primaryWallMat}
+              >
+                <boxGeometry
+                  args={[
+                    theme.corridorWidth + 0.3,
+                    theme.corridorHeight - vestibuleClearH + 0.12,
+                    0.18,
+                  ]}
+                />
+              </mesh>
+              <mesh
+                position={[
+                  theme.portalX,
+                  topTierY + vestibuleClearH + 0.04,
+                  indoorMainStartZ + 0.09,
+                ]}
+                material={materials.metalMat}
+              >
+                <boxGeometry args={[theme.corridorWidth - 0.1, 0.08, 0.06]} />
+              </mesh>
+            </group>
           )}
 
-          {/* Corridor Ceiling Architectural Coffers / Cove Strips */}
+          {/* Coffered Architectural Ceiling Vaults + Acoustic Slats + Floating Linear Luminaires */}
           {Array.from({ length: bayCount }, (_, ci) => {
             const cz = indoorMainStartZ + (ci + 0.5) * baySpacing;
+            const cofferW = theme.corridorWidth - 0.56;
+            const cofferZ = baySpacing - 0.36;
             return (
               <group key={`ceil-beam-${ci}`} position={[theme.portalX, topTierY + theme.corridorHeight - 0.06, cz]}>
-                <mesh material={materials.trimMat}>
-                  <boxGeometry args={[theme.corridorWidth - 0.15, 0.12, 0.18]} />
+                {/* Transverse Coffer Cross-Beam */}
+                <mesh position={[0, 0, -baySpacing * 0.47]} material={materials.trimMat}>
+                  <boxGeometry args={[theme.corridorWidth - 0.12, 0.14, 0.18]} />
                 </mesh>
-                <mesh position={[0, -0.065, 0]} material={materials.accentGlowMat}>
-                  <boxGeometry args={[theme.corridorWidth * 0.72, 0.02, 0.05]} />
-                </mesh>
+                {/* Recessed Coffer Perimeter Trim */}
+                {[-cofferW * 0.5, cofferW * 0.5].map((cx, sxi) => (
+                  <mesh key={`cof-side-${sxi}`} position={[cx, 0.01, 0]} material={materials.trimMat}>
+                    <boxGeometry args={[0.06, 0.08, cofferZ]} />
+                  </mesh>
+                ))}
+                {/* Acoustic Ceiling Slats Nested Inside Coffer */}
+                {[-0.36, -0.18, 0, 0.18, 0.36].map((sx, si) => (
+                  <mesh
+                    key={`cof-slat-${si}`}
+                    position={[sx * (cofferW * 0.5), 0.03, 0]}
+                    material={materials.secondaryWallMat}
+                  >
+                    <boxGeometry args={[0.055, 0.045, cofferZ * 0.86]} />
+                  </mesh>
+                ))}
+                {/* Floating Architectural Linear Luminaire Pendant Bar */}
+                <group position={[0, -0.12, 0]}>
+                  <mesh material={materials.metalMat}>
+                    <boxGeometry args={[theme.corridorWidth * 0.62, 0.042, 0.1]} />
+                  </mesh>
+                  <mesh position={[0, -0.025, 0]} material={materials.accentGlowMat}>
+                    <boxGeometry args={[theme.corridorWidth * 0.56, 0.016, 0.055]} />
+                  </mesh>
+                  {[-theme.corridorWidth * 0.24, theme.corridorWidth * 0.24].map((rx, ri) => (
+                    <mesh key={`rod-${ri}`} position={[rx, 0.07, 0]} material={materials.metalMat}>
+                      <cylinderGeometry args={[0.01, 0.01, 0.14, 8]} />
+                    </mesh>
+                  ))}
+                </group>
               </group>
             );
           })}
 
-          {/* Corridor Side Walls & Rear Entrance End Wall */}
+          {/* Corridor Side Walls & Architectural Rear Entrance End Wall */}
           {[-1, 1].map((side) => (
             <mesh
               key={`main-side-wall-${side}`}
@@ -1217,12 +1365,23 @@ export const EntranceCorridor3D: React.FC<EntranceCorridor3DProps> = ({
               <boxGeometry args={[0.2, theme.corridorHeight + 0.16, indoorMainLen + 0.2]} />
             </mesh>
           ))}
-          <mesh
-            position={[theme.portalX, topTierY + theme.corridorHeight / 2, corridorEndZ + 0.1]}
-            material={materials.primaryWallMat}
-          >
-            <boxGeometry args={[theme.corridorWidth + 0.4, theme.corridorHeight + 0.2, 0.2]} />
-          </mesh>
+          <group position={[theme.portalX, topTierY, corridorEndZ]}>
+            <mesh
+              position={[0, theme.corridorHeight / 2, 0.1]}
+              material={materials.primaryWallMat}
+            >
+              <boxGeometry args={[theme.corridorWidth + 0.4, theme.corridorHeight + 0.2, 0.2]} />
+            </mesh>
+            <mesh position={[0, 0.1, -0.02]} material={materials.trimMat}>
+              <boxGeometry args={[theme.corridorWidth, 0.2, 0.08]} />
+            </mesh>
+            <mesh position={[0, theme.corridorHeight * 0.54, -0.02]} material={materials.secondaryWallMat}>
+              <boxGeometry args={[theme.corridorWidth * 0.68, theme.corridorHeight * 0.64, 0.06]} />
+            </mesh>
+            <mesh position={[0, theme.corridorHeight * 0.87, -0.04]} material={materials.accentGlowMat}>
+              <boxGeometry args={[theme.corridorWidth * 0.62, 0.032, 0.03]} />
+            </mesh>
+          </group>
 
           {/* Bespoke Patterned Architectural Wall Relief Bays */}
           {renderIndoorWallBays()}
@@ -1234,41 +1393,101 @@ export const EntranceCorridor3D: React.FC<EntranceCorridor3DProps> = ({
       {/* ===================================================================== */}
       {isBeach && (
         <group>
-          {/* Tiered Coastal Timber / Slate Boardwalk Pier Slabs Following Sand Slope */}
+          {/* Tiered Coastal Timber / Slate Boardwalk Pier Slabs + Illuminated Deck Edge Stringers */}
           {Array.from({ length: 12 }, (_, pi) => {
             const z0 = portalZ + 0.2 + pi * 0.62;
             const py = beachHeightAt(0, z0, beachVariant) + 0.02;
             return (
-              <mesh
-                key={`beach-plank-${pi}`}
-                position={[0, py, z0]}
-                material={pi % 2 === 0 ? materials.floorMat : materials.runnerMat}
-                receiveShadow
-              >
-                <boxGeometry args={[theme.corridorWidth, 0.08, 0.58]} />
-              </mesh>
+              <group key={`beach-plank-${pi}`} position={[0, py, z0]}>
+                <mesh
+                  material={pi % 2 === 0 ? materials.floorMat : materials.runnerMat}
+                  receiveShadow
+                >
+                  <boxGeometry args={[theme.corridorWidth, 0.08, 0.58]} />
+                </mesh>
+                {[-1, 1].map((side) => (
+                  <group key={`plank-trim-${side}`}>
+                    <mesh
+                      position={[side * (theme.corridorWidth * 0.5 - 0.06), 0.015, 0]}
+                      material={materials.trimMat}
+                    >
+                      <boxGeometry args={[0.12, 0.095, 0.62]} />
+                    </mesh>
+                    {pi % 2 === 0 && (
+                      <mesh
+                        position={[side * (theme.corridorWidth * 0.5 - 0.13), -0.01, 0]}
+                        material={materials.secondaryGlowMat}
+                      >
+                        <boxGeometry args={[0.025, 0.035, 0.54]} />
+                      </mesh>
+                    )}
+                  </group>
+                ))}
+              </group>
             );
           })}
 
-          {/* Coastal Pier Side Posts & Stringer Rails + Warm Torches or Bioluminescent Bollards */}
-          {[-1, 1].map((side) =>
-            [13.0, 14.8, 16.0, 17.6, 19.2].map((pz, pi) => {
-              const py = beachHeightAt(side * 1.55, pz, beachVariant);
-              return (
-                <group
-                  key={`beach-post-${side}-${pi}`}
-                  position={[side * 1.55, py, pz]}
-                >
-                  <mesh position={[0, 0.56, 0]} material={materials.trimMat}>
-                    <cylinderGeometry args={[0.065, 0.08, 1.12, 10]} />
-                  </mesh>
-                  <mesh position={[0, 1.16, 0]} material={materials.accentGlowMat}>
-                    <cylinderGeometry args={[0.045, 0.055, 0.16, 10]} />
-                  </mesh>
-                </group>
-              );
-            }),
-          )}
+          {/* Coastal Pier Lantern Posts + Continuous Sloped Timber Handrails & Guardrail Cables */}
+          {[-1, 1].map((side) => {
+            const postZList = [13.0, 14.8, 16.0, 17.6, 19.2];
+            const railX = side * 1.55;
+            return (
+              <group key={`beach-rail-side-${side}`}>
+                {postZList.map((pz, pi) => {
+                  const py = beachHeightAt(railX, pz, beachVariant);
+                  const nextPz = postZList[pi + 1];
+                  const nextPy = nextPz !== undefined ? beachHeightAt(railX, nextPz, beachVariant) : py;
+                  const segDz = nextPz !== undefined ? nextPz - pz : 0;
+                  const segDy = nextPy - py;
+                  const segLen = Math.sqrt(segDz * segDz + segDy * segDy);
+                  const segTilt = Math.atan2(segDy, segDz);
+
+                  return (
+                    <group key={`beach-post-${side}-${pi}`}>
+                      <group position={[railX, py, pz]}>
+                        <mesh position={[0, 0.56, 0]} material={materials.trimMat}>
+                          <cylinderGeometry args={[0.065, 0.085, 1.12, 12]} />
+                        </mesh>
+                        <mesh position={[0, 0.08, 0]} material={materials.metalMat}>
+                          <cylinderGeometry args={[0.11, 0.12, 0.14, 12]} />
+                        </mesh>
+                        <mesh position={[0, 1.16, 0]} material={materials.accentGlowMat}>
+                          <cylinderGeometry args={[0.048, 0.056, 0.16, 12]} />
+                        </mesh>
+                        {/* Tiered Bronze / Lantern Weather Cap */}
+                        <mesh position={[0, 1.27, 0]} material={materials.metalMat}>
+                          <cylinderGeometry args={[0.02, 0.12, 0.09, 12]} />
+                        </mesh>
+                      </group>
+
+                      {nextPz !== undefined && (
+                        <group
+                          position={[railX, (py + nextPy) * 0.5, (pz + nextPz) * 0.5]}
+                          rotation={[-segTilt, 0, 0]}
+                        >
+                          {/* Top Timber / Bronze Pier Handrail */}
+                          <mesh position={[0, 0.96, 0]} material={materials.trimMat}>
+                            <boxGeometry args={[0.08, 0.055, segLen + 0.04]} />
+                          </mesh>
+                          {/* Twin Tensioned Nautical Brass Guardrail Cables */}
+                          {[0.44, 0.7].map((ry, ri) => (
+                            <mesh
+                              key={`rail-cable-${ri}`}
+                              position={[0, ry, 0]}
+                              rotation={[Math.PI / 2, 0, 0]}
+                              material={materials.metalMat}
+                            >
+                              <cylinderGeometry args={[0.012, 0.012, segLen, 8]} />
+                            </mesh>
+                          ))}
+                        </group>
+                      )}
+                    </group>
+                  );
+                })}
+              </group>
+            );
+          })}
         </group>
       )}
 
@@ -1276,6 +1495,32 @@ export const EntranceCorridor3D: React.FC<EntranceCorridor3DProps> = ({
       {/* BESPOKE AUDITORIUM PORTAL FRAME + ANIMATED SINGLE/DOUBLE DOORS        */}
       {/* ===================================================================== */}
       <group position={[theme.portalX, portalFloorY, portalZ]}>
+        {/* Chamfered Metallic Doorway Threshold Sill & Illuminated Step Line */}
+        <mesh position={[0, 0.012, 0.02]} material={materials.metalMat}>
+          <boxGeometry args={[theme.portalW + 0.26, 0.024, 0.34]} />
+        </mesh>
+        <mesh position={[0, 0.025, 0.14]} material={materials.accentGlowMat}>
+          <boxGeometry args={[theme.portalW * 0.92, 0.008, 0.022]} />
+        </mesh>
+
+        {/* Flanking Architectural Portal Uplight Bollards / Totems */}
+        {[-1, 1].map((side) => (
+          <group
+            key={`portal-totem-${side}`}
+            position={[side * (theme.portalW / 2 + 0.24), 0, 0.24]}
+          >
+            <mesh position={[0, 0.26, 0]} material={materials.trimMat}>
+              <cylinderGeometry args={[0.055, 0.07, 0.52, 12]} />
+            </mesh>
+            <mesh position={[0, 0.55, 0]} material={materials.accentGlowMat}>
+              <cylinderGeometry args={[0.045, 0.045, 0.08, 12]} />
+            </mesh>
+            <mesh position={[0, 0.61, 0]} material={materials.metalMat}>
+              <cylinderGeometry args={[0.06, 0.06, 0.04, 12]} />
+            </mesh>
+          </group>
+        ))}
+
         {/* Sculpted Architectural Portal Surround */}
         <mesh position={[-theme.portalW / 2 - 0.08, theme.portalH / 2, -0.02]} material={materials.trimMat}>
           <boxGeometry args={[0.16, theme.portalH + 0.16, 0.36]} />

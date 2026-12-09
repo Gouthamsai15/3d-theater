@@ -1440,12 +1440,10 @@ export const VirtualCinemaPage: React.FC = () => {
         }`}
       />
 
-      {/* 3D Mechanical Projector Loading Showcase */}
+      {/* 3D Celestial Aperture Loading Showcase */}
       {!loadingDismissed && (
         <TheaterLoading3D
           theaterName={selectedTheaterConfig.theaterName}
-          category={selectedTheaterConfig.category}
-          seatLabel={selectedSeat.id}
           accentColor={selectedTheaterConfig.lightingProfile.accentColor}
           sceneReady={sceneReady}
           onComplete={handleLoadingComplete}
