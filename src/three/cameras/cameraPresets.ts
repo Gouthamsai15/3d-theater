@@ -64,25 +64,32 @@ export function getTheaterCameraPresetPose(
   }
 
   // Default: 'overview'
+  const midDeckFloorY =
+    Math.floor(Math.max(1, config.seatingRows) * 0.5) * config.rowElevationStep;
+  const overviewTargetY = isKinetic4dx
+    ? 4.75
+    : Math.min(
+        config.auditoriumHeight * 0.55,
+        Math.max(config.screenPosition[1] * 0.54, midDeckFloorY + 1.85),
+      );
   const rearY = isKinetic4dx
     ? 5.15
     : Math.min(
-        config.auditoriumHeight - 1.1,
-        (config.seatingRows - 1) * config.rowElevationStep + 2.4,
+        config.auditoriumHeight - (config.auditoriumHeight > 14 ? 1.55 : 1.1),
+        Math.max(
+          (config.seatingRows - 1) * config.rowElevationStep + 2.35,
+          overviewTargetY + 4.8,
+        ),
       );
   const rearZ = isKinetic4dx
     ? 9.6
-    : Math.min(config.auditoriumLength / 2 - 0.9, config.auditoriumLength * 0.3);
-  const initialCamX = isKinetic4dx ? 0 : config.auditoriumWidth * 0.22;
+    : Math.min(config.auditoriumLength / 2 - 1.2, config.auditoriumLength * 0.34);
+  const initialCamX = isKinetic4dx ? 0 : Math.min(config.auditoriumWidth * 0.24, 9.2);
 
   return {
     position: [initialCamX, rearY, rearZ],
     target: isKinetic4dx
       ? [0, 4.75, -8.8]
-      : [
-          0,
-          Math.min(config.screenPosition[1] * 0.5, config.auditoriumHeight * 0.45),
-          -config.auditoriumLength * 0.06,
-        ],
+      : [0, overviewTargetY, -config.auditoriumLength * 0.06],
   };
 }

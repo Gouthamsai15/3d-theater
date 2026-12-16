@@ -25,6 +25,13 @@ import { getPortalLayoutMetrics } from './corridorThemes';
 import { FourDxLiveTelemetry } from './fourDxTelemetry';
 import { TreeOfLifeImaxCeilingAndStage } from './TreeOfLifeImaxArchitecture';
 import { PlanarFloorReflector } from './PlanarFloorReflector';
+import {
+  AisleAndTierSafetyRailings,
+  DcpServerRackAssembly,
+  EmergencyExitDoorAssembly,
+  FireExtinguisherAssembly,
+  ProjectionistDeskAssembly,
+} from './AuditoriumHardware';
 
 interface AuditoriumShellProps {
   config: TheaterConfiguration;
@@ -760,10 +767,6 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
       }),
       screenBounceUniforms,
     );
-    const exitSignMat = new THREE.MeshBasicMaterial({
-      map: textures.exitSignMap,
-      color: '#7aa896',
-    });
     const entranceSignMat = new THREE.MeshBasicMaterial({
       map: textures.entranceSignMap,
       transparent: true,
@@ -840,12 +843,6 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
       reflectivity: 0.85,
       depthWrite: false,
     });
-    const extinguisherMat = new THREE.MeshStandardMaterial({
-      color: '#991b1b',
-      roughness: 0.38,
-      metalness: 0.45,
-    });
-
     // Dedicated Projection Booth Materials
     const boothInteriorWallMat = new THREE.MeshStandardMaterial({
       color: '#14161d',
@@ -1116,7 +1113,6 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
       darkBronzeTrimMat,
       speakerMat,
       doorMat,
-      exitSignMat,
       entranceSignMat,
       posterMat,
       curtainMat,
@@ -1126,7 +1122,6 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
       obsidianRevealMat,
       brushedAluminumMat,
       temperedGlassMat,
-      extinguisherMat,
       boothInteriorWallMat,
       boothFloorMat,
       boothGlassMat,
@@ -2183,56 +2178,6 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
                 );
               })()}
 
-              {/* Compact aisle safety handrail posts (omitted on The Deccan, Tree of Life IMAX and Kinetic 4DX clean open stepped aisles) */}
-              {!isDeccanDolby && !isKinetic4dx && !isTreeOfLifeImax && (isCrimson4dx || isArctic4dx || isThunder4dx || isExoskeleton4dx || (rowElevationStep >= 0.4 && tier.row >= 2 && tier.row % 2 === 0)) && (
-                <group position={[ax + (ax >= 0 ? 0.52 : -0.52), tier.y, tier.z - tier.depth / 2 + 0.14]}>
-                  <mesh
-                    position={[0, 0.38, 0]}
-                    material={
-                      isThunder4dx
-                        ? materials.brushedAluminumMat
-                        : isCrimson4dx || isArctic4dx || isExoskeleton4dx || isKinetic4dx
-                          ? materials.nosingMat
-                          : materials.trimMetalMat
-                    }
-                  >
-                    <cylinderGeometry args={[0.022, 0.024, 0.76, 10]} />
-                  </mesh>
-                  <mesh
-                    position={[0, 0.015, 0]}
-                    material={isThunder4dx ? materials.brushedAluminumMat : materials.nosingMat}
-                  >
-                    <cylinderGeometry args={[0.048, 0.052, 0.03, 12]} />
-                  </mesh>
-                  <mesh
-                    position={[0, 0.76, rowSpacing * 0.48]}
-                    rotation={[Math.atan2(rowElevationStep, rowSpacing), 0, 0]}
-                    material={
-                      isThunder4dx
-                        ? materials.brushedAluminumMat
-                        : isCrimson4dx || isArctic4dx || isExoskeleton4dx || isKinetic4dx
-                          ? materials.nosingMat
-                          : materials.trimMetalMat
-                    }
-                  >
-                    <boxGeometry args={[0.038, 0.03, Math.hypot(rowSpacing, rowElevationStep) * 1.02]} />
-                  </mesh>
-                  {(isCrimson4dx || isArctic4dx || isExoskeleton4dx || isKinetic4dx) && (
-                    <mesh position={[0, 0.46, rowSpacing * 0.48]} rotation={[Math.atan2(rowElevationStep, rowSpacing), 0, 0]} material={materials.trimMetalMat}>
-                      <boxGeometry args={[0.02, 0.018, Math.hypot(rowSpacing, rowElevationStep) * 1.02]} />
-                    </mesh>
-                  )}
-                  {isThunder4dx && (
-                    <mesh
-                      position={[0, 0.44, rowSpacing * 0.48]}
-                      rotation={[Math.atan2(rowElevationStep, rowSpacing), 0, 0]}
-                      material={materials.temperedGlassMat}
-                    >
-                      <boxGeometry args={[0.016, 0.52, Math.hypot(rowSpacing, rowElevationStep) * 0.94]} />
-                    </mesh>
-                  )}
-                </group>
-              )}
               {/* Aisle Edge Low-Intensity Step Navigation Strip Lights */}
               {(isIce ||
                 isModernMultiplex ||
@@ -2296,79 +2241,19 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
             </group>
           )}
 
-          {/* Dark Metallic Safety Guardrails Along Stepped Stadium Tier Drop-Edges (Crimson Velocity & 4DX Exo-Skeleton 550) */}
-          {(isCrimson4dx || isExoskeleton4dx) &&
-            tier.row >= 1 &&
-            aisleXs.length === 2 &&
-            [
-              { x0: -W / 2 + 0.58, x1: aisleXs[0] - 0.58 },
-              { x0: aisleXs[0] + 0.58, x1: aisleXs[1] - 0.58 },
-              { x0: aisleXs[1] + 0.58, x1: W / 2 - 0.58 },
-            ].map((span, si) => {
-              const railW = Math.max(0.8, span.x1 - span.x0);
-              const railCx = (span.x0 + span.x1) * 0.5;
-              const railZ = tier.z - tier.depth / 2 + 0.08;
-              return (
-                <group key={`tier-guard-${tier.row}-${si}`} position={[railCx, tier.y, railZ]}>
-                  {/* Top & Mid Horizontal Dark Metallic Safety Rails */}
-                  <mesh position={[0, 0.44, 0]} material={materials.nosingMat}>
-                    <boxGeometry args={[railW, 0.032, 0.036]} />
-                  </mesh>
-                  <mesh position={[0, 0.24, 0]} material={materials.trimMetalMat}>
-                    <boxGeometry args={[railW, 0.022, 0.024]} />
-                  </mesh>
-                  {/* Vertical Steel Stanchions */}
-                  {[-railW * 0.48, 0, railW * 0.48].map((px, pi) => (
-                    <group key={`stanchion-${pi}`} position={[px, 0, 0]}>
-                      <mesh position={[0, 0.22, 0]} material={materials.nosingMat}>
-                        <cylinderGeometry args={[0.02, 0.022, 0.45, 10]} />
-                      </mesh>
-                      <mesh position={[0, 0.012, 0]} material={materials.trimMetalMat}>
-                        <cylinderGeometry args={[0.044, 0.048, 0.024, 10]} />
-                      </mesh>
-                    </group>
-                  ))}
-                </group>
-              );
-            })}
-
-          {/* Clear Tempered-Glass Safety Barriers with Brushed Aluminum Base Shoes (4DX Thunder Arena) */}
-          {isThunder4dx &&
-            tier.row >= 1 &&
-            aisleXs.length === 2 &&
-            [
-              { x0: -W / 2 + 0.58, x1: aisleXs[0] - 0.58 },
-              { x0: aisleXs[0] + 0.58, x1: aisleXs[1] - 0.58 },
-              { x0: aisleXs[1] + 0.58, x1: W / 2 - 0.58 },
-            ].map((span, si) => {
-              const railW = Math.max(0.8, span.x1 - span.x0);
-              const railCx = (span.x0 + span.x1) * 0.5;
-              const railZ = tier.z - tier.depth / 2 + 0.08;
-              return (
-                <group key={`tier-glass-barrier-${tier.row}-${si}`} position={[railCx, tier.y, railZ]}>
-                  {/* Brushed Aluminum Floor Base Shoe */}
-                  <mesh position={[0, 0.032, 0]} material={materials.brushedAluminumMat}>
-                    <boxGeometry args={[railW, 0.064, 0.056]} />
-                  </mesh>
-                  {/* Clear Tempered-Glass Safety Panel */}
-                  <mesh position={[0, 0.34, 0]} material={materials.temperedGlassMat}>
-                    <boxGeometry args={[railW - 0.04, 0.58, 0.018]} />
-                  </mesh>
-                  {/* Slim Brushed Aluminum Top Cap Rail */}
-                  <mesh position={[0, 0.64, 0]} material={materials.brushedAluminumMat}>
-                    <boxGeometry args={[railW, 0.028, 0.042]} />
-                  </mesh>
-                  {/* Minimal Brushed Aluminum End & Center Stanchions */}
-                  {[-railW * 0.48, 0, railW * 0.48].map((px, pi) => (
-                    <mesh key={`glass-post-${pi}`} position={[px, 0.32, 0]} material={materials.brushedAluminumMat}>
-                      <boxGeometry args={[0.034, 0.64, 0.046]} />
-                    </mesh>
-                  ))}
-                </group>
-              );
-            })}
         </group>
       ))}
+
+      {/* Brushed-Metal / Brass Aisle Stair Handrails & Tempered-Glass / Tension-Wire Tier-Edge Railings */}
+      <AisleAndTierSafetyRailings
+        config={config}
+        tiers={tiers}
+        aisleXs={aisleXs}
+        brassMat={materials.champagneBrassMat}
+        titaniumMat={materials.brushedAluminumMat}
+        darkSteelMat={materials.nosingMat}
+        temperedGlassMat={materials.temperedGlassMat}
+      />
 
       {/* Clean Flush Front Deck with Concealed Floor Fog Vents (4DX Thunder Arena) */}
       {isThunder4dx && (
@@ -4165,50 +4050,20 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
           />
         </mesh>
 
-        {/* Interior Left Operator Desk & Dual Monitoring Displays */}
-        <group position={[-boothWinW * 0.34, boothFloorY + 0.42, backZ + 0.95]}>
-          <mesh material={materials.projectorBodyMat}>
-            <boxGeometry args={[1.05, 0.06, 0.65]} />
-          </mesh>
-          <mesh position={[0, -0.2, 0]} material={materials.trimMetalMat}>
-            <boxGeometry args={[0.92, 0.34, 0.5]} />
-          </mesh>
-          {/* Console Monitors */}
-          <mesh position={[-0.22, 0.24, -0.1]} rotation={[-0.18, 0.15, 0]}>
-            <boxGeometry args={[0.36, 0.24, 0.03]} />
-            <meshStandardMaterial
-              color="#0b1220"
-              emissive="#38bdf8"
-              emissiveIntensity={0.28 + lightFactor * 0.45}
-            />
-          </mesh>
-          <mesh position={[0.22, 0.24, -0.1]} rotation={[-0.18, -0.1, 0]}>
-            <boxGeometry args={[0.34, 0.22, 0.03]} />
-            <meshStandardMaterial
-              color="#0b1220"
-              emissive={lightingProfile.accentColor}
-              emissiveIntensity={0.22 + lightFactor * 0.4}
-            />
-          </mesh>
-        </group>
+        {/* Interior Left Projectionist Desk with Articulated Dual VESA Monitors & Illuminated Mixing Console */}
+        <ProjectionistDeskAssembly
+          position={[-boothWinW * 0.36, boothFloorY, backZ + 1.12]}
+          rotation={[0, Math.PI - 0.46, 0]}
+          accentColor={lightingProfile.accentColor}
+          lightFactor={lightFactor}
+        />
 
-        {/* Interior Right DCP Media Server & Laser Chiller Rack */}
-        <group position={[boothWinW * 0.34, boothFloorY + 0.72, backZ + 1.05]}>
-          <mesh material={materials.projectorBodyMat}>
-            <boxGeometry args={[0.72, 1.32, 0.65]} />
-          </mesh>
-          {[-0.4, -0.15, 0.1, 0.35].map((ry, ri) => (
-            <group key={`rack-u-${ri}`} position={[0, ry, -0.33]}>
-              <mesh material={materials.projectorChromeMat}>
-                <boxGeometry args={[0.6, 0.14, 0.02]} />
-              </mesh>
-              <mesh position={[0.22, 0, -0.015]}>
-                <boxGeometry args={[0.04, 0.025, 0.01]} />
-                <meshBasicMaterial color={ri % 2 === 0 ? '#34d399' : '#38bdf8'} />
-              </mesh>
-            </group>
-          ))}
-        </group>
+        {/* Interior Right Perforated 42U DCP Media Server & Laser Chiller Rack */}
+        <DcpServerRackAssembly
+          position={[boothWinW * 0.36, boothFloorY, backZ + 1.24]}
+          rotation={[0, Math.PI + 0.34, 0]}
+          lightFactor={lightFactor}
+        />
 
         {/* Multi-Part 3D Digital Laser Cinema Projector Assembly (Aimed Throw Pitch + Gimbal Yoke + Dual-Laser IMAX/Dolby Rig + Multi-Element AR-Coated Optical Glass Lenses) */}
         {(() => {
@@ -4412,6 +4267,7 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
         !isBiophilicMoss &&
         !isCobaltHorizonImax &&
         !isTreeOfLifeImax &&
+        !isArtDecoImax &&
         [-0.22, 0.22].map((lzFactor, li) => (
           <mesh
             key={`hvac-vent-${li}`}
@@ -4432,7 +4288,7 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
         screenBounceUniforms={screenBounceUniforms}
       />
 
-      {/* Emergency Exit Doors near Front Left & Right + Dim EXIT Sign + Red Fire Extinguisher (omitted on private luxury residences, ScreenX, Dolby Cobalt Veil, Dolby Kakatiya, The Deccan, IMAX Cobalt Horizon & Kinetic 4DX clean corners) */}
+      {/* Multi-Part Emergency Exit Doors (Recessed Frames, Panic Push-Bars, Hinges, 3D Backlit EXIT Sign) & Detailed Fire Extinguishers */}
       {!isPrivateVolcanic &&
         !isPrivateChampagne &&
         !isScreenX &&
@@ -4445,54 +4301,65 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
         [-1, 1].map((side) => (
           <group
             key={`exit-${side}`}
-            position={[side * (W / 2 - 0.24), 1.18, frontZ + 2.4]}
+            position={[side * (W / 2 - 0.24), 0, frontZ + 2.4]}
             rotation={[0, (side * -Math.PI) / 2, 0]}
           >
-            <mesh material={materials.doorMat}>
-              <boxGeometry args={[1.15, 2.35, 0.1]} />
-            </mesh>
-            <mesh position={[0, 1.42, 0.04]} material={materials.exitSignMat}>
-              <planeGeometry args={[0.52, 0.2]} />
-            </mesh>
-            <mesh position={[side * 0.85, -0.35, 0.08]} material={materials.extinguisherMat}>
-              <cylinderGeometry args={[0.075, 0.075, 0.54, 12]} />
-            </mesh>
+            <EmergencyExitDoorAssembly
+              position={[0, 0, 0]}
+              hingeSide={side < 0 ? 1 : -1}
+              exitSignMap={textures.exitSignMap}
+              lightFactor={lightFactor}
+              frameMaterial={materials.stageMat}
+              leafMaterial={materials.doorMat}
+              stainlessMaterial={materials.brushedAluminumMat}
+              darkHardwareMaterial={materials.nosingMat}
+            />
+            <FireExtinguisherAssembly position={[side * 0.88, 0.56, 0.11]} />
           </group>
         ))}
 
-      {/* IMAX Cobalt Horizon: Flush Matte-Black Front Proscenium Exit Door & Dim EXIT Sign Next to Lower-Right Screen Corner */}
+      {/* IMAX Cobalt Horizon: Detailed Front Proscenium Exit Door, Push-Bar, 3D EXIT Housing & Side-Wall Fire Extinguisher */}
       {isCobaltHorizonImax && (
-        <group position={[W / 2 - 0.96, 1.16, frontZ + 0.69]}>
-          <mesh material={materials.stageMat}>
-            <boxGeometry args={[1.18, 2.36, 0.06]} />
-          </mesh>
-          <mesh position={[0, 0, 0.024]} material={materials.doorMat}>
-            <boxGeometry args={[1.06, 2.26, 0.05]} />
-          </mesh>
-          <mesh position={[0.36, -0.05, 0.055]} material={materials.nosingMat}>
-            <boxGeometry args={[0.14, 0.035, 0.03]} />
-          </mesh>
-          <mesh position={[0, 1.36, 0.042]} material={materials.exitSignMat}>
-            <planeGeometry args={[0.48, 0.18]} />
-          </mesh>
+        <group>
+          <EmergencyExitDoorAssembly
+            position={[W / 2 - 0.96, 0, frontZ + 0.69]}
+            doorWidth={1.12}
+            doorHeight={2.3}
+            hingeSide={1}
+            exitSignMap={textures.exitSignMap}
+            lightFactor={lightFactor}
+            frameMaterial={materials.stageMat}
+            leafMaterial={materials.doorMat}
+            stainlessMaterial={materials.brushedAluminumMat}
+            darkHardwareMaterial={materials.nosingMat}
+            compact
+          />
+          <FireExtinguisherAssembly
+            position={[W / 2 - 0.34, 0.56, frontZ + 1.58]}
+            rotation={[0, -Math.PI / 2, 0]}
+          />
         </group>
       )}
 
-      {/* 4DX Kinetic Arena 250: Clean Flush Matte-Black Proscenium Left Exit Door & Compact Green EXIT Sign */}
+      {/* 4DX Kinetic Arena 250: Detailed Proscenium Left Exit Door, Push-Bar, 3D EXIT Housing & Fire Extinguisher */}
       {isKinetic4dx && (
-        <group position={[-(W / 2 - wingWidth * 0.54), 1.16, screenPosition[2] + 0.33]}>
-          <mesh material={materials.stageMat}>
-            <boxGeometry args={[1.1, 2.34, 0.06]} />
-          </mesh>
-          <mesh position={[0, 0, 0.022]} material={materials.doorMat}>
-            <boxGeometry args={[0.98, 2.24, 0.048]} />
-          </mesh>
-          <mesh position={[-0.32, -0.04, 0.052]} material={materials.nosingMat}>
-            <boxGeometry args={[0.14, 0.032, 0.028]} />
-          </mesh>
-          <mesh position={[0, 1.33, 0.042]} material={materials.exitSignMat}>
-            <planeGeometry args={[0.42, 0.15]} />
-          </mesh>
+        <group>
+          <EmergencyExitDoorAssembly
+            position={[-(W / 2 - wingWidth * 0.54), 0, screenPosition[2] + 0.33]}
+            doorWidth={1.06}
+            doorHeight={2.28}
+            hingeSide={-1}
+            exitSignMap={textures.exitSignMap}
+            lightFactor={lightFactor}
+            frameMaterial={materials.stageMat}
+            leafMaterial={materials.doorMat}
+            stainlessMaterial={materials.brushedAluminumMat}
+            darkHardwareMaterial={materials.nosingMat}
+            compact
+          />
+          <FireExtinguisherAssembly
+            position={[-(W / 2 - wingWidth * 0.54) + 0.84, 0.56, screenPosition[2] + 0.43]}
+          />
         </group>
       )}
 
@@ -5069,66 +4936,329 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
         </group>
       )}
 
-      {ceilingLightStyle === 'coffered_starlight_coves' && (() => {
-        const beamCount = L > 34 ? 8 : 6;
-        const beamH = H > 15 ? 0.5 : 0.32;
-        const beamW = H > 15 ? 0.48 : 0.36;
-        const beamY = H - (H > 15 ? 0.44 : 0.34);
-        return (
-          <group>
-            {/* Dark Acoustic Coffered Grid Beams (Transverse + Longitudinal) */}
-            {Array.from({ length: beamCount }, (_, i) => (
-              <mesh
-                key={`deco-coffer-z-${i}`}
-                position={[0, beamY, frontZ + 2.5 + i * ((L - 5.0) / (beamCount - 1))]}
-                material={materials.stageMat}
-              >
-                <boxGeometry args={[W - 0.5, beamH, beamW]} />
-              </mesh>
-            ))}
-            {[-W * 0.34, -W * 0.11, W * 0.11, W * 0.34].map((cx, ci) => (
-              <group key={`deco-coffer-x-${ci}`} position={[cx, beamY, 0]}>
-                <mesh material={materials.stageMat}>
-                  <boxGeometry args={[beamW * 0.9, beamH * 0.94, L - 2.6]} />
+      {ceilingLightStyle === 'coffered_starlight_coves' &&
+        (isArtDecoImax ? (
+          (() => {
+            const innerSpineX = W * 0.145; // +/- 5.51m (frames central nave & leaves +/-8.55m Atmos pods centered in side bays)
+            const outerSpineX = W * 0.315; // +/- 11.97m
+            const bayZs = [-17.4, -9.8, -2.2, 5.4, 13.0, 18.8];
+            const outerWingSpan = W / 2 - innerSpineX - 0.5;
+            const outerWingCx = innerSpineX + outerWingSpan / 2 + 0.1;
+            const naveCenterZ = -2.2;
+            const sunburstAngles = Array.from({ length: 16 }, (_, i) => (i / 16) * Math.PI * 2);
+
+            return (
+              <group>
+                {/* Deep Midnight-Navy Acoustic Recessed Vault Deck */}
+                <mesh position={[0, H - 0.215, 0]} material={materials.matteIndigoDeepMat}>
+                  <boxGeometry args={[W - 1.2, 0.04, L - 1.2]} />
                 </mesh>
-                {H > 15 && (
-                  <mesh position={[0, -beamH * 0.48, 0]} material={materials.trimMetalMat}>
-                    <boxGeometry args={[0.075, 0.024, L - 2.6]} />
-                  </mesh>
+
+                {/* 4-Sided Stepped Architectural Walnut & Navy Crown Cornice + Warm 2700K Halo Perimeter Coves */}
+                {[-1, 1].map((side) => (
+                  <group key={`deco-imax-cove-lr-${side}`} position={[side * (W / 2 - 0.58), H - 0.42, 0]}>
+                    <mesh material={materials.walnutCofferMat}>
+                      <boxGeometry args={[0.92, 0.42, L - 0.8]} />
+                    </mesh>
+                    <mesh position={[-side * 0.24, -0.18, 0]} material={materials.matteIndigoBaffleMat}>
+                      <boxGeometry args={[0.52, 0.22, L - 1.2]} />
+                    </mesh>
+                    <mesh position={[-side * 0.48, -0.28, 0]} material={materials.champagneBrassMat}>
+                      <boxGeometry args={[0.085, 0.05, L - 1.2]} />
+                    </mesh>
+                    <mesh position={[-side * 0.42, 0.06, 0]}>
+                      <boxGeometry args={[0.14, 0.07, L - 1.5]} />
+                      <meshStandardMaterial
+                        color="#1f1407"
+                        emissive="#ffb347"
+                        emissiveIntensity={0.08 + wallAccentIntensity * 1.28}
+                        roughness={0.2}
+                      />
+                    </mesh>
+                  </group>
+                ))}
+                {[-1, 1].map((endSign) => (
+                  <group
+                    key={`deco-imax-cove-fb-${endSign}`}
+                    position={[0, H - 0.42, endSign * (L / 2 - 0.58)]}
+                  >
+                    <mesh material={materials.walnutCofferMat}>
+                      <boxGeometry args={[W - 1.5, 0.42, 0.92]} />
+                    </mesh>
+                    <mesh position={[0, -0.18, -endSign * 0.24]} material={materials.matteIndigoBaffleMat}>
+                      <boxGeometry args={[W - 1.8, 0.22, 0.52]} />
+                    </mesh>
+                    <mesh position={[0, -0.28, -endSign * 0.48]} material={materials.champagneBrassMat}>
+                      <boxGeometry args={[W - 1.8, 0.05, 0.085]} />
+                    </mesh>
+                    <mesh position={[0, 0.06, -endSign * 0.42]}>
+                      <boxGeometry args={[W - 2.0, 0.07, 0.14]} />
+                      <meshStandardMaterial
+                        color="#1f1407"
+                        emissive="#ffb347"
+                        emissiveIntensity={0.08 + wallAccentIntensity * 1.22}
+                        roughness={0.2}
+                      />
+                    </mesh>
+                  </group>
+                ))}
+
+                {/* 4 Stepped Longitudinal Art Deco Ceiling Spines (Flanking Central Nave & Atmos Bays) */}
+                {[-outerSpineX, -innerSpineX, innerSpineX, outerSpineX].map((cx, ci) => {
+                  const isInner = Math.abs(Math.abs(cx) - innerSpineX) < 0.2;
+                  const topW = isInner ? 0.92 : 0.72;
+                  const midW = isInner ? 0.62 : 0.48;
+                  const spineH = isInner ? 0.58 : 0.46;
+                  const spineY = H - 0.24 - spineH * 0.5;
+                  return (
+                    <group key={`deco-imax-spine-x-${ci}`} position={[cx, spineY, 0]}>
+                      <mesh position={[0, spineH * 0.24, 0]} material={materials.walnutCofferMat}>
+                        <boxGeometry args={[topW, spineH * 0.52, L - 1.8]} />
+                      </mesh>
+                      <mesh position={[0, -spineH * 0.14, 0]} material={materials.matteIndigoBaffleMat}>
+                        <boxGeometry args={[midW, spineH * 0.62, L - 1.9]} />
+                      </mesh>
+                      {[-midW * 0.42, midW * 0.42].map((bx, bi) => (
+                        <mesh key={`brass-trim-${bi}`} position={[bx, -spineH * 0.46, 0]} material={materials.champagneBrassMat}>
+                          <boxGeometry args={[0.075, 0.036, L - 1.9]} />
+                        </mesh>
+                      ))}
+                      {/* Brass-Bezel Architectural Downlights Along Spine */}
+                      {[-13.6, -6.0, 1.6, 9.2, 16.0].map((dz, di) => (
+                        <group key={`spine-spot-${di}`} position={[0, -spineH * 0.465, dz]}>
+                          <mesh material={materials.champagneBrassMat}>
+                            <cylinderGeometry args={[0.14, 0.16, 0.03, 16]} />
+                          </mesh>
+                          <mesh position={[0, -0.018, 0]} rotation={[Math.PI / 2, 0, 0]}>
+                            <circleGeometry args={[0.095, 16]} />
+                            <meshStandardMaterial
+                              color="#241a0d"
+                              emissive="#ffd58a"
+                              emissiveIntensity={0.05 + ceilingPuckIntensity * 1.15}
+                              roughness={0.18}
+                            />
+                          </mesh>
+                        </group>
+                      ))}
+                    </group>
+                  );
+                })}
+
+                {/* Transverse Stepped Coffer Ribs (Full Width at Ends, Open Over Central Sunburst Nave at z=-2.2) */}
+                {bayZs.map((bz, bi) => {
+                  const splitForNave = Math.abs(bz - naveCenterZ) < 0.25;
+                  const segments = splitForNave
+                    ? [
+                        { cx: -outerWingCx, w: outerWingSpan },
+                        { cx: outerWingCx, w: outerWingSpan },
+                      ]
+                    : [{ cx: 0, w: W - 1.3 }];
+
+                  return segments.map((seg, si) => (
+                    <group key={`deco-imax-rib-z-${bi}-${si}`} position={[seg.cx, H - 0.48, bz]}>
+                      <mesh position={[0, 0.14, 0]} material={materials.walnutCofferMat}>
+                        <boxGeometry args={[seg.w, 0.28, 0.82]} />
+                      </mesh>
+                      <mesh position={[0, -0.06, 0]} material={materials.matteIndigoBaffleMat}>
+                        <boxGeometry args={[seg.w - 0.1, 0.34, 0.52]} />
+                      </mesh>
+                      {[-0.22, 0.22].map((bzOff, bzi) => (
+                        <mesh key={`rib-brass-${bzi}`} position={[0, -0.235, bzOff]} material={materials.champagneBrassMat}>
+                          <boxGeometry args={[seg.w - 0.1, 0.032, 0.068]} />
+                        </mesh>
+                      ))}
+                    </group>
+                  ));
+                })}
+
+                {/* Stepped Geometric Brass Capitals at Rib/Spine Intersections */}
+                {bayZs.map((bz, bi) =>
+                  [-outerSpineX, -innerSpineX, innerSpineX, outerSpineX].map((cx, ci) => (
+                    <group key={`deco-cap-${bi}-${ci}`} position={[cx, H - 0.72, bz]}>
+                      <mesh material={materials.walnutCofferMat}>
+                        <boxGeometry args={[0.96, 0.09, 0.96]} />
+                      </mesh>
+                      <mesh position={[0, -0.055, 0]} material={materials.champagneBrassMat}>
+                        <boxGeometry args={[0.72, 0.04, 0.72]} />
+                      </mesh>
+                    </group>
+                  )),
                 )}
+
+                {/* Monumental Central Stepped Art Deco Sunburst Medallion & Warm Halo Vault */}
+                <group position={[0, H - 0.24, naveCenterZ]}>
+                  {/* Outer Rectangular Stepped Walnut & Brass Tray */}
+                  <mesh position={[0, -0.1, 0]} material={materials.walnutCofferMat}>
+                    <boxGeometry args={[9.8, 0.22, 13.6]} />
+                  </mesh>
+                  <mesh position={[0, -0.22, 0]} material={materials.matteIndigoDeepMat}>
+                    <boxGeometry args={[8.8, 0.18, 12.6]} />
+                  </mesh>
+                  {/* Brass Outer Medallion Border Frame */}
+                  {[
+                    { pos: [-4.45, -0.23, 0] as [number, number, number], size: [0.14, 0.08, 12.7] as [number, number, number] },
+                    { pos: [4.45, -0.23, 0] as [number, number, number], size: [0.14, 0.08, 12.7] as [number, number, number] },
+                    { pos: [0, -0.23, -6.32] as [number, number, number], size: [9.0, 0.08, 0.14] as [number, number, number] },
+                    { pos: [0, -0.23, 6.32] as [number, number, number], size: [9.0, 0.08, 0.14] as [number, number, number] },
+                  ].map((edge, ei) => (
+                    <mesh key={`med-frame-${ei}`} position={edge.pos} material={materials.champagneBrassMat}>
+                      <boxGeometry args={edge.size} />
+                    </mesh>
+                  ))}
+
+                  {/* Stepped Octagonal Brass Ring & Warm 2700K Halo Cove */}
+                  <mesh position={[0, -0.29, 0]} rotation={[Math.PI / 2, 0, Math.PI / 8]} material={materials.champagneBrassMat}>
+                    <torusGeometry args={[3.9, 0.095, 10, 8]} />
+                  </mesh>
+                  <mesh position={[0, -0.25, 0]} rotation={[Math.PI / 2, 0, Math.PI / 8]}>
+                    <torusGeometry args={[3.68, 0.07, 8, 8]} />
+                    <meshStandardMaterial
+                      color="#2b1906"
+                      emissive="#ffd078"
+                      emissiveIntensity={0.12 + wallAccentIntensity * 1.35}
+                      roughness={0.2}
+                    />
+                  </mesh>
+
+                  {/* 16 Radiating 3D Brushed-Brass Sunburst Rays */}
+                  {sunburstAngles.map((ang, ai) => {
+                    const isPrimary = ai % 2 === 0;
+                    const rayLen = isPrimary ? 3.55 : 2.75;
+                    const midR = 1.15 + rayLen * 0.42;
+                    return (
+                      <mesh
+                        key={`cen-sun-ray-${ai}`}
+                        position={[Math.cos(ang) * midR, -0.32, Math.sin(ang) * midR]}
+                        rotation={[0, -ang, 0]}
+                        material={isPrimary ? materials.champagneBrassMat : materials.darkBronzeTrimMat}
+                      >
+                        <boxGeometry args={[rayLen * 0.85, isPrimary ? 0.085 : 0.055, isPrimary ? 0.095 : 0.06]} />
+                      </mesh>
+                    );
+                  })}
+
+                  {/* Central Stepped Art Deco Alabaster & Champagne-Brass Rosette Chandelier */}
+                  <mesh position={[0, -0.35, 0]} material={materials.walnutCofferMat}>
+                    <cylinderGeometry args={[1.45, 1.65, 0.18, 8]} />
+                  </mesh>
+                  <mesh position={[0, -0.46, 0]} material={materials.champagneBrassMat}>
+                    <cylinderGeometry args={[1.05, 1.25, 0.1, 8]} />
+                  </mesh>
+                  <mesh position={[0, -0.58, 0]}>
+                    <cylinderGeometry args={[0.72, 0.92, 0.18, 8]} />
+                    <meshStandardMaterial
+                      color="#fff1d6"
+                      emissive="#ffd078"
+                      emissiveIntensity={0.14 + wallAccentIntensity * 1.15}
+                      roughness={0.28}
+                    />
+                  </mesh>
+                  <mesh position={[0, -0.7, 0]} material={materials.champagneBrassMat}>
+                    <cylinderGeometry args={[0.16, 0.56, 0.14, 8]} />
+                  </mesh>
+                </group>
+
+                {/* Front & Rear Central Nave Geometric Brass Rosette Accents */}
+                {[-13.6, 9.2].map((rz, ri) => (
+                  <group key={`nave-rosette-${ri}`} position={[0, H - 0.34, rz]}>
+                    <mesh material={materials.walnutCofferMat}>
+                      <boxGeometry args={[3.4, 0.14, 2.2]} />
+                    </mesh>
+                    <mesh position={[0, -0.09, 0]} rotation={[Math.PI / 2, 0, Math.PI / 4]} material={materials.champagneBrassMat}>
+                      <torusGeometry args={[0.88, 0.055, 8, 4]} />
+                    </mesh>
+                    <mesh position={[0, -0.1, 0]}>
+                      <cylinderGeometry args={[0.38, 0.46, 0.08, 8]} />
+                      <meshStandardMaterial
+                        color="#fff1d6"
+                        emissive="#ffd078"
+                        emissiveIntensity={0.08 + ceilingPuckIntensity * 0.95}
+                        roughness={0.28}
+                      />
+                    </mesh>
+                  </group>
+                ))}
+
+                {/* Multi-Scale Twinkling Fiber-Optic Starlight Points Inside Recessed Coffered Bays */}
+                {starPoints.map(([sx, sz], si) => {
+                  if (Math.abs(sx) < 5.0 && Math.abs(sz - naveCenterZ) < 6.8) return null;
+                  const radius = si % 5 === 0 ? 0.095 : si % 2 === 0 ? 0.068 : 0.048;
+                  return (
+                    <mesh key={`deco-imax-star-${si}`} position={[sx, H - 0.24, sz]} rotation={[Math.PI / 2, 0, 0]}>
+                      <circleGeometry args={[radius, 8]} />
+                      <meshStandardMaterial
+                        color="#101218"
+                        emissive={si % 2 === 0 ? '#fff4dc' : '#ffd078'}
+                        emissiveIntensity={0.12 + ceilingPuckIntensity * (si % 3 === 0 ? 1.55 : 1.05)}
+                      />
+                    </mesh>
+                  );
+                })}
               </group>
-            ))}
-            {/* Twinkling Fiber-Optic Starlight Points Inside Dark Coffered Bays */}
-            {starPoints.map(([sx, sz], si) => (
-              <mesh key={`deco-star-${si}`} position={[sx, H - 0.215, sz]} rotation={[Math.PI / 2, 0, 0]}>
-                <circleGeometry args={[si % 4 === 0 ? 0.055 : 0.036, 8]} />
-                <meshStandardMaterial
-                  color="#090a0e"
-                  emissive={si % 2 === 0 ? '#fff2d6' : '#ffd078'}
-                  emissiveIntensity={ceilingPuckIntensity * (si % 3 === 0 ? 1.4 : 0.9)}
-                />
-              </mesh>
-            ))}
-            {/* Concealed Warm 2700K Amber LED Perimeter Cove Strips Washing Down the Side Walls */}
-            {[-1, 1].map((side) => (
-              <group key={`deco-cove-wall-${side}`} position={[side * (W / 2 - 0.44), H - 0.29, 0]}>
-                <mesh material={materials.stageMat}>
-                  <boxGeometry args={[0.26, 0.14, L - 1.4]} />
-                </mesh>
-                <mesh position={[side * 0.04, 0.02, 0]}>
-                  <boxGeometry args={[0.14, 0.055, L - 1.6]} />
-                  <meshStandardMaterial
-                    color="#140d06"
-                    emissive="#ffb347"
-                    emissiveIntensity={wallAccentIntensity * 1.15}
-                    roughness={0.2}
-                  />
-                </mesh>
+            );
+          })()
+        ) : (
+          (() => {
+            const beamCount = L > 34 ? 8 : 6;
+            const beamH = H > 15 ? 0.5 : 0.32;
+            const beamW = H > 15 ? 0.48 : 0.36;
+            const beamY = H - (H > 15 ? 0.44 : 0.34);
+            return (
+              <group>
+                {/* Dark Acoustic Coffered Grid Beams (Transverse + Longitudinal) */}
+                {Array.from({ length: beamCount }, (_, i) => (
+                  <mesh
+                    key={`deco-coffer-z-${i}`}
+                    position={[0, beamY, frontZ + 2.5 + i * ((L - 5.0) / (beamCount - 1))]}
+                    material={materials.stageMat}
+                  >
+                    <boxGeometry args={[W - 0.5, beamH, beamW]} />
+                  </mesh>
+                ))}
+                {[-W * 0.34, -W * 0.11, W * 0.11, W * 0.34].map((cx, ci) => (
+                  <group key={`deco-coffer-x-${ci}`} position={[cx, beamY, 0]}>
+                    <mesh material={materials.stageMat}>
+                      <boxGeometry args={[beamW * 0.9, beamH * 0.94, L - 2.6]} />
+                    </mesh>
+                    {H > 15 && (
+                      <mesh position={[0, -beamH * 0.48, 0]} material={materials.trimMetalMat}>
+                        <boxGeometry args={[0.075, 0.024, L - 2.6]} />
+                      </mesh>
+                    )}
+                  </group>
+                ))}
+                {/* Twinkling Fiber-Optic Starlight Points Inside Dark Coffered Bays */}
+                {starPoints.map(([sx, sz], si) => (
+                  <mesh key={`deco-star-${si}`} position={[sx, H - 0.215, sz]} rotation={[Math.PI / 2, 0, 0]}>
+                    <circleGeometry args={[si % 4 === 0 ? 0.055 : 0.036, 8]} />
+                    <meshStandardMaterial
+                      color="#090a0e"
+                      emissive={si % 2 === 0 ? '#fff2d6' : '#ffd078'}
+                      emissiveIntensity={ceilingPuckIntensity * (si % 3 === 0 ? 1.4 : 0.9)}
+                    />
+                  </mesh>
+                ))}
+                {/* Concealed Warm 2700K Amber LED Perimeter Cove Strips Washing Down the Side Walls */}
+                {[-1, 1].map((side) => (
+                  <group key={`deco-cove-wall-${side}`} position={[side * (W / 2 - 0.44), H - 0.29, 0]}>
+                    <mesh material={materials.stageMat}>
+                      <boxGeometry args={[0.26, 0.14, L - 1.4]} />
+                    </mesh>
+                    <mesh position={[side * 0.04, 0.02, 0]}>
+                      <boxGeometry args={[0.14, 0.055, L - 1.6]} />
+                      <meshStandardMaterial
+                        color="#140d06"
+                        emissive="#ffb347"
+                        emissiveIntensity={wallAccentIntensity * 1.15}
+                        roughness={0.2}
+                      />
+                    </mesh>
+                  </group>
+                ))}
               </group>
-            ))}
-          </group>
-        );
-      })()}
+            );
+          })()
+        ))}
 
       {ceilingLightStyle === 'perimeter_halo' && !isDolbyCobalt && (
         <group position={[0, H - 0.36, 0]}>

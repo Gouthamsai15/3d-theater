@@ -1,4 +1,4 @@
-import React, { ComponentRef, useEffect, useMemo, useRef } from 'react';
+import React, { ComponentRef, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
@@ -111,7 +111,8 @@ function clampInsideHall(
     floorY = r * config.rowElevationStep;
   }
   const minY = floorY + 0.85;
-  const maxY = Math.max(minY + 0.5, config.auditoriumHeight - 0.75);
+  const ceilingMargin = config.auditoriumHeight > 12 ? 1.05 : 0.75;
+  const maxY = Math.max(minY + 0.5, config.auditoriumHeight - ceilingMargin);
   pos.y = THREE.MathUtils.clamp(pos.y, minY, maxY);
 }
 
@@ -140,14 +141,29 @@ export const FirstPersonCameraRig: React.FC<FirstPersonCameraRigProps> = ({
   hallPresetSignal = 0,
 }) => {
   const { camera, gl, size } = useThree();
+  const sizeRef = useRef(size);
+  sizeRef.current = size;
   const walkTimelineRef = useRef<gsap.core.Timeline | null>(null);
   const glideTweenRef = useRef<gsap.core.Tween | null>(null);
   const isGlidingRef = useRef(false);
+  const [isGliding, setIsGliding] = useState(false);
   const orbitControlsRef = useRef<ComponentRef<typeof OrbitControls> | null>(null);
   const hallTargetPosRef = useRef(new THREE.Vector3());
   const hallTargetLookRef = useRef(new THREE.Vector3());
+  const hallPresetRef = useRef<PreviewCameraPreset>(hallPreset);
+  hallPresetRef.current = hallPreset;
   const isHallPresetTransitioningRef = useRef(false);
-  const hallInitialPose = getTheaterCameraPresetPose(config, hallPreset);
+
+  const handleOrbitControlsRef = useCallback(
+    (instance: ComponentRef<typeof OrbitControls> | null) => {
+      orbitControlsRef.current = instance;
+      if (instance) {
+        instance.target.copy(hallTargetLookRef.current);
+        instance.update();
+      }
+    },
+    [],
+  );
 
   // Unlimited 360-degree yaw + comfortable pitch offset while seated or walking, with smooth inertia momentum
   const lookOffsetRef = useRef({
@@ -593,8 +609,12 @@ export const FirstPersonCameraRig: React.FC<FirstPersonCameraRigProps> = ({
     prevSeatIdRef.current = seat.id;
     prevViewModeRef.current = viewMode;
 
+    // Selecting another seat while already exploring in Hall Orbit shouldn't yank the camera away
+    if (viewMode === 'hall' && !modeChanged) return;
+
     glideTweenRef.current?.kill();
     isGlidingRef.current = true;
+    setIsGliding(true);
     lookOffsetRef.current.targetYaw = 0;
     lookOffsetRef.current.targetPitch = 0;
     lookOffsetRef.current.yaw = 0;
@@ -658,7 +678,7 @@ export const FirstPersonCameraRig: React.FC<FirstPersonCameraRigProps> = ({
         stridePhase: 0,
       };
     } else if (viewMode === 'hall') {
-      const pose = getTheaterCameraPresetPose(config, hallPreset);
+      const pose = getTheaterCameraPresetPose(config, hallPresetRef.current);
       const clampedHall = { x: pose.position[0], y: pose.position[1], z: pose.position[2] };
       clampInsideHall(clampedHall, config);
       targetPos = [clampedHall.x, clampedHall.y, clampedHall.z];
@@ -670,9 +690,10 @@ export const FirstPersonCameraRig: React.FC<FirstPersonCameraRigProps> = ({
       hallTargetLookRef.current.set(...pose.target);
       isHallPresetTransitioningRef.current = false;
     } else if (viewMode === 'screen_full') {
-      const fov = computeAdaptiveCinemaFov(config.categoryId, size.width, size.height);
+      const curSize = sizeRef.current;
+      const fov = computeAdaptiveCinemaFov(config.categoryId, curSize.width, curSize.height);
       const fovRad = THREE.MathUtils.degToRad(fov);
-      const viewportAspect = size.width / Math.max(1, size.height);
+      const viewportAspect = curSize.width / Math.max(1, curSize.height);
       const halfH = config.screenHeight / 2;
       const halfW = config.screenWidth / 2;
       const distV = halfH / Math.tan(fovRad / 2);
@@ -714,14 +735,21 @@ export const FirstPersonCameraRig: React.FC<FirstPersonCameraRigProps> = ({
       onComplete: () => {
         camera.position.set(...targetPos);
         camera.quaternion.copy(targetQuat);
+        glideTweenRef.current = null;
         isGlidingRef.current = false;
+        setIsGliding(false);
       },
     });
 
     return () => {
-      glideTweenRef.current?.kill();
+      if (glideTweenRef.current) {
+        glideTweenRef.current.kill();
+        glideTweenRef.current = null;
+        isGlidingRef.current = false;
+        setIsGliding(false);
+      }
     };
-  }, [seat, viewMode, entranceComplete, camera, config, colliders, corridorStateRef, size.width, size.height]);
+  }, [seat, viewMode, entranceComplete, camera, config, colliders, corridorStateRef]);
 
   // Smoothly animate OrbitControls camera & target when switching Hall camera presets
   useEffect(() => {
@@ -992,7 +1020,7 @@ export const FirstPersonCameraRig: React.FC<FirstPersonCameraRigProps> = ({
             isHallPresetTransitioningRef.current = false;
           }
         }
-        if (collidableMeshesRef?.current?.length) {
+        if (!isHallPresetTransitioningRef.current && collidableMeshesRef?.current?.length) {
           resolveOrbitRayCollision(
             orbitControlsRef.current.target,
             camera.position,
@@ -1196,22 +1224,21 @@ export const FirstPersonCameraRig: React.FC<FirstPersonCameraRigProps> = ({
     syncAudioListener();
   });
 
-  if (entranceComplete && viewMode === 'hall' && !isGlidingRef.current) {
+  if (entranceComplete && viewMode === 'hall' && !isGliding) {
     const isLongHall = config.theaterId === '4dx_kinetic_250';
     const hallMaxDistance =
       config.environmentProfile.architectureStyle === 'beach'
-        ? 24
+        ? 28
         : isLongHall
-          ? 25
+          ? 26
           : Math.max(
-              3.5,
-              Math.min(config.auditoriumWidth * 0.62, config.auditoriumLength * 0.5),
+              12,
+              Math.hypot(config.auditoriumWidth, config.auditoriumLength) * 0.65,
             );
     const mobile = isMobileDevice();
     return (
       <OrbitControls
-        ref={orbitControlsRef}
-        target={hallInitialPose.target}
+        ref={handleOrbitControlsRef}
         enablePan={false}
         enableDamping={!isSoftwareGl}
         dampingFactor={0.075}
@@ -1226,7 +1253,11 @@ export const FirstPersonCameraRig: React.FC<FirstPersonCameraRigProps> = ({
           isHallPresetTransitioningRef.current = false;
         }}
         onChange={() => {
-          if (orbitControlsRef.current && collidableMeshesRef?.current?.length) {
+          if (
+            !isHallPresetTransitioningRef.current &&
+            orbitControlsRef.current &&
+            collidableMeshesRef?.current?.length
+          ) {
             resolveOrbitRayCollision(
               orbitControlsRef.current.target,
               camera.position,
