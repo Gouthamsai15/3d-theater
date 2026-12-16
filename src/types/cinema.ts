@@ -19,6 +19,7 @@ export type TheaterId =
   | 'imax_aurora'
   | 'imax_solar'
   | 'imax_reference_400'
+  | 'imax_midnight_deco'
   | '4dx'
   | '4dx_crimson'
   | '4dx_arctic'

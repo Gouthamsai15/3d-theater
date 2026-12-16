@@ -244,12 +244,18 @@ const BeachSpeakers: React.FC<CinemaSpeakersProps> = ({
   const geos = useMemo(() => {
     const lineArrayCabGeo = buildTrapezoidCabinetGeometry(0.76, 0.56, 0.3, 0.5, 0.014);
     const lineArrayBaffleGeo = new THREE.BoxGeometry(0.68, 0.24, 0.022);
+    const lineMidRimGeo = new THREE.TorusGeometry(0.088, 0.01, 10, 24);
+    const lineMidConeGeo = buildWooferConeGeometry(0.082, 0.022, 0.024, 22);
     const lineHornGeo = buildHornWaveguideGeometry(0.2, 0.16, 0.045);
+    const lineHornBladeGeo = new THREE.BoxGeometry(0.012, 0.11, 0.036);
+    const splayPinGeo = new THREE.CylinderGeometry(0.014, 0.014, 0.06, 10);
+    splayPinGeo.rotateZ(Math.PI / 2);
 
     const subCabGeo = buildTrapezoidCabinetGeometry(1.06, 0.92, 0.88, 0.82, 0.022);
     const subBaffleGeo = new THREE.BoxGeometry(0.96, 0.78, 0.026);
     const subPlinthGeo = new THREE.BoxGeometry(1.16, 0.1, 0.9);
     const subRimGeo = new THREE.TorusGeometry(0.21, 0.018, 12, 28);
+    const subSurroundGeo = new THREE.TorusGeometry(0.188, 0.018, 12, 28);
     const subConeGeo = buildWooferConeGeometry(0.185, 0.048, 0.052, 26);
     const subDustGeo = new THREE.SphereGeometry(0.052, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.55);
     const subPortGeo = new THREE.BoxGeometry(0.78, 0.06, 0.04);
@@ -259,17 +265,29 @@ const BeachSpeakers: React.FC<CinemaSpeakersProps> = ({
     const paBaffleGeo = new THREE.BoxGeometry(0.5, 0.76, 0.024);
     const paHornGeo = buildHornWaveguideGeometry(0.28, 0.15, 0.05);
     const paWooferRimGeo = new THREE.TorusGeometry(0.165, 0.015, 12, 26);
+    const paWooferSurroundGeo = new THREE.TorusGeometry(0.148, 0.015, 10, 26);
     const paWooferConeGeo = buildWooferConeGeometry(0.148, 0.036, 0.044, 24);
+    const paPhasePlugGeo = new THREE.CylinderGeometry(0.008, 0.028, 0.036, 14);
+    paPhasePlugGeo.rotateX(Math.PI / 2);
+    const paDustCapGeo = new THREE.SphereGeometry(0.04, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.55);
+    const hexBoltGeo = new THREE.CylinderGeometry(0.008, 0.008, 0.012, 6);
+    hexBoltGeo.rotateX(Math.PI / 2);
+    const poleCollarGeo = new THREE.CylinderGeometry(0.045, 0.052, 0.075, 14);
     const ledSegGeo = new THREE.BoxGeometry(0.055, 0.028, 0.018);
 
     return {
       lineArrayCabGeo,
       lineArrayBaffleGeo,
+      lineMidRimGeo,
+      lineMidConeGeo,
       lineHornGeo,
+      lineHornBladeGeo,
+      splayPinGeo,
       subCabGeo,
       subBaffleGeo,
       subPlinthGeo,
       subRimGeo,
+      subSurroundGeo,
       subConeGeo,
       subDustGeo,
       subPortGeo,
@@ -277,7 +295,12 @@ const BeachSpeakers: React.FC<CinemaSpeakersProps> = ({
       paBaffleGeo,
       paHornGeo,
       paWooferRimGeo,
+      paWooferSurroundGeo,
       paWooferConeGeo,
+      paPhasePlugGeo,
+      paDustCapGeo,
+      hexBoltGeo,
+      poleCollarGeo,
       ledSegGeo,
     };
   }, []);
@@ -330,6 +353,14 @@ const BeachSpeakers: React.FC<CinemaSpeakersProps> = ({
       roughness: 0.36,
       metalness: 0.84,
     });
+    const aluminumHardwareMat = new THREE.MeshStandardMaterial({
+      color: '#7f8999',
+      normalMap: brushedMetalTex.normalMap,
+      normalScale: new THREE.Vector2(0.22, 0.22),
+      roughnessMap: brushedMetalTex.roughnessMap,
+      roughness: 0.22,
+      metalness: 0.92,
+    });
     const coneMat = new THREE.MeshStandardMaterial({
       color: '#1b2029',
       roughness: 0.64,
@@ -374,6 +405,7 @@ const BeachSpeakers: React.FC<CinemaSpeakersProps> = ({
       slatePlinthMat,
       timberPalletMat,
       darkSteelMat,
+      aluminumHardwareMat,
       coneMat,
       rubberMat,
       hornMat,
@@ -472,7 +504,20 @@ const BeachSpeakers: React.FC<CinemaSpeakersProps> = ({
                   >
                     <mesh geometry={geos.lineArrayCabGeo} material={mats.cabinetMat} castShadow />
                     <mesh position={[0, 0, 0.25]} geometry={geos.lineArrayBaffleGeo} material={mats.baffleMat} />
+                    {/* Dual 8" Mid-Bass Cones with Machined Phase Plugs */}
+                    {[-0.21, 0.21].map((mx, mi) => (
+                      <group key={`bio-mid-${mi}`} position={[mx, 0, 0.265]}>
+                        <mesh geometry={geos.lineMidRimGeo} material={mats.darkSteelMat} />
+                        <mesh position={[0, 0, -0.022]} geometry={geos.lineMidConeGeo} material={mats.coneMat} />
+                        <mesh position={[0, 0, -0.008]} geometry={geos.paPhasePlugGeo} material={mats.aluminumHardwareMat} />
+                      </group>
+                    ))}
                     <mesh position={[0, 0, 0.265]} geometry={geos.lineHornGeo} material={mats.hornMat} />
+                    <mesh position={[0, 0, 0.268]} geometry={geos.lineHornBladeGeo} material={mats.aluminumHardwareMat} />
+                    {/* Inter-Cabinet Steel Splay Locking Pins */}
+                    {[-0.38, 0.38].map((px, pi) => (
+                      <mesh key={`bio-pin-${pi}`} position={[px, 0, 0.08]} geometry={geos.splayPinGeo} material={mats.aluminumHardwareMat} />
+                    ))}
                   </group>
                 );
               })}
@@ -505,11 +550,21 @@ const BeachSpeakers: React.FC<CinemaSpeakersProps> = ({
               {[-0.25, 0.25].map((wx, wi) => (
                 <group key={`sun-sub-drv-${wi}`} position={[wx, 0.04, 0.425]}>
                   <mesh geometry={geos.subRimGeo} material={mats.darkSteelMat} />
+                  <mesh position={[0, 0, 0.004]} geometry={geos.subSurroundGeo} material={mats.rubberMat} />
                   <mesh position={[0, 0, -0.045]} geometry={geos.subConeGeo} material={mats.coneMat} />
                   <mesh position={[0, 0, -0.024]} rotation={[Math.PI / 2, 0, 0]} geometry={geos.subDustGeo} material={mats.rubberMat} />
                 </group>
               ))}
               <mesh position={[0, -0.34, 0.415]} geometry={geos.subPortGeo} material={mats.portMat} />
+              {/* Corner Baffle Allen Bolts */}
+              {[
+                [-0.44, 0.35],
+                [0.44, 0.35],
+                [-0.44, -0.35],
+                [0.44, -0.35],
+              ].map(([bx, by], bi) => (
+                <mesh key={`sun-sub-bolt-${bi}`} position={[bx, by, 0.426]} geometry={geos.hexBoltGeo} material={mats.aluminumHardwareMat} />
+              ))}
             </group>
 
             {/* Steel Speaker Tripod Stand Seated Flush on Sand Alongside Pallet */}
@@ -528,15 +583,28 @@ const BeachSpeakers: React.FC<CinemaSpeakersProps> = ({
               <mesh position={[0, 1.05, 0]} material={mats.darkSteelMat} castShadow>
                 <cylinderGeometry args={[0.028, 0.032, 1.85, 10]} />
               </mesh>
+              <mesh position={[0, 0.68, 0]} geometry={geos.poleCollarGeo} material={mats.aluminumHardwareMat} />
               {/* Mounted Full-Range PA Top Cabinet */}
               <group position={[0, 2.28, 0]}>
+                <mesh position={[0, -0.45, 0]} geometry={geos.poleCollarGeo} material={mats.darkSteelMat} />
                 <mesh geometry={geos.paTopGeo} material={mats.cabinetMat} castShadow />
                 <mesh position={[0, 0, 0.22]} geometry={geos.paBaffleGeo} material={mats.baffleMat} />
                 <mesh position={[0, 0.2, 0.235]} geometry={geos.paHornGeo} material={mats.hornMat} />
+                <mesh position={[0, 0.2, 0.238]} geometry={geos.lineHornBladeGeo} material={mats.aluminumHardwareMat} />
                 <group position={[0, -0.14, 0.235]}>
                   <mesh geometry={geos.paWooferRimGeo} material={mats.darkSteelMat} />
+                  <mesh position={[0, 0, 0.002]} geometry={geos.paWooferSurroundGeo} material={mats.rubberMat} />
                   <mesh position={[0, 0, -0.04]} geometry={geos.paWooferConeGeo} material={mats.coneMat} />
+                  <mesh position={[0, 0, -0.022]} geometry={geos.paPhasePlugGeo} material={mats.aluminumHardwareMat} />
                 </group>
+                {[
+                  [-0.21, 0.34],
+                  [0.21, 0.34],
+                  [-0.21, -0.34],
+                  [0.21, -0.34],
+                ].map(([bx, by], bi) => (
+                  <mesh key={`sun-pa-bolt-${bi}`} position={[bx, by, 0.235]} geometry={geos.hexBoltGeo} material={mats.aluminumHardwareMat} />
+                ))}
               </group>
             </group>
           </group>
@@ -571,6 +639,7 @@ const IndoorCinemaSpeakers: React.FC<CinemaSpeakersProps> = ({
     Boolean(config.supportsScreenX) ||
     environmentProfile.architectureStyle === 'screenx';
   const isArtDecoSunburst = config.sideLightStyle === 'art_deco_navy_sunburst';
+  const isArtDecoImax = isArtDecoSunburst && environmentProfile.architectureStyle === 'imax';
   const isModernMultiplex = config.sideLightStyle === 'modern_charcoal_navy_diagonal';
   const isVolcanicCopper2d = config.sideLightStyle === 'volcanic_copper_ribbons';
   const isMandap2d = config.sideLightStyle === 'indian_mandap_jali';
@@ -586,7 +655,8 @@ const IndoorCinemaSpeakers: React.FC<CinemaSpeakersProps> = ({
     config.sideLightStyle === 'aurora_ribbon_waves' ||
     config.sideLightStyle === 'horizon_tier_strips' ||
     isTreeOfLifeImax ||
-    isReference400Imax;
+    isReference400Imax ||
+    isArtDecoImax;
   const isAuroraMinimal = config.sideLightStyle === 'aurora_ribbon_waves';
   const isAmberHorizontal = config.sideLightStyle === 'horizon_tier_strips';
   const isCrimson4dx = config.sideLightStyle === 'crimson_velocity_4dx';
@@ -681,9 +751,48 @@ const IndoorCinemaSpeakers: React.FC<CinemaSpeakersProps> = ({
     const lineHornGeo = buildHornWaveguideGeometry(0.22, 0.2, 0.05);
     const rigBracketGeo = new THREE.BoxGeometry(0.04, 0.92, 0.24);
 
-    // Shared thin grille mesh bars (vertical & horizontal wire protection look without hiding drivers)
-    const grilleBarVGeo = new THREE.BoxGeometry(0.006, 0.6, 0.006);
-    const grilleBarHGeo = new THREE.BoxGeometry(0.39, 0.006, 0.006);
+    // Shared protective bezel frame bars & corner hex mounting fasteners
+    const grilleBarVGeo = new THREE.BoxGeometry(0.012, 0.635, 0.012);
+    const grilleBarHGeo = new THREE.BoxGeometry(0.415, 0.012, 0.012);
+    const grilleGuardRodGeo = new THREE.BoxGeometry(0.39, 0.008, 0.008);
+    const hexBoltGeo = new THREE.CylinderGeometry(0.008, 0.008, 0.012, 6);
+    hexBoltGeo.rotateX(Math.PI / 2);
+
+    // Sculpted acoustic hardware: woofer phase-plug bullet, cone stiffening rib, HF throat divider + compression dome, flared port trims
+    const phasePlugGeo = new THREE.LatheGeometry(
+      [
+        new THREE.Vector2(0.026, 0),
+        new THREE.Vector2(0.024, 0.012),
+        new THREE.Vector2(0.015, 0.028),
+        new THREE.Vector2(0.002, 0.042),
+      ],
+      16,
+    );
+    phasePlugGeo.rotateX(Math.PI / 2);
+    phasePlugGeo.computeVertexNormals();
+    const coneStiffenerGeo = new THREE.TorusGeometry(0.088, 0.0035, 8, 28);
+    const hornDividerGeo = new THREE.BoxGeometry(0.012, 0.085, 0.036);
+    const compressionDomeGeo = new THREE.SphereGeometry(0.022, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.5);
+    compressionDomeGeo.rotateX(Math.PI / 2);
+    const portTrimRingGeo = new THREE.TorusGeometry(0.028, 0.0045, 8, 18);
+
+    // Rear cabinet engineering details: amplifier cooling heatsink fins, Speakon jack plate, knurled yoke tension knobs & safety cable tether collar
+    const heatsinkFinGeo = new THREE.BoxGeometry(0.007, 0.22, 0.024);
+    const terminalPlateGeo = new THREE.BoxGeometry(0.16, 0.11, 0.012);
+    const speakonJackGeo = new THREE.CylinderGeometry(0.017, 0.017, 0.014, 12);
+    speakonJackGeo.rotateX(Math.PI / 2);
+    const yokeKnobGeo = new THREE.CylinderGeometry(0.032, 0.032, 0.024, 12);
+    yokeKnobGeo.rotateZ(Math.PI / 2);
+    const safetyCableGeo = new THREE.TorusGeometry(0.055, 0.004, 6, 16, Math.PI * 1.15);
+
+    // Coaxial Atmos details: spider bridge struts, downward compression bullet, splay rigging link
+    const coaxSpiderGeo = new THREE.BoxGeometry(0.28, 0.009, 0.014);
+    const atmosBulletGeo = new THREE.ConeGeometry(0.024, 0.036, 14);
+    atmosBulletGeo.rotateX(Math.PI);
+    const flushBoltGeo = new THREE.CylinderGeometry(0.006, 0.006, 0.008, 6);
+    const splayLinkGeo = new THREE.BoxGeometry(0.026, 0.22, 0.055);
+    const splayPinGeo = new THREE.CylinderGeometry(0.012, 0.012, 0.05, 10);
+    splayPinGeo.rotateZ(Math.PI / 2);
 
     // Flush-mounted recessed architectural ceiling speakers (Walnut Reserve Salon & Champagne Ivory Lounge)
     const flushCeilingTrimGeo = new THREE.CylinderGeometry(0.165, 0.165, 0.016, 28);
@@ -743,6 +852,23 @@ const IndoorCinemaSpeakers: React.FC<CinemaSpeakersProps> = ({
       rigBracketGeo,
       grilleBarVGeo,
       grilleBarHGeo,
+      grilleGuardRodGeo,
+      hexBoltGeo,
+      phasePlugGeo,
+      coneStiffenerGeo,
+      hornDividerGeo,
+      compressionDomeGeo,
+      portTrimRingGeo,
+      heatsinkFinGeo,
+      terminalPlateGeo,
+      speakonJackGeo,
+      yokeKnobGeo,
+      safetyCableGeo,
+      coaxSpiderGeo,
+      atmosBulletGeo,
+      flushBoltGeo,
+      splayLinkGeo,
+      splayPinGeo,
       flushCeilingTrimGeo,
       flushCeilingGrilleGeo,
       cobaltAtmosBezelGeo,
@@ -837,6 +963,15 @@ const IndoorCinemaSpeakers: React.FC<CinemaSpeakersProps> = ({
       metalness: isBiophilicMoss ? 0.12 : 0.84,
     });
 
+    const phasePlugMat = new THREE.MeshStandardMaterial({
+      color: isBiophilicMoss ? '#4b5563' : isWarmBrass ? '#d4af37' : '#94a3b8',
+      normalMap: brushedMetalTex.normalMap,
+      normalScale: new THREE.Vector2(0.2, 0.2),
+      roughnessMap: brushedMetalTex.roughnessMap,
+      roughness: 0.22,
+      metalness: 0.92,
+    });
+
     const hornThroatMat = new THREE.MeshStandardMaterial({
       color: '#181c24',
       normalMap: isBiophilicMoss ? undefined : brushedMetalTex.normalMap,
@@ -927,6 +1062,7 @@ const IndoorCinemaSpeakers: React.FC<CinemaSpeakersProps> = ({
       rubberMat,
       metalTrimMat,
       darkSteelMat,
+      phasePlugMat,
       hornThroatMat,
       portVoidMat,
       statusLedMat,
@@ -1178,6 +1314,28 @@ const IndoorCinemaSpeakers: React.FC<CinemaSpeakersProps> = ({
             bayIdx: idx,
           });
         });
+      }
+      if (isArtDecoImax) {
+        // Grand IMAX upper-tier 12-channel height surround array positioned cleanly above the sunburst chevron crown
+        const upperCount = 6;
+        const zStart = Math.max(frontZ + 5.2, config.firstRowZ - 1.2);
+        const zEnd = Math.min(backZ - 2.6, config.firstRowZ + (config.seatingRows - 1) * config.rowSpacing + 0.6);
+        const yLow = Math.max(12.8, H * 0.72);
+        const yHigh = Math.min(H - 1.8, Math.max(topTierY + 4.0, H * 0.84));
+        for (let i = 0; i < upperCount; i++) {
+          const t = upperCount > 1 ? i / (upperCount - 1) : 0.5;
+          const spkZ = THREE.MathUtils.lerp(zStart, zEnd, t);
+          const spkY = THREE.MathUtils.lerp(yLow, yHigh, t);
+          ([-1, 1] as const).forEach((side) => {
+            arr.push({
+              x: side * (W / 2 - 0.34),
+              y: spkY,
+              z: spkZ,
+              side,
+              bayIdx: bayCount + i,
+            });
+          });
+        }
       }
       return arr;
     }
@@ -1737,6 +1895,24 @@ const IndoorCinemaSpeakers: React.FC<CinemaSpeakersProps> = ({
       return pts;
     }
 
+    if (isArtDecoImax) {
+      // Grand Midnight Deco IMAX: 10 overhead coaxial Atmos pods arranged neatly inside the coffered starlight ceiling bays
+      const xs = [-W * 0.225, W * 0.225];
+      const zStart = Math.max(frontZ + 4.8, config.firstRowZ - 2.4);
+      const zEnd = Math.min(backZ - 3.2, config.firstRowZ + (config.seatingRows - 1) * config.rowSpacing + 0.8);
+      xs.forEach((x, xi) => {
+        for (let i = 0; i < 5; i++) {
+          pts.push({
+            x,
+            y: H - 0.54,
+            z: THREE.MathUtils.lerp(zStart, zEnd, i / 4),
+            side: xi === 0 ? -1 : 1,
+          });
+        }
+      });
+      return pts;
+    }
+
     const xs = [-W * 0.22, W * 0.22];
     const zs = [-L * 0.18, L * 0.08];
     xs.forEach((x, xi) => {
@@ -1750,7 +1926,7 @@ const IndoorCinemaSpeakers: React.FC<CinemaSpeakersProps> = ({
       });
     });
     return pts;
-  }, [isScreenX, isPrivateVolcanic, isPrivateChampagne, isDolbyMediumLuxury, isCobaltVeilDolby, isKakatiyaDolby, isDeccanDolby, isCobaltHorizonImax, isTreeOfLifeImax, isReference400Imax, isIce, isModernMultiplex, isVolcanicCopper2d, isMandap2d, isParametricObsidian, isBiophilicMoss, isImaxLaser, isAuroraMinimal, isAmberHorizontal, isCrimson4dx, isArctic4dx, isThunder4dx, isKinetic4dx, W, L, H, frontZ, backZ, config.ceilingLightStyle, config.firstRowZ, config.seatingRows, config.rowSpacing]);
+  }, [isScreenX, isPrivateVolcanic, isPrivateChampagne, isDolbyMediumLuxury, isCobaltVeilDolby, isKakatiyaDolby, isDeccanDolby, isCobaltHorizonImax, isTreeOfLifeImax, isReference400Imax, isArtDecoImax, isIce, isModernMultiplex, isVolcanicCopper2d, isMandap2d, isParametricObsidian, isBiophilicMoss, isImaxLaser, isAuroraMinimal, isAmberHorizontal, isCrimson4dx, isArctic4dx, isThunder4dx, isKinetic4dx, W, L, H, frontZ, backZ, config.ceilingLightStyle, config.firstRowZ, config.seatingRows, config.rowSpacing]);
 
   // Front Proscenium / Behind-Screen Dual-18" Cinema Subwoofers + 3-Way Line-Array Towers (all bottom/front-of-screen speakers omitted across every theater to prevent clipping through floating or wall-to-wall screens)
   const frontTowerPositions = useMemo(() => {
@@ -1761,17 +1937,29 @@ const IndoorCinemaSpeakers: React.FC<CinemaSpeakersProps> = ({
     <group key={key} scale={speakerScale}>
       {!recessedFlush && (
         <>
-          {/* Flush Wall Mounting Plate */}
+          {/* Flush Wall Mounting Plate + Corner Anchors */}
           <mesh position={[0, 0, 0.015]} geometry={geometries.wallPlateGeo} material={materials.darkSteelMat} />
+          {[
+            [-0.085, 0.14],
+            [0.085, 0.14],
+            [-0.085, -0.14],
+            [0.085, -0.14],
+          ].map(([bx, by], bi) => (
+            <mesh key={`wbolt-${bi}`} position={[bx, by, 0.032]} geometry={geometries.hexBoltGeo} material={materials.phasePlugMat} />
+          ))}
 
-          {/* Steel U-Yoke Bracket */}
+          {/* Heavy-Duty Steel U-Yoke Bracket + Knurled Pivot Tension Knobs */}
           <mesh position={[0, 0, 0.055]} geometry={geometries.yokeRearBarGeo} material={materials.darkSteelMat} />
           {[-0.265, 0.265].map((yx, yi) => (
             <group key={`yoke-${yi}`} position={[yx, 0, 0.18]}>
               <mesh geometry={geometries.yokeArmGeo} material={materials.darkSteelMat} />
               <mesh position={[0, 0, 0.12]} geometry={geometries.pivotBoltGeo} material={materials.metalTrimMat} />
+              <mesh position={[Math.sign(yx) * 0.028, 0, 0.12]} geometry={geometries.yokeKnobGeo} material={materials.phasePlugMat} />
             </group>
           ))}
+
+          {/* Braided Safety Cable Tether Loop */}
+          <mesh position={[0, 0.12, 0.11]} rotation={[0.45, Math.PI / 2, 0]} geometry={geometries.safetyCableGeo} material={materials.phasePlugMat} />
         </>
       )}
 
@@ -1787,6 +1975,20 @@ const IndoorCinemaSpeakers: React.FC<CinemaSpeakersProps> = ({
           castShadow
         />
 
+        {!recessedFlush && (
+          <group position={[0, 0, -0.162]}>
+            {/* Recessed Speakon Dual Terminal Plate & Sockets */}
+            <mesh position={[0, -0.14, 0]} geometry={geometries.terminalPlateGeo} material={materials.darkSteelMat} />
+            {[-0.036, 0.036].map((sx, si) => (
+              <mesh key={`spk-${si}`} position={[sx, -0.14, -0.008]} geometry={geometries.speakonJackGeo} material={materials.phasePlugMat} />
+            ))}
+            {/* Die-Cast Rear Amplifier Heatsink Cooling Fins */}
+            {[-0.08, -0.04, 0, 0.04, 0.08].map((fx, fi) => (
+              <mesh key={`fin-${fi}`} position={[fx, 0.11, -0.01]} geometry={geometries.heatsinkFinGeo} material={materials.darkSteelMat} />
+            ))}
+          </group>
+        )}
+
         {/* Chamfered Metallic Front Bezel Frame */}
         <mesh
           position={[0, 0, 0.162]}
@@ -1794,58 +1996,73 @@ const IndoorCinemaSpeakers: React.FC<CinemaSpeakersProps> = ({
           material={recessedFlush ? materials.cabinetMat : materials.metalTrimMat}
         />
 
-        {/* Recessed Acoustic Baffle Plate */}
+        {/* Recessed Perforated Hex Acoustic Baffle Plate */}
         <mesh
           position={[0, 0, 0.166]}
           geometry={geometries.surroundBaffleGeo}
           material={materials.baffleMat}
         />
 
-        {/* Lower 8" Sculpted Woofer Driver Assembly */}
-        <group position={[0, -0.11, 0.178]}>
-          <mesh geometry={geometries.surroundWooferRimGeo} material={materials.metalTrimMat} />
-          <mesh position={[0, 0, 0.002]} geometry={geometries.surroundWooferSurroundGeo} material={materials.rubberMat} />
-          <mesh position={[0, 0, -0.032]} geometry={geometries.surroundWooferConeGeo} material={materials.coneMat} />
-          <mesh position={[0, 0, -0.018]} rotation={[Math.PI / 2, 0, 0]} geometry={geometries.surroundDustCapGeo} material={materials.rubberMat} />
-        </group>
-
-        {/* Upper Flared High-Frequency Constant-Directivity Horn Waveguide */}
-        <group position={[0, 0.165, 0.176]}>
-          <mesh geometry={geometries.surroundHornGeo} material={materials.hornThroatMat} />
-          <mesh position={[0, 0, -0.028]} geometry={geometries.surroundHornBackGeo} material={materials.portVoidMat} />
-        </group>
-
-        {/* Dual Tuned Bass Reflex Ports */}
-        {[-0.12, 0.12].map((px, pi) => (
-          <mesh
-            key={`port-${pi}`}
-            position={[px, -0.275, 0.172]}
-            geometry={geometries.surroundPortGeo}
-            material={materials.portVoidMat}
-          />
-        ))}
-
-        {/* Thin Studio Protective Wire Bars Across Front Baffle */}
-        {[-0.14, 0.14].map((gx, gi) => (
+        {/* Outer Steel Perimeter Retaining Trim Frame + 4 Corner Allen Cap Screws */}
+        {[-0.205, 0.205].map((gx, gi) => (
           <mesh
             key={`gbar-v-${gi}`}
-            position={[gx, 0, 0.194]}
+            position={[gx, 0, 0.178]}
             geometry={geometries.grilleBarVGeo}
             material={materials.darkSteelMat}
           />
         ))}
-        {[-0.29, 0.03, 0.29].map((gy, gi) => (
+        {[-0.315, 0.315].map((gy, gi) => (
           <mesh
             key={`gbar-h-${gi}`}
-            position={[0, gy, 0.194]}
+            position={[0, gy, 0.178]}
             geometry={geometries.grilleBarHGeo}
             material={materials.darkSteelMat}
           />
         ))}
+        {[
+          [-0.185, 0.295],
+          [0.185, 0.295],
+          [-0.185, -0.295],
+          [0.185, -0.295],
+        ].map(([bx, by], bi) => (
+          <mesh
+            key={`bbolt-${bi}`}
+            position={[bx, by, 0.183]}
+            geometry={geometries.hexBoltGeo}
+            material={materials.phasePlugMat}
+          />
+        ))}
+
+        {/* Lower 8" Sculpted Woofer Driver Assembly with Phase Plug & Cone Rib */}
+        <group position={[0, -0.105, 0.178]}>
+          <mesh geometry={geometries.surroundWooferRimGeo} material={materials.metalTrimMat} />
+          <mesh position={[0, 0, 0.002]} geometry={geometries.surroundWooferSurroundGeo} material={materials.rubberMat} />
+          <mesh position={[0, 0, -0.032]} geometry={geometries.surroundWooferConeGeo} material={materials.coneMat} />
+          <mesh position={[0, 0, -0.011]} geometry={geometries.coneStiffenerGeo} material={materials.rubberMat} />
+          <mesh position={[0, 0, -0.018]} rotation={[Math.PI / 2, 0, 0]} geometry={geometries.surroundDustCapGeo} material={materials.rubberMat} />
+          <mesh position={[0, 0, -0.01]} geometry={geometries.phasePlugGeo} material={materials.phasePlugMat} />
+        </group>
+
+        {/* Upper Flared High-Frequency Constant-Directivity Horn Waveguide with Phasing Fin & Compression Dome */}
+        <group position={[0, 0.165, 0.176]}>
+          <mesh geometry={geometries.surroundHornGeo} material={materials.hornThroatMat} />
+          <mesh position={[0, 0, -0.028]} geometry={geometries.surroundHornBackGeo} material={materials.portVoidMat} />
+          <mesh position={[0, 0, -0.018]} geometry={geometries.compressionDomeGeo} material={materials.phasePlugMat} />
+          <mesh position={[0, 0, 0.002]} geometry={geometries.hornDividerGeo} material={materials.darkSteelMat} />
+        </group>
+
+        {/* Dual Tuned Bass Reflex Ports with Chamfered Trim Rings */}
+        {[-0.12, 0.12].map((px, pi) => (
+          <group key={`port-${pi}`} position={[px, -0.272, 0.174]}>
+            <mesh geometry={geometries.surroundPortGeo} material={materials.portVoidMat} />
+            <mesh position={[0, 0, 0.015]} geometry={geometries.portTrimRingGeo} material={materials.darkSteelMat} />
+          </group>
+        ))}
 
         {/* Subtle Cinema Power Status Badge LED (omitted on clean matte-black surround halls) */}
         {!isBiophilicMoss && !isCobaltVeilDolby && !isKakatiyaDolby && !isDeccanDolby && !isCobaltHorizonImax && !isTreeOfLifeImax && !isReference400Imax && !isExoskeleton4dx && !isArctic4dx && !isKinetic4dx && (
-          <mesh position={[0, -0.285, 0.186]} material={materials.statusLedMat}>
+          <mesh position={[0, -0.282, 0.186]} material={materials.statusLedMat}>
             <boxGeometry args={[0.045, 0.012, 0.008]} />
           </mesh>
         )}
@@ -1877,7 +2094,10 @@ const IndoorCinemaSpeakers: React.FC<CinemaSpeakersProps> = ({
             position={[sp.x, sp.y, sp.z]}
             rotation={[0, sp.side === -1 ? Math.PI / 2 : -Math.PI / 2, 0]}
           >
-            {renderSurroundUnit(`side-unit-${i}`, isArtDecoSunburst || isThunder4dx)}
+            {renderSurroundUnit(
+              `side-unit-${i}`,
+              (isArtDecoSunburst && sp.bayIdx < Math.max(1, wallBayZs.length - 1)) || isThunder4dx,
+            )}
           </group>
         ),
       )}
@@ -1965,6 +2185,18 @@ const IndoorCinemaSpeakers: React.FC<CinemaSpeakersProps> = ({
               geometry={geometries.flushCeilingGrilleGeo}
               material={materials.baffleMat}
             />
+            {/* Coaxial Flush Inner Woofer Rim, Cone & Phase Dome + Bezel Micro-Screws */}
+            <mesh position={[0, -0.01, 0]} scale={[0.64, 1, 0.64]} geometry={geometries.cobaltAtmosDriverRimGeo} material={materials.metalTrimMat} />
+            <mesh position={[0, -0.008, 0]} scale={[0.64, 1, 0.64]} geometry={geometries.cobaltAtmosDriverConeGeo} material={materials.coneMat} />
+            <mesh position={[0, -0.012, 0]} scale={[0.64, 1, 0.64]} geometry={geometries.cobaltAtmosTweeterGeo} material={materials.phasePlugMat} />
+            {[0, Math.PI / 2, Math.PI, (3 * Math.PI) / 2].map((ang, bi) => (
+              <mesh
+                key={`flush-bolt-${bi}`}
+                position={[Math.cos(ang) * 0.148, -0.004, Math.sin(ang) * 0.148]}
+                geometry={geometries.flushBoltGeo}
+                material={materials.phasePlugMat}
+              />
+            ))}
           </group>
         ) : (
           <group
@@ -1987,19 +2219,30 @@ const IndoorCinemaSpeakers: React.FC<CinemaSpeakersProps> = ({
                 ))}
               </>
             )}
-            {/* Dual Gimbal Drop Arms */}
+            {/* Dual Gimbal Drop Arms + Knurled Pivot Tension Knobs */}
             {[-0.24, 0.24].map((ax, ai) => (
-              <mesh
-                key={`arm-${ai}`}
-                position={[ax, -0.12, 0]}
-                geometry={geometries.atmosDropArmGeo}
-                material={materials.darkSteelMat}
-              />
+              <group key={`arm-${ai}`} position={[ax, -0.12, 0]}>
+                <mesh geometry={geometries.atmosDropArmGeo} material={materials.darkSteelMat} />
+                <mesh position={[Math.sign(ax) * 0.025, -0.095, 0]} geometry={geometries.yokeKnobGeo} material={materials.phasePlugMat} />
+              </group>
             ))}
             {/* Canted Coaxial Atmos Pod Tilted Inward Toward Sweet Spot */}
             <group position={[0, -0.22, 0]} rotation={[0.1, 0, ap.side * 0.36]}>
               <mesh geometry={geometries.atmosCabinetGeo} material={materials.cabinetMat} />
+              {/* Top/Rear Amplifier Cooling Heatsink Fins */}
+              {[-0.08, -0.03, 0.02, 0.07].map((fx, fi) => (
+                <mesh key={`atmos-fin-${fi}`} position={[fx, 0.14, -0.04]} rotation={[Math.PI / 2, 0, 0]} geometry={geometries.heatsinkFinGeo} material={materials.darkSteelMat} />
+              ))}
               <mesh position={[0, -0.145, 0]} geometry={geometries.atmosBaffleGeo} material={materials.baffleMat} />
+              {/* Corner Grille Fasteners */}
+              {[
+                [-0.22, -0.19],
+                [0.22, -0.19],
+                [-0.22, 0.19],
+                [0.22, 0.19],
+              ].map(([bx, bz], bi) => (
+                <mesh key={`atmos-bolt-${bi}`} position={[bx, -0.157, bz]} rotation={[Math.PI / 2, 0, 0]} geometry={geometries.hexBoltGeo} material={materials.phasePlugMat} />
+              ))}
               {/* Coaxial 10" Driver Ring & Cone */}
               <mesh
                 position={[0, -0.158, 0]}
@@ -2012,11 +2255,18 @@ const IndoorCinemaSpeakers: React.FC<CinemaSpeakersProps> = ({
                 geometry={geometries.atmosWooferConeGeo}
                 material={materials.coneMat}
               />
-              {/* Centered Coaxial Compression Tweeter Waveguide */}
+              {/* Coaxial Spider Struts + Centered Compression Tweeter Waveguide & Phase Bullet */}
+              <mesh position={[0, -0.154, 0]} geometry={geometries.coaxSpiderGeo} material={materials.darkSteelMat} />
+              <mesh position={[0, -0.154, 0]} rotation={[0, Math.PI / 2, 0]} geometry={geometries.coaxSpiderGeo} material={materials.darkSteelMat} />
               <mesh
                 position={[0, -0.155, 0]}
                 geometry={geometries.atmosTweeterPodGeo}
                 material={materials.hornThroatMat}
+              />
+              <mesh
+                position={[0, -0.184, 0]}
+                geometry={geometries.atmosBulletGeo}
+                material={materials.phasePlugMat}
               />
               {!isParametricObsidian && !isBiophilicMoss && !isExoskeleton4dx && !isKakatiyaDolby && (
                 <mesh position={[0, -0.145, 0.21]} material={materials.statusLedMat}>
@@ -2049,7 +2299,7 @@ const IndoorCinemaSpeakers: React.FC<CinemaSpeakersProps> = ({
                     <boxGeometry args={[0.04, 0.92, 0.24]} />
                   </mesh>
                 ))}
-                {/* 3 Canted Matte-Black Line-Array Modules Forming a Curved J-Array */}
+                {/* 3 Canted Matte-Black Line-Array Modules Forming a Curved J-Array with Dual Drivers & Ribbon Waveguides */}
                 {[0, 1, 2].map((mi) => (
                   <group
                     key={`imax-arr-mod-${mi}`}
@@ -2058,6 +2308,24 @@ const IndoorCinemaSpeakers: React.FC<CinemaSpeakersProps> = ({
                   >
                     <mesh geometry={geometries.lineArrayCabinetGeo} material={materials.cabinetMat} castShadow />
                     <mesh position={[0, 0, 0.27]} geometry={geometries.lineArrayBaffleGeo} material={materials.baffleMat} />
+                    {/* Dual 8" Mid-Bass Drivers + Phase Plugs */}
+                    {[-0.22, 0.22].map((mx, di) => (
+                      <group key={`imax-arr-mid-${di}`} position={[mx, 0, 0.285]}>
+                        <mesh geometry={geometries.lineMidRimGeo} material={materials.metalTrimMat} />
+                        <mesh position={[0, 0, -0.022]} geometry={geometries.lineMidConeGeo} material={materials.coneMat} />
+                        <mesh position={[0, 0, -0.008]} geometry={geometries.phasePlugGeo} material={materials.phasePlugMat} />
+                      </group>
+                    ))}
+                    {/* Central Planar Waveguide & Phasing Fin */}
+                    <mesh position={[0, 0, 0.285]} geometry={geometries.lineHornGeo} material={materials.hornThroatMat} />
+                    <mesh position={[0, 0, 0.288]} geometry={geometries.hornDividerGeo} material={materials.phasePlugMat} />
+                    {/* Side Inter-Cabinet Splay Bars & Locking Pins */}
+                    {[-0.38, 0.38].map((sx, si) => (
+                      <group key={`imax-splay-${si}`} position={[sx, -0.08, 0.06]}>
+                        <mesh geometry={geometries.splayLinkGeo} material={materials.darkSteelMat} />
+                        <mesh position={[0, 0.06, 0]} geometry={geometries.splayPinGeo} material={materials.phasePlugMat} />
+                      </group>
+                    ))}
                   </group>
                 ))}
               </group>
@@ -2071,13 +2339,9 @@ const IndoorCinemaSpeakers: React.FC<CinemaSpeakersProps> = ({
                 key={`imax-truss-canister-${xi}-${zi}`}
                 position={[cx, H - 0.88, cz]}
                 rotation={[0.82, xi === 0 ? -0.22 : 0.22, 0]}
-                scale={speakerScale * 0.88}
+                scale={0.88}
               >
-                <mesh position={[0, 0.16, 0]} material={materials.darkSteelMat}>
-                  <boxGeometry args={[0.16, 0.28, 0.16]} />
-                </mesh>
-                <mesh geometry={geometries.surroundCabinetGeo} material={materials.cabinetMat} castShadow />
-                <mesh position={[0, 0, 0.166]} geometry={geometries.surroundBaffleGeo} material={materials.baffleMat} />
+                {renderSurroundUnit(`imax-truss-can-${xi}-${zi}`, false)}
               </group>
             )),
           )}
@@ -2195,9 +2459,22 @@ const IndoorCinemaSpeakers: React.FC<CinemaSpeakersProps> = ({
               <mesh position={[0, -1.65, 0]} material={materials.darkSteelMat}>
                 <boxGeometry args={[1.1, 2.2, 0.65]} />
               </mesh>
-              <mesh geometry={geometries.lineArrayCabinetGeo} material={materials.cabinetMat} />
-              <mesh position={[0, 0.42, 0]} geometry={geometries.lineArrayCabinetGeo} material={materials.cabinetMat} />
+              {[0, 0.42].map((my, mi) => (
+                <group key={`kin-lcr-mod-${mi}`} position={[0, my, 0]}>
+                  <mesh geometry={geometries.lineArrayCabinetGeo} material={materials.cabinetMat} />
+                  <mesh position={[0, 0, 0.27]} geometry={geometries.lineArrayBaffleGeo} material={materials.baffleMat} />
+                  {[-0.22, 0.22].map((mx, di) => (
+                    <group key={`kin-mid-${di}`} position={[mx, 0, 0.285]}>
+                      <mesh geometry={geometries.lineMidRimGeo} material={materials.metalTrimMat} />
+                      <mesh position={[0, 0, -0.022]} geometry={geometries.lineMidConeGeo} material={materials.coneMat} />
+                      <mesh position={[0, 0, -0.008]} geometry={geometries.phasePlugGeo} material={materials.phasePlugMat} />
+                    </group>
+                  ))}
+                  <mesh position={[0, 0, 0.285]} geometry={geometries.lineHornGeo} material={materials.hornThroatMat} />
+                </group>
+              ))}
               <mesh position={[0, 0.85, 0.24]} geometry={geometries.lineHornGeo} material={materials.hornThroatMat} />
+              <mesh position={[0, 0.85, 0.245]} geometry={geometries.hornDividerGeo} material={materials.phasePlugMat} />
             </group>
           ))}
 
@@ -2206,6 +2483,15 @@ const IndoorCinemaSpeakers: React.FC<CinemaSpeakersProps> = ({
             <group key={`kinetic-front-sub-${si}`} position={[sx, 0.76, frontZ + 0.64]} scale={0.95}>
               <mesh geometry={geometries.subCabinetGeo} material={materials.cabinetMat} castShadow />
               <mesh position={[0, 0, 0.35]} geometry={geometries.subBaffleGeo} material={materials.baffleMat} />
+              {[-0.31, 0.28].map((wy, wi) => (
+                <group key={`kin-sub-drv-${wi}`} position={[0, wy, 0.365]}>
+                  <mesh geometry={geometries.subWooferRimGeo} material={materials.metalTrimMat} />
+                  <mesh position={[0, 0, 0.004]} geometry={geometries.subWooferSurroundGeo} material={materials.rubberMat} />
+                  <mesh position={[0, 0, -0.055]} geometry={geometries.subWooferConeGeo} material={materials.coneMat} />
+                  <mesh position={[0, 0, -0.032]} rotation={[Math.PI / 2, 0, 0]} geometry={geometries.subDustCapGeo} material={materials.rubberMat} />
+                </group>
+              ))}
+              <mesh position={[0, -0.61, 0.35]} geometry={geometries.subSlotPortGeo} material={materials.portVoidMat} />
             </group>
           ))}
           {[-1, 1].map((side) => (

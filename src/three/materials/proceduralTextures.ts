@@ -3440,31 +3440,38 @@ export function createStandbyScreenTexture(
       const isAurora = sideLightStyle === 'aurora_ribbon_waves';
       const isAmber = sideLightStyle === 'horizon_tier_strips';
       const isReference400 = sideLightStyle === 'imax_wood_qrd_400';
-      const primaryGlow = isReference400
-        ? '#f97316'
-        : isAurora
-          ? '#34d399'
-          : isAmber
-            ? '#f59e0b'
-            : '#38bdf8';
-      const secondaryGlow = isReference400
-        ? '#ef4444'
-        : isAurora
-          ? '#38bdf8'
-          : isAmber
-            ? '#fbbf24'
-            : '#60a5fa';
+      const isDecoImax = sideLightStyle === 'art_deco_navy_sunburst';
+      const primaryGlow = isDecoImax
+        ? '#d4af37'
+        : isReference400
+          ? '#f97316'
+          : isAurora
+            ? '#34d399'
+            : isAmber
+              ? '#f59e0b'
+              : '#38bdf8';
+      const secondaryGlow = isDecoImax
+        ? '#ffb347'
+        : isReference400
+          ? '#ef4444'
+          : isAurora
+            ? '#38bdf8'
+            : isAmber
+              ? '#fbbf24'
+              : '#60a5fa';
 
       const bgGrad = ctx.createRadialGradient(cx, cy, 30, cx, cy, 1180);
       bgGrad.addColorStop(
         0,
-        isReference400
-          ? '#1e130c'
-          : isAurora
-            ? '#0b2626'
-            : isAmber
-              ? '#241608'
-              : '#081a38',
+        isDecoImax
+          ? '#0d1930'
+          : isReference400
+            ? '#1e130c'
+            : isAurora
+              ? '#0b2626'
+              : isAmber
+                ? '#241608'
+                : '#081a38',
       );
       bgGrad.addColorStop(0.45, '#060912');
       bgGrad.addColorStop(1, '#020205');
@@ -3953,26 +3960,69 @@ export function createScreenXSideStandbyTexture(
 
 export function createSpeakerGrilleTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
-  canvas.width = 128;
-  canvas.height = 128;
+  canvas.width = 512;
+  canvas.height = 512;
   const ctx = canvas.getContext('2d')!;
 
-  ctx.fillStyle = '#141519';
-  ctx.fillRect(0, 0, 128, 128);
-  ctx.fillStyle = '#050507';
-  for (let y = 4; y < 128; y += 8) {
-    for (let x = 4; x < 128; x += 8) {
+  // Dark anodized perforated steel sheet base with subtle brushed horizontal sheen
+  const bg = ctx.createLinearGradient(0, 0, 0, 512);
+  bg.addColorStop(0, '#1c1f27');
+  bg.addColorStop(0.5, '#171a21');
+  bg.addColorStop(1, '#1e222b');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, 512, 512);
+
+  // Subtle metallic micro-grain streaks
+  for (let y = 0; y < 512; y += 2) {
+    ctx.fillStyle = y % 4 === 0 ? 'rgba(255,255,255,0.024)' : 'rgba(0,0,0,0.08)';
+    ctx.fillRect(0, y, 512, 1);
+  }
+
+  // Staggered hexagonal perforated acoustic grille holes with chamfered highlight rims
+  const spacingX = 16;
+  const spacingY = 14;
+  const holeR = 5.4;
+
+  for (let row = -1; row < 40; row++) {
+    const cy = row * spacingY;
+    const xOffset = (row % 2) * (spacingX * 0.5);
+    for (let col = -1; col < 36; col++) {
+      const cx = col * spacingX + xOffset;
+
+      // Subtle upper-rim chamfer highlight on punched steel edge
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.085)';
       ctx.beginPath();
-      ctx.arc(x, y, 2.3, 0, Math.PI * 2);
+      for (let i = 0; i < 6; i++) {
+        const a = (i * Math.PI) / 3 + Math.PI / 6;
+        const px = cx + Math.cos(a) * (holeR + 0.7);
+        const py = cy + 0.6 + Math.sin(a) * (holeR + 0.7);
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+
+      // Deep dark acoustic cavity perforation
+      ctx.fillStyle = '#030406';
+      ctx.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const a = (i * Math.PI) / 3 + Math.PI / 6;
+        const px = cx + Math.cos(a) * holeR;
+        const py = cy + Math.sin(a) * holeR;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
       ctx.fill();
     }
   }
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(3, 6);
+  tex.repeat.set(3, 5);
   return tex;
 }
 

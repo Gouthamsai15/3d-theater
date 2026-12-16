@@ -12,6 +12,7 @@ import imaxLaserImg from '../../assets/images/theater_imax_cobalt_laser_17948449
 import imaxPolarAuroraImg from '../../assets/images/imax_polar_aurora_1794849799831.jpg';
 import imaxObsidianAmberImg from '../../assets/images/imax_obsidian_amber_1794849802072.jpg';
 import imaxReference400Img from '../../assets/images/imax_acoustic_reference_400_1796548383170.jpg';
+import imaxMidnightDecoImg from '../../assets/images/imax_midnight_deco_grand_1797424408561.jpg';
 import heroCinemaImg from '../../assets/images/hero_cinema_auditorium_1794628140454.jpg';
 import walnutReserveImg from '../../assets/images/walnut_reserve_salon_1794889668670.jpg';
 import champagneIvoryImg from '../../assets/images/champagne_ivory_lounge_1794889668095.jpg';
@@ -48,7 +49,7 @@ export const THEATER_CATEGORIES: TheaterCategoryInfo[] = [
     name: 'IMAX Cinema',
     subtitle: 'Large Format Stadium',
     description:
-      'Colossal 1.90:1 curved Laser auditoriums spanning neon cobalt, aurora indigo, obsidian amber, and a monumental 400-seat 30°-raked acoustic reference hall with an enormous 34.8m wall-to-wall, floor-to-ceiling compound-curved silver screen, perforated wood rockwool panels, QRD diffusers, matte-black acoustic clouds, and black leather recliners.',
+      'Colossal 1.90:1 curved Laser auditoriums spanning neon cobalt, aurora indigo, obsidian amber, a 400-seat acoustic reference hall, and the monumental 468-seat IMAX Midnight Deco Grand palace featuring soaring fluted walnut, midnight-navy chevron sunburst walls, alabaster brass sconces, starlight coffered cove ceilings & a colossal 36.6m curved Laser screen.',
   },
   {
     categoryId: '4dx',
@@ -888,6 +889,86 @@ export const THEATER_CONFIGS: Record<TheaterId, TheaterConfiguration> = {
       'Colossal 36m × 38m × 19.6m steeply raked 30° seating deck with 400 full-size black leather reclining seats over a subtly reflective polished dark concrete floor & double-leaf sound-isolated rear doors',
       'Front two-thirds alternating 150mm rockwool absorptive panels behind perforated dark wood grilles transitioning to quadratic-residue QRD wooden diffusers in the rear third with black anodized aluminum trim',
       'Matte-black suspended ceiling acoustic clouds with recessed 12-channel overhead speaker clusters, zero exposed wiring, and barely-on faint warm 2700K red-amber aisle step lighting',
+    ],
+  },
+
+  imax_midnight_deco: {
+    theaterId: 'imax_midnight_deco',
+    categoryId: 'imax',
+    theaterName: 'IMAX Midnight Deco Grand',
+    shortName: 'IMAX Deco Grand',
+    ambienceName: 'Midnight Navy, Crimson Velvet & Brushed Gold',
+    ambienceSwatches: ['#0d1930', '#8b1623', '#d4af37'],
+    category: 'IMAX · 468-Seat Flagship Art Deco Palace',
+    tagline:
+      'Our largest 468-seat flagship IMAX palace with Midnight Deco walnut sunburst side walls, alabaster brass sconces, starlight coffered cove ceiling & colossal 36.6m curved Laser screen.',
+    description:
+      'Monumental 468-seat flagship IMAX with Laser palace uniting colossal stadium scale (38m × 41m × 20.6m) with Midnight Deco architectural grandeur. A massive 36.6m × 19.26m (1.90:1) floor-to-ceiling, wall-to-wall curved silver screen spans the proscenium edge-to-edge above deep matte-navy carpet patterned with bronze geometric motifs. Soaring towering side walls mirror Midnight Deco Starlight Hall on a heroic scale: matte midnight-navy and charcoal-slate acoustic chevron bays inlaid with 3D brushed-gold geometric V-ribs and sweeping upper sunburst rays, flanked by fluted dark walnut vertical slats and radiant frosted alabaster & brass sconces beneath a grand coffered starlight ceiling ringed by warm 2700K amber coves. Eighteen steeply raked stadium tiers of plush crimson-velvet and walnut-gold reclining seats complete an unmatched theatrical destination.',
+    previewImage: imaxMidnightDecoImg,
+    auditoriumWidth: 38.0,
+    auditoriumLength: 41.0,
+    auditoriumHeight: 20.6,
+    screenWidth: 36.6,
+    screenHeight: 19.26,
+    screenCurvature: 0.44,
+    screenPosition: [0, 9.75, -19.5],
+    seatingRows: 18,
+    seatsPerRow: 26,
+    seatSpacing: 1.12,
+    rowSpacing: 1.6,
+    rowElevationStep: 0.86,
+    firstRowZ: -11.2,
+    seatEyeOffsetY: 1.24,
+    aisleAfterSeats: [6, 20],
+    aisleGapWidth: 1.65,
+    premiumRows: [9, 10, 11, 12, 13],
+    accessibleSeatIds: ['A1', 'A2', 'A25', 'A26'],
+    unavailableSeatIds: [],
+    seatModel: 'dolby_recliner',
+    seatPattern: 'straight',
+    seatWidthScale: 1.0,
+    sideLightStyle: 'art_deco_navy_sunburst',
+    ceilingLightStyle: 'coffered_starlight_coves',
+    wallBayCount: 8,
+    lightingProfile: {
+      wallColor: '#ffb347',
+      accentColor: '#d4af37',
+      ceilingColor: '#ffd078',
+      stepLightColor: '#ffaa33',
+      ambientOpenIntensity: 0.56,
+      mainOpenIntensity: 1.48,
+      wallOpenIntensity: 1.38,
+      stepOpenIntensity: 1.12,
+      screenGlowStrength: 2.55,
+    },
+    audioProfile: {
+      roomSizeLabel: 'IMAX Flagship Dual-Height & Coffered Atmos Hall',
+      reverbDecay: 1.48,
+      lowShelfGainDb: 4.0,
+      highShelfGainDb: 1.5,
+      ambienceLevel: 0.14,
+      spatialSpread: 0.96,
+    },
+    environmentProfile: {
+      carpetColor: '#0c0f16',
+      carpetAccentColor: '#3b2520',
+      wallMaterialColor: '#0d1930',
+      ceilingColor: '#090a0f',
+      seatPrimaryColor: '#8b1623',
+      seatTrimColor: '#2a1b16',
+      curtainColor: '#0a0d16',
+      seatMaterialType: 'fabric',
+      architectureStyle: 'imax',
+    },
+    screenSpecText: '36.6m × 19.26m (1.90:1) Wall-to-Wall Floor-to-Ceiling Curved IMAX Laser Screen · Zero Stage Gap',
+    seatingArrangementText: '18 Steep Grand Stadium Tiers · 26 Crimson-Velvet & Walnut-Gold Recliners per Row (468 Seats)',
+    audioExperienceText: 'Recessed Bay Surrounds, Upper-Tier 12-Channel Yoke Surrounds & 10-Pod Overhead Coffered Atmos Array',
+    lightingStyleText: 'Midnight Navy & Gold Sunburst Chevron Side Walls, Alabaster Brass Sconces & Starlight Coffered Amber Coves',
+    features: [
+      'Colossal 36.6m × 19.26m (1.90:1) floor-to-ceiling & wall-to-wall curved IMAX Laser silver screen with zero stage gap inside our largest 38m × 41m × 20.6m stadium palace',
+      'Towering Midnight Deco Starlight Hall side walls scaled for giant IMAX stature: midnight-navy & charcoal chevron acoustic bays, 3D brushed-gold sunburst rays, fluted walnut slats & frosted alabaster brass sconces',
+      'Dual-height acoustic system uniting ear-level recessed Art Deco wall surrounds, upper-tier yoke-mounted IMAX 12-channel height speakers & 10 overhead coaxial Atmos pods inside dark coffered starlight bays',
+      '18 steeply raked stadium tiers holding 468 plush crimson-velvet recliners over bronze-and-navy Art Deco geometric carpeting illuminated by warm 2700K amber step lights',
     ],
   },
 

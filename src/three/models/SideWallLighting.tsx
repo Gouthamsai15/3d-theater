@@ -5707,20 +5707,26 @@ export const SideWallLighting: React.FC<SideWallLightingProps> = ({
         })}
 
       {/* Art Deco Midnight Navy & Charcoal Slate Textured Bays + Metallic Gold/Bronze Chevrons/Sunbursts + Fluted Walnut Slats */}
-      {sideLightStyle === 'art_deco_navy_sunburst' &&
-        wallBayZs.map((bz, idx) => {
+      {sideLightStyle === 'art_deco_navy_sunburst' && (() => {
+        const decoScaleY = Math.max(1, H / 11.4);
+        const sconceScale = Math.min(1.68, decoScaleY);
+        const isMonumentalDeco = decoScaleY > 1.35;
+        return wallBayZs.map((bz, idx) => {
           const nextBz = wallBayZs[idx + 1];
           const allowTile = idx < wallBayZs.length - 1;
           const bayLen = allowTile ? Math.max(0.8, Math.abs(nextBz - bz)) : 0;
           const midZ = allowTile ? (bz + nextBz) * 0.5 : bz;
-          const panelLen = Math.max(0.6, bayLen - 1.18);
+          const panelLen = Math.max(0.6, bayLen - (isMonumentalDeco ? 1.42 : 1.18));
+          const slatOffsets = isMonumentalDeco
+            ? [-0.56, -0.44, -0.32, 0.32, 0.44, 0.56]
+            : [-0.44, -0.34, -0.24, 0.24, 0.34, 0.44];
           return [-1, 1].map((side) => {
             const wallX = side * (W / 2 - 0.21);
             const inDir = -side;
             return (
               <group key={`deco-navy-bay-${idx}-${side}`}>
                 {/* Fluted Walnut Vertical Slats Flanking Every Patterned Wall Bay */}
-                {[-0.44, -0.34, -0.24, 0.24, 0.34, 0.44].map((oz, oi) => (
+                {slatOffsets.map((oz, oi) => (
                   <mesh
                     key={`walnut-slat-${oi}`}
                     position={[wallX + inDir * 0.04, H * 0.5, bz + oz]}
@@ -5728,29 +5734,29 @@ export const SideWallLighting: React.FC<SideWallLightingProps> = ({
                     castShadow
                     receiveShadow
                   >
-                    <boxGeometry args={[0.08, H * 0.86, 0.055]} />
+                    <boxGeometry args={[0.08, H * 0.86, isMonumentalDeco ? 0.072 : 0.055]} />
                   </mesh>
                 ))}
                 {/* Dark Charcoal Walnut Pilaster Backing Spine Between Bays */}
                 <mesh position={[wallX + inDir * 0.015, H * 0.5, bz]} material={mats.channelMetalMat}>
-                  <boxGeometry args={[0.05, H * 0.88, 1.04]} />
+                  <boxGeometry args={[0.05, H * 0.88, isMonumentalDeco ? 1.28 : 1.04]} />
                 </mesh>
 
                 {/* Vertical Brushed Brass Wall Sconce Mounted Symmetrically Between Geometric Bays */}
                 <group position={[wallX + inDir * 0.08, H * 0.47, bz]}>
                   <mesh material={mats.warmBronzeMat}>
-                    <boxGeometry args={[0.04, 2.35, 0.28]} />
+                    <boxGeometry args={[0.045, 2.35 * sconceScale, 0.28 * (1 + (sconceScale - 1) * 0.45)]} />
                   </mesh>
-                  <mesh position={[inDir * 0.035, 0.48, 0]} material={mats.alabasterGlassMat}>
-                    <cylinderGeometry args={[0.065, 0.065, 0.82, 14]} />
+                  <mesh position={[inDir * 0.04, 0.48 * sconceScale, 0]} material={mats.alabasterGlassMat}>
+                    <cylinderGeometry args={[0.065 * (1 + (sconceScale - 1) * 0.45), 0.065 * (1 + (sconceScale - 1) * 0.45), 0.82 * sconceScale, 14]} />
                   </mesh>
-                  <mesh position={[inDir * 0.035, -0.48, 0]} material={mats.alabasterGlassMat}>
-                    <cylinderGeometry args={[0.065, 0.065, 0.82, 14]} />
+                  <mesh position={[inDir * 0.04, -0.48 * sconceScale, 0]} material={mats.alabasterGlassMat}>
+                    <cylinderGeometry args={[0.065 * (1 + (sconceScale - 1) * 0.45), 0.065 * (1 + (sconceScale - 1) * 0.45), 0.82 * sconceScale, 14]} />
                   </mesh>
                   {/* Brass Sconce End & Center Collars */}
-                  {[-0.95, 0, 0.95].map((cy, ci) => (
-                    <mesh key={`collar-${ci}`} position={[inDir * 0.035, cy, 0]} material={mats.brassHardwareMat}>
-                      <boxGeometry args={[0.14, 0.09, 0.18]} />
+                  {[-0.95 * sconceScale, 0, 0.95 * sconceScale].map((cy, ci) => (
+                    <mesh key={`collar-${ci}`} position={[inDir * 0.04, cy, 0]} material={mats.brassHardwareMat}>
+                      <boxGeometry args={[0.15, 0.09 * sconceScale, 0.18 * (1 + (sconceScale - 1) * 0.45)]} />
                     </mesh>
                   ))}
                 </group>
@@ -5764,30 +5770,30 @@ export const SideWallLighting: React.FC<SideWallLightingProps> = ({
                     </mesh>
                     {/* Stepped Warm Bronze Outer Picture Frame Trim */}
                     <mesh position={[inDir * 0.03, H * 0.39, 0]} material={mats.warmBronzeMat}>
-                      <boxGeometry args={[0.025, 0.07, panelLen + 0.04]} />
+                      <boxGeometry args={[0.025, 0.07 * sconceScale, panelLen + 0.04]} />
                     </mesh>
                     <mesh position={[inDir * 0.03, -H * 0.39, 0]} material={mats.warmBronzeMat}>
-                      <boxGeometry args={[0.025, 0.07, panelLen + 0.04]} />
+                      <boxGeometry args={[0.025, 0.07 * sconceScale, panelLen + 0.04]} />
                     </mesh>
                     {/* 3D Brushed Gold Upper Sunburst Fan Relief Rays */}
                     {[-0.52, -0.26, 0, 0.26, 0.52].map((ang, ai) => (
                       <mesh
                         key={`sun-ray-${ai}`}
-                        position={[inDir * 0.036, H * 0.27, Math.sin(ang) * 0.45]}
+                        position={[inDir * 0.036, H * 0.27, Math.sin(ang) * 0.45 * decoScaleY]}
                         rotation={[ang, 0, 0]}
                         material={ai % 2 === 0 ? mats.brassHardwareMat : mats.warmBronzeMat}
                       >
-                        <boxGeometry args={[0.022, 1.35, 0.036]} />
+                        <boxGeometry args={[0.024, 1.35 * decoScaleY, 0.036 * sconceScale]} />
                       </mesh>
                     ))}
                     {/* 3D Brushed Gold Geometric Chevron V-Ribs Above & Below Ear-Level Recessed Speaker */}
-                    {[H * 0.13, -H * 0.21].map((cy, ci) => (
+                    {(isMonumentalDeco ? [H * 0.15, H * 0.02, -H * 0.22] : [H * 0.13, -H * 0.21]).map((cy, ci) => (
                       <group key={`chevron-set-${ci}`} position={[inDir * 0.036, cy, 0]}>
                         <mesh rotation={[0.58, 0, 0]} position={[0, 0, panelLen * 0.2]} material={mats.brassHardwareMat}>
-                          <boxGeometry args={[0.022, 0.045, panelLen * 0.44]} />
+                          <boxGeometry args={[0.024, 0.045 * sconceScale, panelLen * 0.44]} />
                         </mesh>
                         <mesh rotation={[-0.58, 0, 0]} position={[0, 0, -panelLen * 0.2]} material={mats.brassHardwareMat}>
-                          <boxGeometry args={[0.022, 0.045, panelLen * 0.44]} />
+                          <boxGeometry args={[0.024, 0.045 * sconceScale, panelLen * 0.44]} />
                         </mesh>
                       </group>
                     ))}
@@ -5796,7 +5802,8 @@ export const SideWallLighting: React.FC<SideWallLightingProps> = ({
               </group>
             );
           });
-        })}
+        });
+      })()}
 
       {/* Contemporary Commercial Multiplex: Matte Charcoal Grey & Deep Midnight Blue Angled Diagonal Panels + Linear LED Strips */}
       {sideLightStyle === 'modern_charcoal_navy_diagonal' &&

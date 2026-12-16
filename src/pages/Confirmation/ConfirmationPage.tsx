@@ -2,9 +2,9 @@ import React from 'react';
 import { ArrowLeft, Armchair, CheckCircle2, Film, Play } from 'lucide-react';
 import { useCinemaStore } from '../../store/cinemaStore';
 import { StepProgressBar } from '../../components/common/StepProgressBar';
-import { formatDuration, formatFileSize } from '../../utils/formatters';
+import { formatDuration, formatFileSize, isMobileDevice } from '../../utils/formatters';
 import { cinemaAudioEngine } from '../../services/audio/cinemaAudioEngine';
-import { enterMobileTheaterMode } from '../../utils/mobileOrientation';
+import { enterMobileTheaterMode, requestAppFullscreen } from '../../utils/mobileOrientation';
 
 export const ConfirmationPage: React.FC = () => {
   const {
@@ -54,7 +54,11 @@ export const ConfirmationPage: React.FC = () => {
       .initialize(selectedTheaterConfig.audioProfile, seatOffsetRatio, selectedTheaterConfig)
       .catch(() => {});
 
-    void enterMobileTheaterMode();
+    if (isMobileDevice()) {
+      void enterMobileTheaterMode();
+    } else {
+      void requestAppFullscreen(document.documentElement);
+    }
 
     setShowState('AUDITORIUM_OPEN');
     setCurrentPlaybackIndex(0);

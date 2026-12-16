@@ -491,7 +491,8 @@ export function buildTheaterColliders(
       style === 'aurora_ribbon_waves' ||
       style === 'horizon_tier_strips' ||
       style === 'imax_tree_of_life' ||
-      style === 'imax_wood_qrd_400');
+      style === 'imax_wood_qrd_400' ||
+      style === 'art_deco_navy_sunburst');
 
   // Front Stage / Plinth / Hearth / Truss Colliders
   if (isCrimson4dx) {

@@ -426,6 +426,7 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
   const isIceAmber = sideLightStyle === 'ice_faceted_amber';
   const isBiophilicMoss = sideLightStyle === 'biophilic_crystalline_moss';
   const isArtDecoSunburst = sideLightStyle === 'art_deco_navy_sunburst';
+  const isArtDecoImax = isArtDecoSunburst && environmentProfile.architectureStyle === 'imax';
   const isModernMultiplex = sideLightStyle === 'modern_charcoal_navy_diagonal';
   const isVolcanicCopper2d = sideLightStyle === 'volcanic_copper_ribbons';
   const isMandap2d = sideLightStyle === 'indian_mandap_jali';
@@ -436,7 +437,8 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
     sideLightStyle === 'imax_cobalt_wave' ||
     sideLightStyle === 'aurora_ribbon_waves' ||
     sideLightStyle === 'horizon_tier_strips' ||
-    isReference400Imax;
+    isReference400Imax ||
+    isArtDecoImax;
   const isTreeOfLifeImax = sideLightStyle === 'imax_tree_of_life';
   const isCrimson4dx = sideLightStyle === 'crimson_velocity_4dx';
   const isArctic4dx = sideLightStyle === 'arctic_parametric_fins';
@@ -1391,8 +1393,8 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
 
   const starPoints = useMemo(() => {
     const pts: [number, number][] = [];
-    const cols = 6;
-    const rows = 5;
+    const cols = W > 28 ? 10 : 6;
+    const rows = L > 34 ? 9 : 5;
     for (let ix = 0; ix < cols; ix++) {
       for (let iz = 0; iz < rows; iz++) {
         const u = (ix + 0.5) / cols - 0.5;
@@ -5067,57 +5069,66 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
         </group>
       )}
 
-      {ceilingLightStyle === 'coffered_starlight_coves' && (
-        <group>
-          {/* Dark Acoustic Coffered Grid Beams (Transverse + Longitudinal) */}
-          {Array.from({ length: 6 }, (_, i) => (
-            <mesh
-              key={`deco-coffer-z-${i}`}
-              position={[0, H - 0.34, frontZ + 2.5 + i * ((L - 5.0) / 5)]}
-              material={materials.stageMat}
-            >
-              <boxGeometry args={[W - 0.5, 0.32, 0.36]} />
-            </mesh>
-          ))}
-          {[-W * 0.34, -W * 0.11, W * 0.11, W * 0.34].map((cx, ci) => (
-            <mesh
-              key={`deco-coffer-x-${ci}`}
-              position={[cx, H - 0.34, 0]}
-              material={materials.stageMat}
-            >
-              <boxGeometry args={[0.32, 0.3, L - 2.6]} />
-            </mesh>
-          ))}
-          {/* Twinkling Fiber-Optic Starlight Points Inside Dark Coffered Bays */}
-          {starPoints.map(([sx, sz], si) => (
-            <mesh key={`deco-star-${si}`} position={[sx, H - 0.215, sz]} rotation={[Math.PI / 2, 0, 0]}>
-              <circleGeometry args={[si % 4 === 0 ? 0.055 : 0.036, 8]} />
-              <meshStandardMaterial
-                color="#090a0e"
-                emissive={si % 2 === 0 ? '#fff2d6' : '#ffd078'}
-                emissiveIntensity={ceilingPuckIntensity * (si % 3 === 0 ? 1.4 : 0.9)}
-              />
-            </mesh>
-          ))}
-          {/* Concealed Warm 2700K Amber LED Perimeter Cove Strips Washing Down the Side Walls */}
-          {[-1, 1].map((side) => (
-            <group key={`deco-cove-wall-${side}`} position={[side * (W / 2 - 0.44), H - 0.29, 0]}>
-              <mesh material={materials.stageMat}>
-                <boxGeometry args={[0.26, 0.14, L - 1.4]} />
+      {ceilingLightStyle === 'coffered_starlight_coves' && (() => {
+        const beamCount = L > 34 ? 8 : 6;
+        const beamH = H > 15 ? 0.5 : 0.32;
+        const beamW = H > 15 ? 0.48 : 0.36;
+        const beamY = H - (H > 15 ? 0.44 : 0.34);
+        return (
+          <group>
+            {/* Dark Acoustic Coffered Grid Beams (Transverse + Longitudinal) */}
+            {Array.from({ length: beamCount }, (_, i) => (
+              <mesh
+                key={`deco-coffer-z-${i}`}
+                position={[0, beamY, frontZ + 2.5 + i * ((L - 5.0) / (beamCount - 1))]}
+                material={materials.stageMat}
+              >
+                <boxGeometry args={[W - 0.5, beamH, beamW]} />
               </mesh>
-              <mesh position={[side * 0.04, 0.02, 0]}>
-                <boxGeometry args={[0.14, 0.055, L - 1.6]} />
+            ))}
+            {[-W * 0.34, -W * 0.11, W * 0.11, W * 0.34].map((cx, ci) => (
+              <group key={`deco-coffer-x-${ci}`} position={[cx, beamY, 0]}>
+                <mesh material={materials.stageMat}>
+                  <boxGeometry args={[beamW * 0.9, beamH * 0.94, L - 2.6]} />
+                </mesh>
+                {H > 15 && (
+                  <mesh position={[0, -beamH * 0.48, 0]} material={materials.trimMetalMat}>
+                    <boxGeometry args={[0.075, 0.024, L - 2.6]} />
+                  </mesh>
+                )}
+              </group>
+            ))}
+            {/* Twinkling Fiber-Optic Starlight Points Inside Dark Coffered Bays */}
+            {starPoints.map(([sx, sz], si) => (
+              <mesh key={`deco-star-${si}`} position={[sx, H - 0.215, sz]} rotation={[Math.PI / 2, 0, 0]}>
+                <circleGeometry args={[si % 4 === 0 ? 0.055 : 0.036, 8]} />
                 <meshStandardMaterial
-                  color="#140d06"
-                  emissive="#ffb347"
-                  emissiveIntensity={wallAccentIntensity * 1.15}
-                  roughness={0.2}
+                  color="#090a0e"
+                  emissive={si % 2 === 0 ? '#fff2d6' : '#ffd078'}
+                  emissiveIntensity={ceilingPuckIntensity * (si % 3 === 0 ? 1.4 : 0.9)}
                 />
               </mesh>
-            </group>
-          ))}
-        </group>
-      )}
+            ))}
+            {/* Concealed Warm 2700K Amber LED Perimeter Cove Strips Washing Down the Side Walls */}
+            {[-1, 1].map((side) => (
+              <group key={`deco-cove-wall-${side}`} position={[side * (W / 2 - 0.44), H - 0.29, 0]}>
+                <mesh material={materials.stageMat}>
+                  <boxGeometry args={[0.26, 0.14, L - 1.4]} />
+                </mesh>
+                <mesh position={[side * 0.04, 0.02, 0]}>
+                  <boxGeometry args={[0.14, 0.055, L - 1.6]} />
+                  <meshStandardMaterial
+                    color="#140d06"
+                    emissive="#ffb347"
+                    emissiveIntensity={wallAccentIntensity * 1.15}
+                    roughness={0.2}
+                  />
+                </mesh>
+              </group>
+            ))}
+          </group>
+        );
+      })()}
 
       {ceilingLightStyle === 'perimeter_halo' && !isDolbyCobalt && (
         <group position={[0, H - 0.36, 0]}>

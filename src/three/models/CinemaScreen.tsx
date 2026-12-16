@@ -288,11 +288,15 @@ export const CinemaScreen: React.FC<CinemaScreenProps> = ({
     sideLightStyle,
   } = config;
   const isReference400Imax = sideLightStyle === 'imax_wood_qrd_400';
+  const isArtDecoImax =
+    sideLightStyle === 'art_deco_navy_sunburst' &&
+    config.environmentProfile.architectureStyle === 'imax';
   const isZeroStageImax =
     sideLightStyle === 'imax_cobalt_wave' ||
     sideLightStyle === 'aurora_ribbon_waves' ||
     sideLightStyle === 'horizon_tier_strips' ||
-    isReference400Imax;
+    isReference400Imax ||
+    isArtDecoImax;
   const isTreeOfLifeImax = sideLightStyle === 'imax_tree_of_life';
   const isCrimson4dx = sideLightStyle === 'crimson_velocity_4dx';
   const isArctic4dx = sideLightStyle === 'arctic_parametric_fins';
