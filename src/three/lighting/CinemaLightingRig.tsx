@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { RectAreaLightUniformsLib } from 'three/examples/jsm/lights/RectAreaLightUniformsLib.js';
 import { Pass } from 'three/examples/jsm/postprocessing/Pass.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -10,6 +10,15 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { AuditoriumLightingPreset, FourDxWallLedTheme, ShowState, TheaterConfiguration } from '../../types/cinema';
 import { CINEMA_SCREEN_LAYER, ScreenBounceSample } from '../models/CinemaScreen';
+import { buildCinemaEnvironmentScene } from './cinemaEnvironment';
+
+let rectAreaLightInited = false;
+function ensureRectAreaLightInit(): void {
+  if (!rectAreaLightInited) {
+    RectAreaLightUniformsLib.init();
+    rectAreaLightInited = true;
+  }
+}
 
 const NEUTRAL_WALL_FILL_TINT = new THREE.Color('#eae6f2');
 
@@ -67,20 +76,31 @@ export const CinemaLightingRig: React.FC<CinemaLightingRigProps> = ({
     return obj;
   }, [auditoriumLength]);
 
+  const rectLeftRef = useRef<THREE.RectAreaLight>(null);
+  const rectRightRef = useRef<THREE.RectAreaLight>(null);
   const lightFactorRef = useRef(1);
 
-  // Procedural studio environment reflections (dynamically dimmed during playback)
+  // Initialize RectAreaLight LTC lookup textures synchronously before first render frame
+  useMemo(() => {
+    if (!isBeach && !isSoftwareGl) {
+      ensureRectAreaLightInit();
+    }
+  }, [isBeach, isSoftwareGl]);
+
+  // Procedural theater-matched HDR environment reflections (replaces generic white RoomEnvironment)
   useEffect(() => {
     const pmrem = new THREE.PMREMGenerator(gl);
-    const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    scene.environment = envTex;
-    scene.environmentIntensity = isBeach ? 0.28 : 0.42;
+    const { envScene, dispose } = buildCinemaEnvironmentScene(config);
+    const rt = pmrem.fromScene(envScene, 0.035);
+    scene.environment = rt.texture;
+    scene.environmentIntensity = isBeach ? 0.32 : 0.48;
     return () => {
       scene.environment = null;
-      envTex.dispose();
+      rt.dispose();
+      dispose();
       pmrem.dispose();
     };
-  }, [gl, scene, isBeach]);
+  }, [gl, scene, config, isBeach]);
 
   useEffect(() => {
     if (houseSpotRef.current) {
@@ -116,14 +136,20 @@ export const CinemaLightingRig: React.FC<CinemaLightingRigProps> = ({
       onLightFactorChange(f);
     }
 
-    // Dim IBL reflections completely to 0 when house lights turn off so dark beach & movie reflections stay cinema-focused
-    scene.environmentIntensity = f * (isBeach ? 0.28 : 0.42);
+    const bounce = screenBounceRef?.current ?? { r: 0.72, g: 0.8, b: 0.95, luminance: 0.25 };
 
-    // Skip expensive shadow map geometry passes when house lights are dimmed or during fullscreen movie playback
+    // Keep subtle live screen-luminance IBL floor during playback so brass, leather & glass retain real movie glints
+    const baseEnv = isBeach ? 0.32 : 0.48;
+    const screenIblFloor =
+      showState === 'SHOW_PLAYING' && !isPaused
+        ? THREE.MathUtils.clamp(bounce.luminance * screenReflectionBrightness * (isBeach ? 0.07 : 0.14), 0, isBeach ? 0.09 : 0.16)
+        : 0;
+    scene.environmentIntensity = Math.min(0.65, f * baseEnv + screenIblFloor);
+
+    // Freeze shadow map redraws during active video playback for 60fps; keep shadows crisp on desktop fullscreen & house lights up
     if (gl.shadowMap.enabled) {
       const shouldUpdateShadows =
         !isSoftwareGl &&
-        !isFullscreen &&
         (f > 0.02 || isBioluminescentBeach) &&
         !(showState === 'SHOW_PLAYING' && !isPaused);
       if (shouldUpdateShadows) {
@@ -138,8 +164,6 @@ export const CinemaLightingRig: React.FC<CinemaLightingRigProps> = ({
 
     const flashLevel = config.supports4dxEffects ? (fourDxFlashRef?.current.level ?? 0) : 0;
     const flashColor = fourDxFlashRef?.current.color ?? '#7dd3fc';
-
-    const bounce = screenBounceRef?.current ?? { r: 0.72, g: 0.8, b: 0.95, luminance: 0.25 };
 
     const fxScale = isKinetic4dx && effectLightIntensity !== undefined ? 0.25 + effectLightIntensity * 1.15 : 1;
     const kineticWallColor =
@@ -270,6 +294,21 @@ export const CinemaLightingRig: React.FC<CinemaLightingRigProps> = ({
       );
       houseSpotTarget.updateMatrixWorld();
     }
+
+    // Elongated architectural RectAreaLight coves for crisp satin highlights across brass, leather & glass
+    const rectTarget = !isBeach && !isSoftwareGl ? f * (isKinetic4dx ? 0.85 * fxScale : 1.05) : 0;
+    if (rectLeftRef.current) {
+      rectLeftRef.current.intensity = THREE.MathUtils.damp(rectLeftRef.current.intensity, rectTarget, 3.0, dt);
+      if (isKinetic4dx) {
+        rectLeftRef.current.color.set(kineticWallColor).lerp(NEUTRAL_WALL_FILL_TINT, 0.42);
+      }
+    }
+    if (rectRightRef.current) {
+      rectRightRef.current.intensity = THREE.MathUtils.damp(rectRightRef.current.intensity, rectTarget, 3.0, dt);
+      if (isKinetic4dx) {
+        rectRightRef.current.color.set(kineticWallColor).lerp(NEUTRAL_WALL_FILL_TINT, 0.42);
+      }
+    }
   });
 
   const bgColor = isBioluminescentBeach
@@ -391,12 +430,31 @@ export const CinemaLightingRig: React.FC<CinemaLightingRigProps> = ({
             angle={0.92}
             penumbra={0.72}
             decay={1.45}
-            castShadow={!isFullscreen}
-            shadow-mapSize-width={1536}
-            shadow-mapSize-height={1536}
-            shadow-radius={2.6}
+            castShadow
+            shadow-mapSize-width={isFullscreen ? 1024 : 1536}
+            shadow-mapSize-height={isFullscreen ? 1024 : 1536}
+            shadow-radius={2.8}
             shadow-bias={-0.0003}
             shadow-normalBias={0.02}
+          />
+          {/* Elongated Architectural Cove Softboxes for Photorealistic Specular Streaks on Brass, Leather & Glass */}
+          <rectAreaLight
+            ref={rectLeftRef}
+            color={isCobaltVeil ? '#ffdcb4' : lightingProfile.wallColor}
+            intensity={1.05}
+            width={auditoriumLength * 0.58}
+            height={0.85}
+            position={[-auditoriumWidth * 0.44, auditoriumHeight * 0.78, 0]}
+            rotation={[Math.PI * 0.18, Math.PI / 2, 0]}
+          />
+          <rectAreaLight
+            ref={rectRightRef}
+            color={isCobaltVeil ? '#cbbcf6' : lightingProfile.wallColor}
+            intensity={1.05}
+            width={auditoriumLength * 0.58}
+            height={0.85}
+            position={[auditoriumWidth * 0.44, auditoriumHeight * 0.78, 0]}
+            rotation={[Math.PI * 0.18, -Math.PI / 2, 0]}
           />
         </>
       )}
@@ -407,11 +465,13 @@ export const CinemaLightingRig: React.FC<CinemaLightingRigProps> = ({
 interface CinemaPostProcessingComposerProps {
   mode: 'bioluminescent' | 'indoor';
   enableAo?: boolean;
+  isFullscreen?: boolean;
 }
 
 export const CinemaPostProcessingComposer: React.FC<CinemaPostProcessingComposerProps> = ({
   mode,
   enableAo = false,
+  isFullscreen = false,
 }) => {
   const { gl, scene, camera, size } = useThree();
   const composerRef = useRef<{
@@ -541,17 +601,18 @@ export const CinemaPostProcessingComposer: React.FC<CinemaPostProcessingComposer
 
     let gtaoPass: GTAOPass | null = null;
     if (enableAo && mode === 'indoor') {
-      const aoW = Math.max(256, Math.floor(w * 0.65));
-      const aoH = Math.max(256, Math.floor(h * 0.65));
+      const aoScale = isFullscreen || w * h >= 1_400_000 ? 0.5 : 0.65;
+      const aoW = Math.max(256, Math.floor(w * aoScale));
+      const aoH = Math.max(256, Math.floor(h * aoScale));
       gtaoPass = new GTAOPass(scene, camera, aoW, aoH);
       gtaoPass.output = GTAOPass.OUTPUT.Default;
-      gtaoPass.blendIntensity = 0.50;
+      gtaoPass.blendIntensity = 0.56;
       gtaoPass.updateGtaoMaterial({
-        radius: 0.50,
-        distanceExponent: 1.55,
-        thickness: 0.95,
+        radius: 0.54,
+        distanceExponent: 1.5,
+        thickness: 0.98,
         distanceFallOff: 0.92,
-        scale: 1.15,
+        scale: 1.18,
         samples: 12,
       });
       gtaoPass.updatePdMaterial({
@@ -620,10 +681,20 @@ export const CinemaPostProcessingComposer: React.FC<CinemaPostProcessingComposer
           .slice(0, lastBrace)
           .replace(
             'uniform sampler2D tDiffuse;',
-            'uniform sampler2D tDiffuse;\nuniform sampler2D tExactScreen;',
+            'uniform sampler2D tDiffuse;\nuniform sampler2D tExactScreen;\n' +
+            'float cinemaDitherHash(vec2 p) {\n' +
+            '  vec3 p3 = fract(vec3(p.xyx) * 0.1031);\n' +
+            '  p3 += dot(p3, p3.yzx + 33.33);\n' +
+            '  return fract((p3.x + p3.y) * p3.z);\n' +
+            '}',
           ) +
-        '\nvec4 exactScreen = texture2D( tExactScreen, vUv );\n' +
-        'gl_FragColor.rgb = mix( gl_FragColor.rgb, exactScreen.rgb, exactScreen.a );\n' +
+        '\n// Ultra-subtle optical lens vignette + triangular anti-banding dithering on auditorium only\n' +
+        'vec2 vigCoord = vUv * 2.0 - 1.0;\n' +
+        'float vigFactor = 1.0 - smoothstep(0.55, 1.58, dot(vigCoord, vigCoord)) * 0.16;\n' +
+        'float dither = (cinemaDitherHash(gl_FragCoord.xy) + cinemaDitherHash(gl_FragCoord.xy + 19.19) - 1.0) / 255.0;\n' +
+        'vec3 gradedHall = max(gl_FragColor.rgb * vigFactor + vec3(dither), vec3(0.0));\n' +
+        'vec4 exactScreen = texture2D( tExactScreen, vUv );\n' +
+        'gl_FragColor.rgb = mix( gradedHall, exactScreen.rgb, exactScreen.a );\n' +
         rawFrag.slice(lastBrace);
       outputPass.material.needsUpdate = true;
     }
@@ -664,9 +735,10 @@ export const CinemaPostProcessingComposer: React.FC<CinemaPostProcessingComposer
     entry.composer.setSize(size.width, size.height);
     entry.bloomPass?.resolution.set(w, h);
     if (entry.gtaoPass) {
-      entry.gtaoPass.setSize(Math.max(256, Math.floor(w * 0.65)), Math.max(256, Math.floor(h * 0.65)));
+      const aoScale = isFullscreen || w * h >= 1_400_000 ? 0.5 : 0.65;
+      entry.gtaoPass.setSize(Math.max(256, Math.floor(w * aoScale)), Math.max(256, Math.floor(h * aoScale)));
     }
-  }, [gl, size.width, size.height]);
+  }, [gl, size.width, size.height, isFullscreen]);
 
   useFrame(() => {
     composerRef.current?.composer.render();

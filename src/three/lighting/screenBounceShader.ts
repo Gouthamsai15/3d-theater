@@ -45,7 +45,7 @@ export function applyScreenBounceToMaterial<
 >(material: T, uniforms?: ScreenBounceUniforms): T {
   if (!uniforms) return material;
 
-  material.customProgramCacheKey = () => 'aurelia_screen_bounce_v5';
+  material.customProgramCacheKey = () => 'aurelia_screen_bounce_v6';
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uScreenLightTex = uniforms.uScreenLightTex;
     shader.uniforms.uScreenWorldPos = uniforms.uScreenWorldPos;
@@ -154,14 +154,17 @@ if ( uScreenBounceGain > 0.001 ) {
 
       if ( lobeMask > 0.001 ) {
         vec2 mprUv = clamp( clampedXY / max( uScreenWorldSize, vec2( 1.0 ) ) + 0.5, 0.02, 0.98 );
-        float coneSpread = 0.032 + rough * 0.135;
+        float coneSpread = 0.028 + rough * 0.14;
         vec3 reflRgb = ( decodeScreenBounceTex( vec2( mprUv.x - coneSpread, mprUv.y ) )
-                     + decodeScreenBounceTex( vec2( mprUv.x + coneSpread, mprUv.y ) ) ) * 0.5;
-        vec3 f0 = max( material.specularColor, vec3( 0.065 ) );
-        vec3 fresnel = f0 + ( 1.0 - f0 ) * pow( 1.0 - dotNV, 2.65 );
+                     + decodeScreenBounceTex( mprUv ) * 1.4
+                     + decodeScreenBounceTex( vec2( mprUv.x + coneSpread, mprUv.y ) ) ) * 0.294117;
+        // Blend metallic tint into F0 so brass, bronze & titanium catch colored screen reflections authentically
+        vec3 f0 = mix( max( material.specularColor, vec3( 0.055 ) ), max( material.diffuseColor, material.specularColor ), 0.28 );
+        vec3 fresnel = f0 + ( 1.0 - f0 ) * pow( 1.0 - dotNV, 3.0 );
         float mprDist = length( mprWorldPos - vScreenBounceWorldPos );
-        float reflAtten = 1.0 / ( 1.0 + 0.017 * mprDist );
-        reflectedLight.indirectSpecular += reflRgb * fresnel * ( lobeMask * specEnergy * reflAtten * uScreenBounceGain * 0.84 );
+        float reflAtten = 1.0 / ( 1.0 + 0.016 * mprDist );
+        vec3 rawSpec = reflRgb * fresnel * ( lobeMask * specEnergy * reflAtten * uScreenBounceGain * 0.9 );
+        reflectedLight.indirectSpecular += min( rawSpec, vec3( 1.35 ) );
       }
     }
   }

@@ -1656,7 +1656,7 @@ const IndoorSeatModels: React.FC<SeatModelsProps> = ({
       screenBounceUniforms,
     );
     const cupRimMat = applyScreenBounceToMaterial(
-      new THREE.MeshStandardMaterial({
+      new THREE.MeshPhysicalMaterial({
         color:
           isIceRecliner
             ? '#8e99aa'
@@ -1694,9 +1694,10 @@ const IndoorSeatModels: React.FC<SeatModelsProps> = ({
                                     ? '#252934'
                                     : '#525866',
         normalMap: brushedMetalTex.normalMap,
-        normalScale: new THREE.Vector2(0.25, 0.25),
-        roughness: isMultiplexStadium || isImaxRocker || isMandapSeat || isParametricPurpleSeat || isBiophilicMossSeat || isTreeOfLifeSeat ? 0.72 : isKinetic4dxPod ? 0.34 : 0.26,
-        metalness: isMultiplexStadium || isImaxRocker || isMandapSeat || isParametricPurpleSeat || isBiophilicMossSeat || isTreeOfLifeSeat ? 0.16 : 0.88,
+        normalScale: new THREE.Vector2(0.28, 0.28),
+        roughness: isMultiplexStadium || isImaxRocker || isMandapSeat || isParametricPurpleSeat || isBiophilicMossSeat || isTreeOfLifeSeat ? 0.72 : isKinetic4dxPod ? 0.34 : 0.24,
+        metalness: isMultiplexStadium || isImaxRocker || isMandapSeat || isParametricPurpleSeat || isBiophilicMossSeat || isTreeOfLifeSeat ? 0.16 : 0.9,
+        anisotropy: isMultiplexStadium || isImaxRocker || isMandapSeat || isParametricPurpleSeat || isBiophilicMossSeat || isTreeOfLifeSeat ? 0.0 : 0.72,
       }),
       screenBounceUniforms,
     );
@@ -1725,13 +1726,16 @@ const IndoorSeatModels: React.FC<SeatModelsProps> = ({
       screenBounceUniforms,
     );
     const brushedSteelMat = applyScreenBounceToMaterial(
-      new THREE.MeshStandardMaterial({
+      new THREE.MeshPhysicalMaterial({
         color: isThunder4dxPod ? '#b8c1cf' : '#8892a2',
         normalMap: brushedMetalTex.normalMap,
-        normalScale: new THREE.Vector2(0.32, 0.32),
+        normalScale: new THREE.Vector2(0.34, 0.34),
         roughnessMap: brushedMetalTex.roughnessMap,
-        roughness: 0.28,
-        metalness: 0.9,
+        roughness: 0.26,
+        metalness: 0.92,
+        anisotropy: 0.76,
+        clearcoat: 0.14,
+        clearcoatRoughness: 0.28,
       }),
       screenBounceUniforms,
     );

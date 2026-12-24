@@ -11,6 +11,7 @@ import { ScreenBounceUniforms } from '../lighting/screenBounceShader';
 import { isMobileDevice } from '../../utils/formatters';
 import { IceSidePanels } from './IceSidePanels';
 import { ScreenXSideWalls } from './ScreenXSideWalls';
+import { ProjectorDustMotes } from './ProjectorDustMotes';
 import {
   BEACH_BIO_PROJECTOR_LENSES,
   BEACH_SUNSET_PROJECTOR_LENS,
@@ -339,6 +340,8 @@ export const CinemaScreen: React.FC<CinemaScreenProps> = ({
   const lensFlareMatRef = useRef<THREE.ShaderMaterial | null>(null);
   const beachOuterBeamMatRef = useRef<THREE.ShaderMaterial | null>(null);
   const beachInnerBeamMatRef = useRef<THREE.ShaderMaterial | null>(null);
+  const indoorBeamOpacityRef = useRef(0);
+  const beachBeamOpacityRef = useRef(0);
   const isDualLaser = config.categoryId === 'imax' || config.categoryId === 'dolby';
 
   const texARef = useRef<THREE.VideoTexture | null>(null);
@@ -901,14 +904,16 @@ export const CinemaScreen: React.FC<CinemaScreenProps> = ({
 
           vec3 viewDir = normalize(vViewPos);
           float fresnel = pow(abs(dot(normalize(vNormal), viewDir)), ${edgePow.toFixed(2)});
-          // Volumetric projector beam streaming from booth lens and fading cleanly before reaching screen plane so screen blacks stay 100% pure
-          float distFade = smoothstep(0.0, 0.07, vBeamT) * pow(1.0 - smoothstep(0.14, 0.58, vBeamT), 1.75);
-          // Subtle projector aperture ray striations & gentle thermal convection motes
+          // Volumetric projector beam streaming from booth lens with inverse-square optical roll-off
+          float distFade = smoothstep(0.0, 0.065, vBeamT) * pow(1.0 - smoothstep(0.14, 0.62, vBeamT), 1.85);
+          // 2-octave turbulent thermal dust haze + subtle projector aperture ray striations
           float rayAngle = atan(vUv.y - 0.5, vUv.x - 0.5);
-          float rayStriation = 0.91 + 0.09 * sin(rayAngle * 14.0 + (vUv.x - 0.5) * 9.0);
-          float dustHaze = 0.84 + 0.30 * beamNoise(vec2(vUv.x * 5.5 + uTime * 0.14, vBeamT * 4.5 - uTime * 0.18));
-          float alpha = fresnel * distFade * rayStriation * dustHaze * uOpacity * (0.24 + min(lum * 0.85, 0.68));
-          gl_FragColor = vec4(beamCol * 1.18, alpha);
+          float rayStriation = 0.89 + 0.08 * sin(rayAngle * 14.0 + (vUv.x - 0.5) * 9.0) + 0.03 * cos(rayAngle * 26.0 - uTime * 0.12);
+          float hazeLow = beamNoise(vec2(vUv.x * 4.8 + uTime * 0.11, vBeamT * 4.2 - uTime * 0.15));
+          float hazeHigh = beamNoise(vec2(vUv.x * 11.5 - uTime * 0.08, vBeamT * 9.4 + uTime * 0.09));
+          float dustHaze = 0.78 + 0.28 * hazeLow + 0.16 * hazeHigh;
+          float alpha = fresnel * distFade * rayStriation * dustHaze * uOpacity * (0.25 + min(lum * 0.88, 0.72));
+          gl_FragColor = vec4(beamCol * 1.22, alpha);
         }
       `,
       transparent: true,
@@ -1641,12 +1646,14 @@ export const CinemaScreen: React.FC<CinemaScreenProps> = ({
     if (outerBeamMatRef.current) {
       outerBeamMatRef.current.uniforms.uScreenLightTex.value = gpuLightSampler.rt.texture;
       outerBeamMatRef.current.uniforms.uTime.value = beamElapsed;
-      outerBeamMatRef.current.uniforms.uOpacity.value = THREE.MathUtils.damp(
+      const nextIndoorOpacity = THREE.MathUtils.damp(
         outerBeamMatRef.current.uniforms.uOpacity.value,
         isBeach ? 0 : outerTarget,
         3.2,
         dt,
       );
+      outerBeamMatRef.current.uniforms.uOpacity.value = nextIndoorOpacity;
+      indoorBeamOpacityRef.current = nextIndoorOpacity;
     }
     if (innerBeamMatRef.current) {
       innerBeamMatRef.current.uniforms.uScreenLightTex.value = gpuLightSampler.rt.texture;
@@ -1701,12 +1708,14 @@ export const CinemaScreen: React.FC<CinemaScreenProps> = ({
       if (beachOuterBeamMatRef.current) {
         beachOuterBeamMatRef.current.uniforms.uScreenLightTex.value = gpuLightSampler.rt.texture;
         beachOuterBeamMatRef.current.uniforms.uTime.value = beamElapsed;
-        beachOuterBeamMatRef.current.uniforms.uOpacity.value = THREE.MathUtils.damp(
+        const nextBeachOpacity = THREE.MathUtils.damp(
           beachOuterBeamMatRef.current.uniforms.uOpacity.value,
           beachOuterTarget,
           3.6,
           dt,
         );
+        beachOuterBeamMatRef.current.uniforms.uOpacity.value = nextBeachOpacity;
+        beachBeamOpacityRef.current = nextBeachOpacity;
       }
       if (beachInnerBeamMatRef.current) {
         beachInnerBeamMatRef.current.uniforms.uScreenLightTex.value = gpuLightSampler.rt.texture;
@@ -1948,6 +1957,19 @@ export const CinemaScreen: React.FC<CinemaScreenProps> = ({
               </mesh>
             </React.Fragment>
           ))}
+          <ProjectorDustMotes
+            origins={indoorLensOrigins}
+            screenPosition={screenPosition}
+            screenWidth={effectiveScreenWidth}
+            screenHeight={screenHeight}
+            scaleX={scaleX * screenXFitRatio}
+            scaleY={scaleY}
+            screenCurvature={screenCurvature}
+            verticalCurvature={verticalCurvature}
+            screenLightTex={gpuLightSampler.rt.texture}
+            opacityRef={indoorBeamOpacityRef}
+            countPerBeam={isSoftwareGl ? 60 : isMobile ? 110 : isDualLaser ? 220 : 320}
+          />
         </group>
       )}
 
@@ -1975,6 +1997,19 @@ export const CinemaScreen: React.FC<CinemaScreenProps> = ({
               </mesh>
             </React.Fragment>
           ))}
+          <ProjectorDustMotes
+            origins={beachLensOrigins}
+            screenPosition={screenPosition}
+            screenWidth={effectiveScreenWidth}
+            screenHeight={screenHeight}
+            scaleX={scaleX}
+            scaleY={scaleY}
+            screenCurvature={screenCurvature}
+            verticalCurvature={verticalCurvature}
+            screenLightTex={gpuLightSampler.rt.texture}
+            opacityRef={beachBeamOpacityRef}
+            countPerBeam={isSoftwareGl ? 45 : isMobile ? 80 : 180}
+          />
         </group>
       )}
     </group>

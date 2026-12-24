@@ -243,8 +243,7 @@ export const CinemaAuditoriumCanvas: React.FC<CinemaAuditoriumCanvasProps> = Rea
     config.categoryId !== 'beach' &&
     !webglInfo.isSoftwareGl &&
     graphicsQuality === 'high' &&
-    !isMobile &&
-    !isFullscreen;
+    !isMobile;
   const usePostComposer = useBioBloom || useContactAo;
 
   return (
@@ -260,7 +259,7 @@ export const CinemaAuditoriumCanvas: React.FC<CinemaAuditoriumCanvasProps> = Rea
 
       <Canvas
         frameloop={pauseThreeForNativeFull ? 'demand' : 'always'}
-        shadows={!webglInfo.isSoftwareGl && graphicsQuality === 'high' && !isMobile && !isFullscreen}
+        shadows={!webglInfo.isSoftwareGl && graphicsQuality === 'high' && !isMobile}
         dpr={dpr}
         gl={{
           alpha: false,
@@ -417,6 +416,7 @@ export const CinemaAuditoriumCanvas: React.FC<CinemaAuditoriumCanvasProps> = Rea
           <CinemaPostProcessingComposer
             mode={useBioBloom ? 'bioluminescent' : 'indoor'}
             enableAo={useContactAo}
+            isFullscreen={isFullscreen}
           />
         )}
       </Canvas>
