@@ -50,6 +50,7 @@ export const CinemaLightingRig: React.FC<CinemaLightingRigProps> = ({
   const isKakatiyaDolby = config.sideLightStyle === 'telugu_kakatiya_dolby';
   const isDeccanDolby = config.sideLightStyle === 'deccan_basalt_monsoon';
   const isTreeOfLifeImax = config.sideLightStyle === 'imax_tree_of_life';
+  const isSovereign2d = config.sideLightStyle === 'sovereign_wave_mandap';
   const isKinetic4dx = config.sideLightStyle === 'kinetic_slate_baffles_4dx';
   const isBeach = config.environmentProfile.architectureStyle === 'beach';
   const isBioluminescentBeach = config.theaterId === 'beach_bioluminescent';
@@ -192,6 +193,9 @@ export const CinemaLightingRig: React.FC<CinemaLightingRigProps> = ({
       } else if (isTreeOfLifeImax) {
         wallFillLeftRef.current.intensity = f * 0.58;
         wallFillLeftRef.current.color.set('#ffdcb0');
+      } else if (isSovereign2d) {
+        wallFillLeftRef.current.intensity = f * 0.56;
+        wallFillLeftRef.current.color.set('#ffd8a3');
       } else if (isKinetic4dx) {
         wallFillLeftRef.current.intensity = f * 0.72 * fxScale;
         wallFillLeftRef.current.color.set(kineticWallColor).lerp(NEUTRAL_WALL_FILL_TINT, 0.35);
@@ -218,6 +222,9 @@ export const CinemaLightingRig: React.FC<CinemaLightingRigProps> = ({
       } else if (isTreeOfLifeImax) {
         wallFillRightRef.current.intensity = f * 0.58;
         wallFillRightRef.current.color.set('#ffdcb0');
+      } else if (isSovereign2d) {
+        wallFillRightRef.current.intensity = f * 0.54;
+        wallFillRightRef.current.color.set('#e5d2f2');
       } else if (isKinetic4dx) {
         wallFillRightRef.current.intensity = f * 0.7 * fxScale;
         wallFillRightRef.current.color.set(kineticWallColor).lerp(NEUTRAL_WALL_FILL_TINT, 0.35);

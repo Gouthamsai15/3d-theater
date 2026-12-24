@@ -315,6 +315,32 @@ export function getCorridorThemeConfig(config: TheaterConfiguration): CorridorTh
         gateTrimColor: '#c49849',
       };
 
+    case 'sovereign_wave_mandap':
+      return {
+        ...base,
+        corridorWidth: 4.0,
+        corridorHeight: 4.2,
+        wallPattern: 'mandap_jali',
+        primaryWallColor: '#0d1626',
+        secondaryWallColor: '#4e121e',
+        trimColor: '#312016',
+        metalColor: '#d4af37',
+        accentColor: '#f5b942',
+        secondaryAccentColor: '#a855f7',
+        ceilingColor: '#120d0c',
+        floorColor: '#0e1017',
+        runnerColor: '#192a3d',
+        runnerBorderColor: '#d4af37',
+        doorPrimaryColor: '#241812',
+        doorSecondaryColor: '#344736',
+        doorHandleColor: '#f1d483',
+        ticketBgPrimary: '#0d1626',
+        ticketBgSecondary: '#4e121e',
+        ticketAccent: '#f5c25b',
+        gateBodyColor: '#161114',
+        gateTrimColor: '#d4af37',
+      };
+
     case 'imax_cobalt_wave':
       return {
         ...base,

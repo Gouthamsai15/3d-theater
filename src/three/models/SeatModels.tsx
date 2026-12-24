@@ -1315,6 +1315,7 @@ const IndoorSeatModels: React.FC<SeatModelsProps> = ({
     config.sideLightStyle === 'art_deco_navy_sunburst' ||
     config.sideLightStyle === 'art_deco_stepped_fins' ||
     config.sideLightStyle === 'indian_mandap_jali' ||
+    config.sideLightStyle === 'sovereign_wave_mandap' ||
     config.sideLightStyle === 'brass_torchieres';
 
   const popcornBucketMap = useMemo(

@@ -1727,13 +1727,14 @@ export const CinemaScreen: React.FC<CinemaScreenProps> = ({
   const isMandap2d = sideLightStyle === 'indian_mandap_jali';
   const isParametricObsidian = sideLightStyle === 'parametric_obsidian_waves';
   const isBiophilicMoss = sideLightStyle === 'biophilic_crystalline_moss';
+  const isSovereign2d = sideLightStyle === 'sovereign_wave_mandap';
   const stageFootlightIntensity = lightFactor * 0.95;
 
   return (
     <group>
       <group position={screenPosition}>
-        {/* Sleek Matte/Satin Black Acoustic Outer Frame (omitted for seamless frameless floating Dolby, ScreenX 270, Mandap, Obsidian Wave, Sylva Moss, 4DX Exo-Skeleton & Beach truss screens) */}
-        {!isBeach && !isDolbyFloating && !isScreenX && !isMandap2d && !isParametricObsidian && !isBiophilicMoss && !isExoskeleton4dx && (
+        {/* Sleek Matte/Satin Black Acoustic Outer Frame (omitted for seamless frameless floating Dolby, ScreenX 270, Mandap, Obsidian Wave, Sylva Moss, Sovereign Grand, 4DX Exo-Skeleton & Beach truss screens) */}
+        {!isBeach && !isDolbyFloating && !isScreenX && !isMandap2d && !isParametricObsidian && !isBiophilicMoss && !isSovereign2d && !isExoskeleton4dx && (
           <mesh geometry={outerFrameGeo} position={[0, 0, -0.05]}>
             <meshStandardMaterial
               color={
@@ -1807,7 +1808,7 @@ export const CinemaScreen: React.FC<CinemaScreenProps> = ({
         )}
 
         {/* Deep Light-Absorbing Satin-Black / Matte-Espresso / Charcoal Velvet Border Masking */}
-        {!isBeach && !isScreenX && !isMandap2d && !isParametricObsidian && !isBiophilicMoss && !isDolbyVeil && !isKakatiyaDolby && !isDeccanDolby && !isExoskeleton4dx && (
+        {!isBeach && !isScreenX && !isMandap2d && !isParametricObsidian && !isBiophilicMoss && !isSovereign2d && !isDolbyVeil && !isKakatiyaDolby && !isDeccanDolby && !isExoskeleton4dx && (
           <mesh geometry={velvetMaskGeo} position={[0, 0, -0.01]}>
             <meshStandardMaterial
               color={
@@ -1871,6 +1872,7 @@ export const CinemaScreen: React.FC<CinemaScreenProps> = ({
           !isMandap2d &&
           !isParametricObsidian &&
           !isBiophilicMoss &&
+          !isSovereign2d &&
           !isPrivateVolcanic &&
           !isPrivateChampagne && (
             <mesh position={[0, -screenHeight / 2 - 0.14, 0.06]}>

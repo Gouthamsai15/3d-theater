@@ -24,6 +24,7 @@ import { ScreenBounceSample } from './CinemaScreen';
 import { getPortalLayoutMetrics } from './corridorThemes';
 import { FourDxLiveTelemetry } from './fourDxTelemetry';
 import { TreeOfLifeImaxCeilingAndStage } from './TreeOfLifeImaxArchitecture';
+import { SovereignGrandCeiling } from './SovereignGrandArchitecture';
 import { PlanarFloorReflector } from './PlanarFloorReflector';
 import {
   AisleAndTierSafetyRailings,
@@ -122,6 +123,7 @@ function getAcousticPlaqueDetails(config: TheaterConfiguration): {
     config.sideLightStyle === 'art_deco_navy_sunburst' ||
     config.sideLightStyle === 'art_deco_stepped_fins' ||
     config.sideLightStyle === 'indian_mandap_jali' ||
+    config.sideLightStyle === 'sovereign_wave_mandap' ||
     config.sideLightStyle === 'telugu_kakatiya_dolby' ||
     config.sideLightStyle === 'deccan_basalt_monsoon';
 
@@ -438,6 +440,7 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
   const isVolcanicCopper2d = sideLightStyle === 'volcanic_copper_ribbons';
   const isMandap2d = sideLightStyle === 'indian_mandap_jali';
   const isParametricObsidian = sideLightStyle === 'parametric_obsidian_waves';
+  const isSovereign2d = sideLightStyle === 'sovereign_wave_mandap';
   const isCobaltHorizonImax = sideLightStyle === 'imax_cobalt_wave';
   const isReference400Imax = sideLightStyle === 'imax_wood_qrd_400';
   const isZeroStageImax =
@@ -701,7 +704,8 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
               : environmentProfile.architectureStyle === 'private' ||
                   sideLightStyle === 'brass_torchieres' ||
                   sideLightStyle === 'art_deco_stepped_fins' ||
-                  sideLightStyle === 'art_deco_navy_sunburst'
+                  sideLightStyle === 'art_deco_navy_sunburst' ||
+                  sideLightStyle === 'sovereign_wave_mandap'
                 ? '#b89446'
                 : '#323744',
         normalMap: brushedMetalTex.normalMap,
@@ -3234,11 +3238,11 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
         <boxGeometry args={[0.4, H, L]} />
       </mesh>
 
-      {/* Mandap Heritage 2D, Obsidian Wave 550 & Sylva Moss 250: Deep Acoustic Shadow Cavity Behind Floating Wall-to-Wall Primary 2D Screen */}
-      {(isMandap2d || isParametricObsidian || isBiophilicMoss) && (
+      {/* Mandap Heritage 2D, Obsidian Wave 550, Sylva Moss 250 & Aurelia Grand Sovereign: Deep Acoustic Shadow Cavity Behind Floating Wall-to-Wall Primary 2D Screen */}
+      {(isMandap2d || isParametricObsidian || isBiophilicMoss || isSovereign2d) && (
         <mesh
           position={[0, H * 0.5, screenPosition[2] - 0.22]}
-          material={isParametricObsidian ? materials.stageMat : materials.espressoCofferPanelMat}
+          material={isParametricObsidian || isSovereign2d ? materials.stageMat : materials.espressoCofferPanelMat}
         >
           <boxGeometry args={[W - 0.2, H, 0.24]} />
         </mesh>
@@ -7244,6 +7248,14 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
           lightFactor={lightFactor}
           screenBounceUniforms={screenBounceUniforms}
           exitSignMap={textures.exitSignMap}
+        />
+      )}
+
+      {isSovereign2d && (
+        <SovereignGrandCeiling
+          config={config}
+          lightFactor={lightFactor}
+          screenBounceUniforms={screenBounceUniforms}
         />
       )}
     </group>

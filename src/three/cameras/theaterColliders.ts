@@ -145,6 +145,8 @@ export function getSideWallClearanceX(config: TheaterConfiguration): number {
     case 'biophilic_crystalline_moss':
     case 'cobalt_veil_laser_recess':
       return 0.74;
+    case 'sovereign_wave_mandap':
+      return 0.88;
     default:
       return 0.68;
   }

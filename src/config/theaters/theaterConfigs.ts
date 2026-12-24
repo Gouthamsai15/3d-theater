@@ -21,6 +21,7 @@ import screenxMultiplex400Img from '../../assets/images/screenx_multiplex_400_17
 import mandapCinemaImg from '../../assets/images/indian_mandap_cinema_1794915508951.jpg';
 import obsidianWaveImg from '../../assets/images/obsidian_wave_550_cinema_1794916286972.jpg';
 import biophilicMossImg from '../../assets/images/biophilic_moss_250_cinema_1794917095857.jpg';
+import sovereignGrandImg from '../../assets/images/aurelia_grand_sovereign_2d_1798125960518.jpg';
 import dolbyEclipseScalesImg from '../../assets/images/dolby_eclipse_scales_250_1794920277921.jpg';
 import fourDxExoskeletonImg from '../../assets/images/fourdx_exoskeleton_550_1795011295256.jpg';
 import fourDxKinetic250Img from '../../assets/images/theater_4dx_kinetic_250_1795503286024.jpg';
@@ -42,7 +43,7 @@ export const THEATER_CATEGORIES: TheaterCategoryInfo[] = [
     name: 'Standard 2D Cinema',
     subtitle: 'Classic Auditorium',
     description:
-      'Six distinct theatrical halls spanning modern volcanic-copper multiplexes, Art Deco navy picture palaces, grand staggered sapphire halls, a 450-seat opulent modern Indian heritage Mandap auditorium, a 550-seat parametric obsidian wave stadium hall, and a 250-seat biophilic crystalline-moss theater.',
+      'Seven distinct theatrical halls spanning modern volcanic-copper multiplexes, Art Deco navy picture palaces, grand staggered sapphire halls, a 450-seat opulent modern Indian heritage Mandap auditorium, a 550-seat parametric obsidian wave stadium hall, a 250-seat biophilic crystalline-moss theater, and the 420-seat Aurelia Grand Sovereign flagship fusing all four icons with giant overhead & side monolith speakers.',
   },
   {
     categoryId: 'imax',
@@ -570,6 +571,85 @@ export const THEATER_CONFIGS: Record<TheaterId, TheaterConfiguration> = {
       'Multi-layered organic crystalline walls combining matte sand-beige, sage-green & deep charcoal acoustic moss-texture panels with concealed indirect warm-gold halo lighting',
       'Matte-charcoal commercial surround sound speakers mounted inside architectural wall recesses plus flush espresso ceiling Dolby Atmos & behind-screen LCR',
       '250 spacious dual-tone charcoal & soft moss-green luxury rockers steeply tiered flush to the rear projection wall with continuous warm-gold LED aisle step strips',
+    ],
+  },
+
+  standard_2d_sovereign: {
+    theaterId: 'standard_2d_sovereign',
+    categoryId: 'standard_2d',
+    theaterName: 'Aurelia Grand Sovereign',
+    shortName: 'Grand Sovereign',
+    ambienceName: 'Midnight Navy, Gold Jali, Moss & Obsidian Violet',
+    ambienceSwatches: ['#0d1626', '#d4af37', '#4d6b47'],
+    category: 'Standard 2D · Grand Fusion Palace',
+    tagline: '420-seat flagship hall uniting Mandap arches, Obsidian S-waves, Midnight Deco starlight & Sylva Moss with giant cantilevered brass monolith speakers.',
+    description:
+      'Synthesizing the finest architectural DNA from Surya Mandap Royal Heritage, Obsidian Wave 550, Midnight Deco Starlight Hall, and Sylva Moss 250 into one colossal 420-seat palace. A towering 30.6m × 13.8m floating gently curved matte-white screen spans virtually wall-to-wall with zero speakers beneath it. Sculpted 3D obsidian S-wave fins sliced by violet-gold canyons frame scalloped burgundy-and-sage Mandap arches inlaid with brushed champagne-gold Jali filigree, fluted dark walnut pilasters with frosted alabaster sconces, and faceted sand-limestone & preserved moss dado panels under an octagonal coffered starlight ceiling. Audio breaks every convention with a massive curved 9-cabinet overhead J-array gantry, four pairs of giant cantilevered brass-cradled dual-15" horn monoliths flanking the stadium tiers, and towering rear corner folded-horn subwoofers.',
+    previewImage: sovereignGrandImg,
+    auditoriumWidth: 32.0,
+    auditoriumLength: 34.4,
+    auditoriumHeight: 15.2,
+    screenWidth: 30.6,
+    screenHeight: 13.8,
+    screenCurvature: 0.06,
+    screenPosition: [0, 7.35, -16.1],
+    seatingRows: 14,
+    seatsPerRow: 30,
+    seatSpacing: 0.8,
+    rowSpacing: 1.48,
+    rowElevationStep: 0.42,
+    firstRowZ: -5.8,
+    seatEyeOffsetY: 1.26,
+    aisleAfterSeats: [6, 15, 24],
+    aisleGapWidth: 1.05,
+    premiumRows: [6, 7, 8, 9],
+    accessibleSeatIds: ['A1', 'A2', 'A29', 'A30'],
+    unavailableSeatIds: [],
+    seatModel: 'mandap_royal_stadium',
+    seatPattern: 'straight',
+    seatWidthScale: 0.98,
+    sideLightStyle: 'sovereign_wave_mandap',
+    ceilingLightStyle: 'sovereign_starlight_coffers',
+    wallBayCount: 5,
+    lightingProfile: {
+      wallColor: '#f5b942',
+      accentColor: '#d4af37',
+      ceilingColor: '#ffcb77',
+      stepLightColor: '#fbbf24',
+      ambientOpenIntensity: 0.56,
+      mainOpenIntensity: 1.32,
+      wallOpenIntensity: 1.24,
+      stepOpenIntensity: 1.14,
+      screenGlowStrength: 2.02,
+    },
+    audioProfile: {
+      roomSizeLabel: '420-Seat Grand Sovereign Palace',
+      reverbDecay: 1.28,
+      lowShelfGainDb: 3.4,
+      highShelfGainDb: 1.3,
+      ambienceLevel: 0.12,
+      spatialSpread: 0.92,
+    },
+    environmentProfile: {
+      carpetColor: '#0e1017',
+      carpetAccentColor: '#36271d',
+      wallMaterialColor: '#0d1626',
+      ceilingColor: '#120d0c',
+      seatPrimaryColor: '#12263d',
+      seatTrimColor: '#2d2016',
+      curtainColor: '#07080c',
+      seatMaterialType: 'fabric',
+      architectureStyle: 'classic',
+    },
+    screenSpecText: '30.6m × 13.8m (2.22:1) Wall-to-Wall Floating Gently Curved Giant Screen',
+    seatingArrangementText: '14 Steeply Raked Stadium Rows · 30 Deep Navy & Walnut-Gold Seats · 6-9-9-6 Triple Aisles (420 Seats)',
+    audioExperienceText: 'Overhead 9-Cabinet Curved J-Array Gantry, 8 Giant Cantilevered Brass Horn Monoliths & Rear Corner Folded-Horn Subs (Zero Speakers Below Screen)',
+    lightingStyleText: 'Violet-Gold S-Wave Channels, Concealed Mandap Arch Washes, Frosted Alabaster Sconces & Octagonal Starlight Coffer Coves',
+    features: [
+      'Giant 30.6m × 13.8m floating gently curved matte-white screen with an unobstructed dark basalt recess and zero speakers underneath',
+      'Four-theater architectural fusion: Mandap gold Jali burgundy/sage arches, Obsidian 3D S-wave violet-gold fins, Midnight Deco fluted walnut & alabaster sconces, and Sylva Moss faceted limestone dado',
+      'Oversized alternative sound architecture: suspended curved 9-cabinet overhead J-array gantry, 8 towering brass-cradled dual-15" side monoliths, and twin rear-corner folded-horn subwoofers',
+      'Grand 3×4 octagonal Mughal-Deco coffered ceiling with brushed-gold bevels, twinkling fiber-optic starlight points, 2700K amber coves & 12 brass-trimmed Atmos pods',
     ],
   },
 

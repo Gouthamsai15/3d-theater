@@ -26,6 +26,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { getIceTheaterLayout } from './iceLayoutUtils';
 import { FourDxLiveTelemetry } from './fourDxTelemetry';
 import { TreeOfLifeImaxWalls } from './TreeOfLifeImaxArchitecture';
+import { SovereignGrandWalls } from './SovereignGrandArchitecture';
 import {
   ImaxAuroraSideWalls,
   ImaxCobaltSideWalls,
@@ -5665,6 +5666,7 @@ export const SideWallLighting: React.FC<SideWallLightingProps> = ({
         sideLightStyle !== 'telugu_kakatiya_dolby' &&
         sideLightStyle !== 'parametric_obsidian_waves' &&
         sideLightStyle !== 'biophilic_crystalline_moss' &&
+        sideLightStyle !== 'sovereign_wave_mandap' &&
         sideLightStyle !== 'imax_tree_of_life' &&
         wallBayZs.map((bz, idx) => {
           const nextBz = wallBayZs[idx + 1];
@@ -8379,6 +8381,7 @@ export const SideWallLighting: React.FC<SideWallLightingProps> = ({
         sideLightStyle !== 'deccan_basalt_monsoon' &&
         sideLightStyle !== 'parametric_obsidian_waves' &&
         sideLightStyle !== 'biophilic_crystalline_moss' &&
+        sideLightStyle !== 'sovereign_wave_mandap' &&
         sideLightStyle !== 'private_volcanic_copper_ribbons' &&
         sideLightStyle !== 'champagne_fluted_oak_alcoves' &&
         sideLightStyle !== 'imax_cobalt_wave' &&
@@ -8693,6 +8696,14 @@ export const SideWallLighting: React.FC<SideWallLightingProps> = ({
 
       {sideLightStyle === 'imax_tree_of_life' && (
         <TreeOfLifeImaxWalls
+          config={config}
+          lightFactor={lightFactor}
+          screenBounceUniforms={screenBounceUniforms}
+        />
+      )}
+
+      {sideLightStyle === 'sovereign_wave_mandap' && (
+        <SovereignGrandWalls
           config={config}
           lightFactor={lightFactor}
           screenBounceUniforms={screenBounceUniforms}

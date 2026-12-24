@@ -18,6 +18,7 @@ import {
   getTreeOfLifeCeilingSpeakerPositions,
   getTreeOfLifeSideSpeakerPositions,
 } from './TreeOfLifeImaxArchitecture';
+import { getSovereignSpeakerLayout } from './SovereignGrandArchitecture';
 
 interface CinemaSpeakersProps {
   config: TheaterConfiguration;
@@ -645,6 +646,7 @@ const IndoorCinemaSpeakers: React.FC<CinemaSpeakersProps> = ({
   const isMandap2d = config.sideLightStyle === 'indian_mandap_jali';
   const isParametricObsidian = config.sideLightStyle === 'parametric_obsidian_waves';
   const isBiophilicMoss = config.sideLightStyle === 'biophilic_crystalline_moss';
+  const isSovereign2d = config.sideLightStyle === 'sovereign_wave_mandap';
   const isPrivateVolcanic = config.sideLightStyle === 'private_volcanic_copper_ribbons';
   const isPrivateChampagne = config.sideLightStyle === 'champagne_fluted_oak_alcoves';
   const isCobaltHorizonImax = config.sideLightStyle === 'imax_cobalt_wave';
@@ -682,7 +684,8 @@ const IndoorCinemaSpeakers: React.FC<CinemaSpeakersProps> = ({
     environmentProfile.architectureStyle === 'private' ||
     config.sideLightStyle === 'brass_torchieres' ||
     config.sideLightStyle === 'art_deco_stepped_fins' ||
-    isArtDecoSunburst;
+    isArtDecoSunburst ||
+    isSovereign2d;
 
   const speakerScale = useMemo(
     () =>
@@ -1148,10 +1151,10 @@ const IndoorCinemaSpeakers: React.FC<CinemaSpeakersProps> = ({
     }
   });
 
-  // Compute safe side-wall surround bay coordinates (concealed in ICE side wall modules, ScreenX panoramic walls, The Deccan basalt/emerald bays & Walnut/Champagne private salons)
+  // Compute safe side-wall surround bay coordinates (concealed in ICE side wall modules, ScreenX panoramic walls, The Deccan basalt/emerald bays, Sovereign custom monoliths & Walnut/Champagne private salons)
   const sideSpeakerPositions = useMemo(() => {
     const arr: { x: number; y: number; z: number; side: -1 | 1; bayIdx: number }[] = [];
-    if (isPrivateVolcanic || isPrivateChampagne || isIce || isScreenX) return arr;
+    if (isPrivateVolcanic || isPrivateChampagne || isIce || isScreenX || isSovereign2d) return arr;
     if (isDeccanDolby) {
       // 2 sleek matte-black directional surround speakers per side: one ahead of the river canyon, one in middle green bay below the rising river curve
       const placements = [
@@ -1552,7 +1555,7 @@ const IndoorCinemaSpeakers: React.FC<CinemaSpeakersProps> = ({
       });
     });
     return arr;
-  }, [isPrivateVolcanic, isPrivateChampagne, isDolbyMediumLuxury, isCobaltVeilDolby, isKakatiyaDolby, isDeccanDolby, isIce, isScreenX, isMandap2d, isParametricObsidian, isBiophilicMoss, isArtDecoSunburst, isModernMultiplex, isVolcanicCopper2d, isCobaltHorizonImax, isTreeOfLifeImax, isReference400Imax, isImaxLaser, isCrimson4dx, isArctic4dx, isThunder4dx, isExoskeleton4dx, isKinetic4dx, config, wallBayZs, frontZ, backZ, H, topTierY, W, L]);
+  }, [isPrivateVolcanic, isPrivateChampagne, isDolbyMediumLuxury, isCobaltVeilDolby, isKakatiyaDolby, isDeccanDolby, isIce, isScreenX, isMandap2d, isParametricObsidian, isBiophilicMoss, isSovereign2d, isArtDecoSunburst, isModernMultiplex, isVolcanicCopper2d, isCobaltHorizonImax, isTreeOfLifeImax, isReference400Imax, isImaxLaser, isCrimson4dx, isArctic4dx, isThunder4dx, isExoskeleton4dx, isKinetic4dx, config, wallBayZs, frontZ, backZ, H, topTierY, W, L]);
 
   // Rear-wall surround speakers: dedicated speakers flanking the projector booth window & back wall (omitted on concealed Deccan rear topography, private salons & ScreenX 3-wall halls)
   const rearSpeakerPositions = useMemo(() => {
@@ -1635,8 +1638,8 @@ const IndoorCinemaSpeakers: React.FC<CinemaSpeakersProps> = ({
   // Overhead height speaker coordinates (ICE, ScreenX, Modern Multiplex, Dolby Atmos, IMAX 12-Channel, Private Salons & bespoke 4DX ceilings)
   const atmosSpeakerPositions = useMemo(() => {
     const pts: { x: number; y: number; z: number; side: -1 | 1 }[] = [];
-    if (isCobaltHorizonImax) {
-      // IMAX Cobalt Horizon mounts curved line-array clusters & angled canisters directly beneath its central box-truss
+    if (isCobaltHorizonImax || isSovereign2d) {
+      // IMAX Cobalt Horizon & Aurelia Grand Sovereign render their own bespoke overhead speaker rigs
       return pts;
     }
     if (isTreeOfLifeImax) {
@@ -1936,7 +1939,7 @@ const IndoorCinemaSpeakers: React.FC<CinemaSpeakersProps> = ({
       });
     });
     return pts;
-  }, [isScreenX, isPrivateVolcanic, isPrivateChampagne, isDolbyMediumLuxury, isCobaltVeilDolby, isKakatiyaDolby, isDeccanDolby, isCobaltHorizonImax, isTreeOfLifeImax, isReference400Imax, isArtDecoImax, isIce, isModernMultiplex, isVolcanicCopper2d, isMandap2d, isParametricObsidian, isBiophilicMoss, isImaxLaser, isAuroraMinimal, isAmberHorizontal, isCrimson4dx, isArctic4dx, isThunder4dx, isKinetic4dx, W, L, H, frontZ, backZ, config.ceilingLightStyle, config.firstRowZ, config.seatingRows, config.rowSpacing]);
+  }, [isScreenX, isPrivateVolcanic, isPrivateChampagne, isDolbyMediumLuxury, isCobaltVeilDolby, isKakatiyaDolby, isDeccanDolby, isCobaltHorizonImax, isSovereign2d, isTreeOfLifeImax, isReference400Imax, isArtDecoImax, isIce, isModernMultiplex, isVolcanicCopper2d, isMandap2d, isParametricObsidian, isBiophilicMoss, isImaxLaser, isAuroraMinimal, isAmberHorizontal, isCrimson4dx, isArctic4dx, isThunder4dx, isKinetic4dx, W, L, H, frontZ, backZ, config.ceilingLightStyle, config.firstRowZ, config.seatingRows, config.rowSpacing]);
 
   // Front Proscenium / Behind-Screen Dual-18" Cinema Subwoofers + 3-Way Line-Array Towers (all bottom/front-of-screen speakers omitted across every theater to prevent clipping through floating or wall-to-wall screens)
   const frontTowerPositions = useMemo(() => {
@@ -2522,6 +2525,217 @@ const IndoorCinemaSpeakers: React.FC<CinemaSpeakersProps> = ({
           ))}
         </group>
       )}
+      {/* Aurelia Grand Sovereign: Giant Alternative Speaker System (Zero Speakers Below Screen!) */}
+      {isSovereign2d && (() => {
+        const layout = getSovereignSpeakerLayout(config, topTierY);
+        return (
+          <group>
+            {/* 1. Giant Curved 9-Cabinet Overhead Suspended Line-Array Gantry (Above Screen, Zero Below!) */}
+            <group>
+              {/* Curved Brushed-Brass Twin Truss Spine */}
+              {layout.overheadGantry.cabinets.map((cab, ci) => {
+                if (ci >= layout.overheadGantry.cabinets.length - 1) return null;
+                const next = layout.overheadGantry.cabinets[ci + 1];
+                const mx = (cab.x + next.x) * 0.5;
+                const my = (cab.y + next.y) * 0.5 + 0.58;
+                const mz = (cab.z + next.z) * 0.5;
+                const span = Math.hypot(next.x - cab.x, next.z - cab.z);
+                const ang = Math.atan2(next.z - cab.z, next.x - cab.x);
+                return (
+                  <group key={`sov-truss-seg-${ci}`} position={[mx, my, mz]} rotation={[0, -ang, 0]}>
+                    <mesh material={materials.metalTrimMat}>
+                      <boxGeometry args={[span + 0.16, 0.12, 0.42]} />
+                    </mesh>
+                    <mesh position={[0, -0.18, 0]} material={materials.darkSteelMat}>
+                      <boxGeometry args={[span + 0.14, 0.08, 0.34]} />
+                    </mesh>
+                  </group>
+                );
+              })}
+
+              {/* Vertical Brushed-Brass Suspension Rigging Rods to Ceiling */}
+              {[0, 2, 4, 6, 8].map((idx) => {
+                const cab = layout.overheadGantry.cabinets[idx];
+                if (!cab) return null;
+                const topY = H - 0.14;
+                const botY = cab.y + 0.58;
+                const rodH = Math.max(0.4, topY - botY);
+                return (
+                  <mesh key={`sov-rig-rod-${idx}`} position={[cab.x, botY + rodH * 0.5, cab.z]} material={materials.metalTrimMat}>
+                    <cylinderGeometry args={[0.045, 0.045, rodH, 10]} />
+                  </mesh>
+                );
+              })}
+
+              {/* 9 Oversized Dual-Driver Overhead Line-Array Megapods */}
+              {layout.overheadGantry.cabinets.map((cab, ci) => (
+                <group
+                  key={`sov-gantry-cab-${ci}`}
+                  position={[cab.x, cab.y, cab.z]}
+                  rotation={[cab.pitch, cab.yaw, 0]}
+                  scale={1.42}
+                >
+                  <mesh geometry={geometries.lineArrayCabinetGeo} material={materials.cabinetMat} castShadow />
+                  <mesh position={[0, 0, 0.27]} geometry={geometries.lineArrayBaffleGeo} material={materials.baffleMat} />
+                  {[-0.22, 0.22].map((mx, di) => (
+                    <group key={`sov-gm-${di}`} position={[mx, 0, 0.285]}>
+                      <mesh geometry={geometries.lineMidRimGeo} material={materials.metalTrimMat} />
+                      <mesh position={[0, 0, -0.022]} geometry={geometries.lineMidConeGeo} material={materials.coneMat} />
+                      <mesh position={[0, 0, -0.008]} geometry={geometries.phasePlugGeo} material={materials.phasePlugMat} />
+                    </group>
+                  ))}
+                  <mesh position={[0, 0, 0.285]} geometry={geometries.lineHornGeo} material={materials.metalTrimMat} />
+                  <mesh position={[0, 0, 0.29]} geometry={geometries.hornDividerGeo} material={materials.darkSteelMat} />
+                  {/* Side Brass Splay Rigging Links */}
+                  {[-0.39, 0.39].map((sx, si) => (
+                    <mesh key={`sov-gsplay-${si}`} position={[sx, 0, 0.06]} geometry={geometries.splayLinkGeo} material={materials.metalTrimMat} />
+                  ))}
+                </group>
+              ))}
+            </group>
+
+            {/* 2. Eight Giant Cantilevered Side-Wall Brass-Cradled Horn Monoliths (4 per side!) */}
+            {layout.sideMonoliths.map((sp, i) => (
+              <group
+                key={`sov-monolith-${i}`}
+                position={[sp.x, sp.y, sp.z]}
+                rotation={[0, sp.side === -1 ? Math.PI / 2 : -Math.PI / 2, 0]}
+              >
+                {/* Structural Wall Tie-Back Cantilever Struts */}
+                {[-0.52, 0.52].map((tx, ti) => (
+                  <group key={`sov-tie-${ti}`} position={[tx, 0, -0.25]}>
+                    <mesh position={[0, 1.38, 0]} material={materials.darkSteelMat}>
+                      <boxGeometry args={[0.1, 0.14, 0.85]} />
+                    </mesh>
+                    <mesh position={[0, -1.25, 0]} material={materials.darkSteelMat}>
+                      <boxGeometry args={[0.1, 0.14, 0.85]} />
+                    </mesh>
+                  </group>
+                ))}
+
+                {/* Brushed Champagne-Brass Sculptural Exo-Cradle Frame */}
+                {[-0.56, 0.56].map((cx, ci) => (
+                  <mesh key={`sov-cage-v-${ci}`} position={[cx, 0.06, 0.2]} material={materials.metalTrimMat} castShadow>
+                    <boxGeometry args={[0.085, 3.05, 0.82]} />
+                  </mesh>
+                ))}
+                {[-1.44, 0.42, 1.54].map((cy, ci) => (
+                  <mesh key={`sov-cage-h-${ci}`} position={[0, cy, 0.2]} material={materials.metalTrimMat}>
+                    <boxGeometry args={[1.2, 0.085, 0.84]} />
+                  </mesh>
+                ))}
+
+                {/* Upper Giant Flared Champagne-Brass Bi-Radial Compression Horn */}
+                <group position={[0, 0.98, 0.34]} rotation={[0.24, 0, 0]}>
+                  <mesh geometry={geometries.lineHornGeo} scale={[4.1, 3.1, 5.2]} material={materials.metalTrimMat} castShadow />
+                  <mesh position={[0, 0, -0.06]} material={materials.portVoidMat}>
+                    <boxGeometry args={[0.42, 0.24, 0.18]} />
+                  </mesh>
+                  <mesh position={[0, 0, 0.02]} material={materials.darkSteelMat}>
+                    <boxGeometry args={[0.04, 0.48, 0.14]} />
+                  </mesh>
+                </group>
+
+                {/* Lower Massive Canted Dual-15" Matte-Obsidian Woofer Monolith */}
+                <group position={[0, -0.5, 0.26]} rotation={[0.18, 0, 0]}>
+                  <mesh material={materials.cabinetMat} castShadow receiveShadow>
+                    <boxGeometry args={[1.02, 1.72, 0.66]} />
+                  </mesh>
+                  <mesh position={[0, 0, 0.335]} material={materials.baffleMat}>
+                    <boxGeometry args={[0.94, 1.62, 0.024]} />
+                  </mesh>
+                  {/* Dual Oversized 15" Sculpted Woofer Drivers */}
+                  {[-0.41, 0.36].map((wy, wi) => (
+                    <group key={`sov-mono-drv-${wi}`} position={[0, wy, 0.355]} scale={1.18}>
+                      <mesh geometry={geometries.subWooferRimGeo} material={materials.metalTrimMat} />
+                      <mesh position={[0, 0, 0.004]} geometry={geometries.subWooferSurroundGeo} material={materials.rubberMat} />
+                      <mesh position={[0, 0, -0.055]} geometry={geometries.subWooferConeGeo} material={materials.coneMat} />
+                      <mesh position={[0, 0, -0.022]} geometry={geometries.phasePlugGeo} material={materials.phasePlugMat} />
+                    </group>
+                  ))}
+                  {/* Flared Lower Slot Port */}
+                  <mesh position={[0, -0.75, 0.34]} scale={[1.25, 1, 1]} geometry={geometries.subSlotPortGeo} material={materials.portVoidMat} />
+                </group>
+              </group>
+            ))}
+
+            {/* 3. Twin Rear-Corner Towering Folded-Horn Dual-18" Sub-Bass Monoliths (Back Corners, Nowhere Near Screen!) */}
+            {layout.rearCornerHornSubs.map((sub, si) => (
+              <group key={`sov-rear-sub-${si}`} position={[sub.x, sub.y, sub.z]} rotation={[0, sub.yaw, 0]}>
+                {/* Heavy Brass Plinth Base */}
+                <mesh position={[0, 0.12, 0]} material={materials.metalTrimMat} castShadow>
+                  <boxGeometry args={[1.48, 0.24, 1.24]} />
+                </mesh>
+                {/* Towering 2.7m Folded-Horn Subwoofer Enclosure */}
+                <group position={[0, 1.56, 0]}>
+                  <mesh material={materials.cabinetMat} castShadow receiveShadow>
+                    <boxGeometry args={[1.34, 2.66, 1.08]} />
+                  </mesh>
+                  <mesh position={[0, 0, 0.545]} material={materials.baffleMat}>
+                    <boxGeometry args={[1.22, 2.52, 0.03]} />
+                  </mesh>
+                  {/* Side Brass Armor Trim Columns */}
+                  {[-0.65, 0.65].map((bx, bi) => (
+                    <mesh key={`sov-sub-trim-${bi}`} position={[bx, 0, 0.52]} material={materials.metalTrimMat}>
+                      <boxGeometry args={[0.06, 2.62, 0.08]} />
+                    </mesh>
+                  ))}
+                  {/* Dual Giant 18" Pumping Subwoofers Driven by Real-Time FFT */}
+                  {[-0.56, 0.44].map((wy, wi) => (
+                    <group key={`sov-rear-sub-drv-${wi}`} position={[0, wy, 0.57]} scale={1.48}>
+                      <mesh geometry={geometries.subWooferRimGeo} material={materials.metalTrimMat} />
+                      <group
+                        ref={(el) => {
+                          subConeGroupRefs.current[si * 2 + wi] = el;
+                        }}
+                      >
+                        <mesh position={[0, 0, 0.004]} geometry={geometries.subWooferSurroundGeo} material={materials.rubberMat} />
+                        <mesh position={[0, 0, -0.055]} geometry={geometries.subWooferConeGeo} material={materials.coneMat} />
+                        <mesh
+                          position={[0, 0, -0.032]}
+                          rotation={[Math.PI / 2, 0, 0]}
+                          geometry={geometries.subDustCapGeo}
+                          material={materials.rubberMat}
+                        />
+                      </group>
+                    </group>
+                  ))}
+                  {/* Bottom Folded-Horn Bass Slot */}
+                  <mesh position={[0, -1.12, 0.55]} scale={[1.65, 1.8, 1]} geometry={geometries.subSlotPortGeo} material={materials.portVoidMat} />
+                  {/* Embossed Brass Brand Badge */}
+                  <group position={[0, 1.12, 0.575]} scale={1.2}>
+                    <mesh geometry={geometries.brandBadgePlateGeo} material={materials.metalTrimMat} />
+                    <mesh position={[0, 0, 0.008]} geometry={geometries.brandBadgeFaceGeo} material={materials.brandBadgeFaceMat} />
+                  </group>
+                  {/* 8-Segment FFT Bass Meter */}
+                  <group position={[0.48, -0.05, 0.575]} scale={1.15}>
+                    <mesh geometry={geometries.subLedHousingGeo} material={materials.darkSteelMat} />
+                    {LED_METER_COLORS.map((_, segIdx) => (
+                      <mesh
+                        key={`sov-sub-led-${si}-${segIdx}`}
+                        position={[0, -0.132 + segIdx * 0.037, 0.009]}
+                        geometry={geometries.subLedSegGeo}
+                        material={materials.subLedMats[si % 3][segIdx]}
+                      />
+                    ))}
+                  </group>
+                </group>
+              </group>
+            ))}
+
+            {/* 4. Twelve Oversized Champagne-Brass-Trimmed Circular Coaxial Atmos Ceiling Pods */}
+            {layout.atmosPods.map((ap, ai) => (
+              <group key={`sov-atmos-pod-${ai}`} position={[ap.x, ap.y, ap.z]} scale={1.45}>
+                <mesh position={[0, -0.008, 0]} geometry={geometries.cobaltAtmosBezelGeo} material={materials.metalTrimMat} />
+                <mesh position={[0, -0.014, 0]} geometry={geometries.cobaltAtmosGrilleGeo} material={materials.baffleMat} />
+                <mesh position={[0, -0.022, 0]} geometry={geometries.cobaltAtmosDriverRimGeo} material={materials.metalTrimMat} />
+                <mesh position={[0, -0.018, 0]} geometry={geometries.cobaltAtmosDriverConeGeo} material={materials.coneMat} />
+                <mesh position={[0, -0.025, 0]} geometry={geometries.cobaltAtmosTweeterGeo} material={materials.phasePlugMat} />
+              </group>
+            ))}
+          </group>
+        );
+      })()}
     </group>
   );
 };

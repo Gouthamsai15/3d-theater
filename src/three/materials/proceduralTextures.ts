@@ -608,6 +608,28 @@ export function createCarpetTexture(
         ctx.fill();
       }
     }
+  } else if (sideLightStyle === 'sovereign_wave_mandap') {
+    // Deep midnight-navy & obsidian woven carpet inlaid with muted champagne-gold diamond rosettes & subtle moss/burgundy weave
+    ctx.fillStyle = '#0e1017';
+    ctx.fillRect(0, 0, 512, 512);
+    ctx.strokeStyle = 'rgba(212, 175, 55, 0.22)';
+    ctx.lineWidth = 2;
+    for (let y = 0; y < 512; y += 64) {
+      for (let x = 0; x < 512; x += 64) {
+        ctx.beginPath();
+        ctx.moveTo(x + 32, y + 6);
+        ctx.lineTo(x + 58, y + 32);
+        ctx.lineTo(x + 32, y + 58);
+        ctx.lineTo(x + 6, y + 32);
+        ctx.closePath();
+        ctx.stroke();
+
+        ctx.fillStyle = (x + y) % 128 === 0 ? 'rgba(78, 18, 30, 0.38)' : 'rgba(52, 71, 54, 0.32)';
+        ctx.beginPath();
+        ctx.arc(x + 32, y + 32, 7, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
   } else if (sideLightStyle === 'parametric_obsidian_waves') {
     // Deep matte carbon-obsidian commercial broadloom with crisp charcoal woven micro-texture
     ctx.fillStyle = '#0c0d12';
