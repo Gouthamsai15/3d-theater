@@ -243,7 +243,10 @@ export const CinemaAuditoriumCanvas: React.FC<CinemaAuditoriumCanvasProps> = Rea
     config.categoryId !== 'beach' &&
     !webglInfo.isSoftwareGl &&
     graphicsQuality === 'high' &&
-    !isMobile;
+    !isMobile &&
+    !isFullscreen &&
+    !isLargeViewport &&
+    !isActivelyPlaying;
   const usePostComposer = useBioBloom || useContactAo;
 
   return (

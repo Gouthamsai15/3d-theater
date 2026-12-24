@@ -617,9 +617,9 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
       new THREE.MeshStandardMaterial({
         map: textures.carpetMap,
         normalMap: textures.carpetNormalMap,
-        normalScale: isReference400Imax ? new THREE.Vector2(0.16, 0.16) : new THREE.Vector2(0.88, 0.88),
+        normalScale: isReference400Imax ? new THREE.Vector2(0.16, 0.16) : new THREE.Vector2(0.92, 0.92),
         roughnessMap: isReference400Imax ? undefined : textures.carpetRoughnessMap,
-        roughness: isReference400Imax ? 0.24 : 0.95,
+        roughness: isReference400Imax ? 0.22 : 0.95,
         metalness: isReference400Imax ? 0.18 : 0.02,
       }),
       screenBounceUniforms,
@@ -628,7 +628,7 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
       new THREE.MeshStandardMaterial({
         map: textures.wallMap,
         normalMap: textures.wallNormalMap,
-        normalScale: new THREE.Vector2(0.9, 0.9),
+        normalScale: new THREE.Vector2(0.92, 0.92),
         roughnessMap: textures.wallRoughnessMap,
         roughness: environmentProfile.architectureStyle === 'private' ? 0.56 : 0.88,
         metalness: 0.04,
@@ -639,7 +639,7 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
       new THREE.MeshStandardMaterial({
         color: environmentProfile.wallMaterialColor,
         normalMap: textures.wallNormalMap,
-        normalScale: new THREE.Vector2(0.76, 0.76),
+        normalScale: new THREE.Vector2(0.82, 0.82),
         roughnessMap: textures.wallRoughnessMap,
         roughness: 0.94,
         metalness: 0.02,
@@ -691,7 +691,7 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
       screenBounceUniforms,
     );
     const trimMetalMat = applyScreenBounceToMaterial(
-      new THREE.MeshPhysicalMaterial({
+      new THREE.MeshStandardMaterial({
         color: isReference400Imax
           ? '#111419'
           : isModernMultiplex
@@ -709,8 +709,6 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
         roughnessMap: brushedMetalTex.roughnessMap,
         roughness: isReference400Imax ? 0.3 : isModernMultiplex || isBiophilicMoss ? 0.52 : 0.28,
         metalness: isReference400Imax ? 0.88 : isModernMultiplex ? 0.65 : isBiophilicMoss ? 0.35 : 0.88,
-        anisotropy: isBiophilicMoss ? 0.15 : 0.68,
-        anisotropyRotation: 0.2,
       }),
       screenBounceUniforms,
     );
@@ -742,16 +740,13 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
       screenBounceUniforms,
     );
     const darkBronzeTrimMat = applyScreenBounceToMaterial(
-      new THREE.MeshPhysicalMaterial({
+      new THREE.MeshStandardMaterial({
         color: '#4e3826',
         normalMap: brushedMetalTex.normalMap,
         normalScale: new THREE.Vector2(0.34, 0.34),
         roughnessMap: brushedMetalTex.roughnessMap,
         roughness: 0.36,
         metalness: 0.72,
-        anisotropy: 0.66,
-        clearcoat: 0.14,
-        clearcoatRoughness: 0.32,
       }),
       screenBounceUniforms,
     );
@@ -829,17 +824,13 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
       screenBounceUniforms,
     );
     const brushedAluminumMat = applyScreenBounceToMaterial(
-      new THREE.MeshPhysicalMaterial({
+      new THREE.MeshStandardMaterial({
         color: '#9aa4b2',
         normalMap: brushedMetalTex.normalMap,
         normalScale: new THREE.Vector2(0.34, 0.34),
         roughnessMap: brushedMetalTex.roughnessMap,
         roughness: 0.26,
         metalness: 0.9,
-        anisotropy: 0.8,
-        anisotropyRotation: 0.0,
-        clearcoat: 0.12,
-        clearcoatRoughness: 0.3,
       }),
       screenBounceUniforms,
     );
@@ -944,17 +935,13 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
       screenBounceUniforms,
     );
     const champagneBrassMat = applyScreenBounceToMaterial(
-      new THREE.MeshPhysicalMaterial({
+      new THREE.MeshStandardMaterial({
         color: '#c9a861',
         normalMap: brushedMetalTex.normalMap,
         normalScale: new THREE.Vector2(0.3, 0.3),
         roughnessMap: brushedMetalTex.roughnessMap,
         roughness: 0.26,
         metalness: 0.9,
-        anisotropy: 0.78,
-        anisotropyRotation: 0.15,
-        clearcoat: 0.18,
-        clearcoatRoughness: 0.26,
       }),
       screenBounceUniforms,
     );
@@ -1000,16 +987,13 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
       metalness: 0.12,
     });
     const brushedTitaniumMat = applyScreenBounceToMaterial(
-      new THREE.MeshPhysicalMaterial({
+      new THREE.MeshStandardMaterial({
         color: '#717a88',
         normalMap: brushedMetalTex.normalMap,
         normalScale: new THREE.Vector2(0.34, 0.34),
         roughnessMap: brushedMetalTex.roughnessMap,
         roughness: 0.26,
         metalness: 0.9,
-        anisotropy: 0.78,
-        clearcoat: 0.16,
-        clearcoatRoughness: 0.28,
       }),
       screenBounceUniforms,
     );

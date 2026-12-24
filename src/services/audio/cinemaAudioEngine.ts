@@ -1,5 +1,10 @@
 import { AudioProfile, AudioSettings, TheaterConfiguration } from '../../types/cinema';
 import { isIosDevice, isMobileDevice } from '../../utils/formatters';
+import {
+  DIALOGUE_SEPARATOR_PROCESSOR_NAME,
+  getDialogueSeparatorWorkletUrl,
+  StemTelemetrySnapshot,
+} from './dialogueSeparatorWorklet';
 
 type SpeakerChannelId =
   | 'L'
@@ -54,6 +59,43 @@ class CinemaAudioEngine {
   private beachLeftFeed: GainNode | null = null;
   private beachRightFeed: GainNode | null = null;
   private beachPositionalActive = false;
+
+  // Real-Time Dialogue / Music Separation Bus Architecture
+  // Dialogue stem -> behind-the-screen speakers (panC + soft panL/panR)
+  // Music/SFX/Bass stem -> ALL OTHER speakers (panLs, panRs, panLrs, panRrs, panTopL, panTopR, LFE)
+  private classicBusEnableGain: GainNode | null = null;
+  private isolatedDialogueGate: GainNode | null = null;
+  private isolatedMusicGate: GainNode | null = null;
+  private workletNode: AudioWorkletNode | null = null;
+  private workletLoaded = false;
+  private workletLoading = false;
+  private workletDialogueGain: GainNode | null = null;
+  private workletMusicGain: GainNode | null = null;
+  private fallbackDialogueGain: GainNode | null = null;
+  private fallbackMusicGain: GainNode | null = null;
+  private dialogueMasterGain: GainNode | null = null;
+  private musicMasterGain: GainNode | null = null;
+  private dialogueScreenPannerBus: GainNode | null = null;
+  private beachDialogueBridgeGain: GainNode | null = null;
+  private dialogueScreenLeftFeed: GainNode | null = null;
+  private dialogueScreenRightFeed: GainNode | null = null;
+  private beachClassicLeftGain: GainNode | null = null;
+  private beachClassicRightGain: GainNode | null = null;
+  private beachMusicLeftGain: GainNode | null = null;
+  private beachMusicRightGain: GainNode | null = null;
+  private stemTelemetry: StemTelemetrySnapshot = {
+    active: false,
+    engine: 'off',
+    dialogueLevel: 0,
+    musicLevel: 0,
+    vocalDetected: false,
+    dominantRoute: 'silent',
+  };
+  private dialogueAnalyser: AnalyserNode | null = null;
+  private musicAnalyser: AnalyserNode | null = null;
+  private dialogueTimeBuf: Float32Array<ArrayBuffer> | null = null;
+  private musicTimeBuf: Float32Array<ArrayBuffer> | null = null;
+  private lastDialogueIsolationEnabled = true;
 
   private videoSources = new Map<HTMLVideoElement, MediaElementAudioSourceNode>();
   private pendingVideos = new Set<HTMLVideoElement>();
@@ -278,9 +320,9 @@ class CinemaAudioEngine {
       return p;
     };
 
-    const panL = createSpatialPanner('L', [-6, 5, -12], [0.25, -0.1, 1], 15, 0.38);
-    const panC = createSpatialPanner('C', [0, 5, -12], [0, -0.1, 1], 15, 0.36);
-    const panR = createSpatialPanner('R', [6, 5, -12], [-0.25, -0.1, 1], 15, 0.38);
+    const panL = createSpatialPanner('L', [-6, 5, -12.35], [0.25, -0.1, 1], 15, 0.38);
+    const panC = createSpatialPanner('C', [0, 5, -12.35], [0, -0.1, 1], 15, 0.36);
+    const panR = createSpatialPanner('R', [6, 5, -12.35], [-0.25, -0.1, 1], 15, 0.38);
     const panLs = createSpatialPanner('Ls', [-10, 4.5, 0], [1, -0.25, 0], 12, 0.45);
     const panRs = createSpatialPanner('Rs', [10, 4.5, 0], [-1, -0.25, 0], 12, 0.45);
     const panLrs = createSpatialPanner('Lrs', [-6, 4.5, 12], [0.35, -0.2, -1], 12, 0.45);
@@ -288,25 +330,46 @@ class CinemaAudioEngine {
     const panTopL = createSpatialPanner('TopL', [-4.5, 9.5, -1], [0.2, -1, 0], 11, 0.42);
     const panTopR = createSpatialPanner('TopR', [4.5, 9.5, -1], [-0.2, -1, 0], 11, 0.42);
 
-    // 1. Front Screen L / R Direct Screen Feeds (crisp, clear stereo soundstage)
+    // Classic Dolby 7.1.2 bus gate (active only when dialogueIsolation === false)
+    this.classicBusEnableGain = ctx.createGain();
+    this.classicBusEnableGain.gain.value = 0;
+    this.classicBusEnableGain.channelCount = 2;
+    this.classicBusEnableGain.channelCountMode = 'explicit';
+    const classicSplitter = ctx.createChannelSplitter(2);
+    this.inputBus.connect(this.classicBusEnableGain);
+    this.classicBusEnableGain.connect(classicSplitter);
+
+    // 1. Classic Front Screen L / R Direct Screen Feeds
     const lMainGain = ctx.createGain();
     lMainGain.gain.value = 0.82;
     const rMainGain = ctx.createGain();
     rMainGain.gain.value = 0.82;
-    this.splitter.connect(lMainGain, 0);
-    this.splitter.connect(rMainGain, 1);
+    classicSplitter.connect(lMainGain, 0);
+    classicSplitter.connect(rMainGain, 1);
     lMainGain.connect(panL);
     rMainGain.connect(panR);
 
     // 1b. Outdoor Beach PA Stereo Feeds (used by Three.js PositionalAudio on L/R PA stacks)
+    // In dialogueIsolation mode, beach L/R PA stacks carry ONLY the music/SFX stem while panC carries dialogue behind the screen!
     this.beachLeftFeed = ctx.createGain();
     this.beachLeftFeed.gain.value = 1.0;
     this.beachRightFeed = ctx.createGain();
     this.beachRightFeed.gain.value = 1.0;
-    this.splitter.connect(this.beachLeftFeed, 0);
-    this.splitter.connect(this.beachRightFeed, 1);
+    this.beachClassicLeftGain = ctx.createGain();
+    this.beachClassicLeftGain.gain.value = 0;
+    this.beachClassicRightGain = ctx.createGain();
+    this.beachClassicRightGain.gain.value = 0;
+    this.beachMusicLeftGain = ctx.createGain();
+    this.beachMusicLeftGain.gain.value = 1;
+    this.beachMusicRightGain = ctx.createGain();
+    this.beachMusicRightGain.gain.value = 1;
 
-    // 2. Center Screen Dialogue Channel (balanced L+R mid -> warm vocal presence -> Center Panner)
+    classicSplitter.connect(this.beachClassicLeftGain, 0);
+    classicSplitter.connect(this.beachClassicRightGain, 1);
+    this.beachClassicLeftGain.connect(this.beachLeftFeed);
+    this.beachClassicRightGain.connect(this.beachRightFeed);
+
+    // 2. Classic Center Screen Dialogue Channel
     const cMixL = ctx.createGain();
     const cMixR = ctx.createGain();
     cMixL.gain.value = 0.36;
@@ -317,13 +380,13 @@ class CinemaAudioEngine {
     centerPresence.Q.value = 0.75;
     centerPresence.gain.value = 1.2;
 
-    this.splitter.connect(cMixL, 0);
-    this.splitter.connect(cMixR, 1);
+    classicSplitter.connect(cMixL, 0);
+    classicSplitter.connect(cMixR, 1);
     cMixL.connect(centerPresence);
     cMixR.connect(centerPresence);
     centerPresence.connect(panC);
 
-    // 3. Side & Rear Surrounds — Decorrelated Mid-Side Difference + Clean Acoustic Timing + Warm Air Absorption
+    // 3. Classic Side & Rear Surrounds
     const buildSurroundFeed = (
       primaryCh: 0 | 1,
       oppositeCh: 0 | 1,
@@ -337,10 +400,10 @@ class CinemaAudioEngine {
       const primGain = ctx.createGain();
       const oppGain = ctx.createGain();
       primGain.gain.value = 0.44;
-      oppGain.gain.value = -0.36; // Cleanly cancels centered speech from leaking into rear speakers
+      oppGain.gain.value = -0.36;
 
-      this.splitter!.connect(primGain, primaryCh);
-      this.splitter!.connect(oppGain, oppositeCh);
+      classicSplitter.connect(primGain, primaryCh);
+      classicSplitter.connect(oppGain, oppositeCh);
       primGain.connect(sumNode);
       oppGain.connect(sumNode);
 
@@ -365,7 +428,6 @@ class CinemaAudioEngine {
       lp.connect(sideOutGain);
       sideOutGain.connect(targetPanner);
 
-      // Rear Surround wrap
       const rearDelay = ctx.createDelay(0.12);
       rearDelay.delayTime.value = rearExtraDelaySec;
       const rearLp = ctx.createBiquadFilter();
@@ -384,7 +446,7 @@ class CinemaAudioEngine {
     buildSurroundFeed(0, 1, 0.026, 3800, panLs, panLrs, 0.018);
     buildSurroundFeed(1, 0, 0.029, 3800, panRs, panRrs, 0.021);
 
-    // 4. Overhead Dolby Atmos Height Channels (Subtle spacious air lift)
+    // 4. Classic Overhead Dolby Atmos Height Channels
     const buildAtmosFeed = (ch: 0 | 1, delaySec: number, targetPanner: PannerNode) => {
       const hp = ctx.createBiquadFilter();
       hp.type = 'highpass';
@@ -398,7 +460,7 @@ class CinemaAudioEngine {
       gain.gain.value = 0.14;
       this.atmosHeightGains.push(gain);
 
-      this.splitter!.connect(hp, ch);
+      classicSplitter.connect(hp, ch);
       hp.connect(lp);
       lp.connect(delay);
       delay.connect(gain);
@@ -408,26 +470,26 @@ class CinemaAudioEngine {
     buildAtmosFeed(0, 0.031, panTopL);
     buildAtmosFeed(1, 0.034, panTopR);
 
-    // 5. Cinema LFE Subwoofer Bus (Deep, tight sub-bass foundation without boom)
+    // 5. Cinema LFE Subwoofer Bus (shared by classic mix and isolated music/SFX stem — NEVER behind screen!)
     const lfeMixL = ctx.createGain();
     const lfeMixR = ctx.createGain();
     lfeMixL.gain.value = 0.5;
     lfeMixR.gain.value = 0.5;
     const lfeFilter = ctx.createBiquadFilter();
     lfeFilter.type = 'lowpass';
-    lfeFilter.frequency.value = 85;
+    lfeFilter.frequency.value = 95;
     lfeFilter.Q.value = 0.707;
     this.lfeGain = ctx.createGain();
-    this.lfeGain.gain.value = 0.34;
+    this.lfeGain.gain.value = 0.42;
 
-    this.splitter.connect(lfeMixL, 0);
-    this.splitter.connect(lfeMixR, 1);
+    classicSplitter.connect(lfeMixL, 0);
+    classicSplitter.connect(lfeMixR, 1);
     lfeMixL.connect(lfeFilter);
     lfeMixR.connect(lfeFilter);
     lfeFilter.connect(this.lfeGain);
     this.lfeGain.connect(this.dolbyBusGain);
 
-    // 6. Smooth Acoustic Theater Room Impulse Convolver (Velvet damped hall warmth, zero harsh clicks)
+    // 6. Smooth Acoustic Theater Room Impulse Convolver (fed to surround/rear ONLY)
     const revInL = ctx.createGain();
     const revInR = ctx.createGain();
     revInL.gain.value = 0.5;
@@ -443,8 +505,8 @@ class CinemaAudioEngine {
     this.reverbWetGain = ctx.createGain();
     this.reverbWetGain.gain.value = 0.075;
 
-    this.splitter.connect(revInL, 0);
-    this.splitter.connect(revInR, 1);
+    classicSplitter.connect(revInL, 0);
+    classicSplitter.connect(revInR, 1);
     revInL.connect(revHp);
     revInR.connect(revHp);
     revHp.connect(revLp);
@@ -455,6 +517,233 @@ class CinemaAudioEngine {
     this.reverbWetGain.connect(panLrs);
     this.reverbWetGain.connect(panRrs);
 
+    // ──────────────────────────────────────────────────────────────────────────
+    // 7. REAL-TIME DIALOGUE / MUSIC SEPARATION & STRICT SPEAKER ROUTING MATRIX
+    //    - Dialogue stem -> ONLY behind-the-screen speakers (panC + soft panL/R)
+    //    - Music / Score / Ambience / Bass / SFX stem -> ONLY non-screen speakers
+    //      (panLs, panRs, panLrs, panRrs, panTopL, panTopR, LFE Subwoofer)
+    // ──────────────────────────────────────────────────────────────────────────
+    this.isolatedDialogueGate = ctx.createGain();
+    this.isolatedDialogueGate.gain.value = 1.0;
+    this.isolatedMusicGate = ctx.createGain();
+    this.isolatedMusicGate.gain.value = 1.0;
+
+    this.dialogueMasterGain = ctx.createGain();
+    this.dialogueMasterGain.gain.value = 1.0;
+    this.musicMasterGain = ctx.createGain();
+    this.musicMasterGain.gain.value = 1.0;
+
+    this.workletDialogueGain = ctx.createGain();
+    this.workletDialogueGain.gain.value = 0.0;
+    this.workletMusicGain = ctx.createGain();
+    this.workletMusicGain.gain.value = 0.0;
+
+    this.fallbackDialogueGain = ctx.createGain();
+    this.fallbackDialogueGain.gain.value = 1.0;
+    this.fallbackMusicGain = ctx.createGain();
+    this.fallbackMusicGain.gain.value = 1.0;
+
+    // 7a. Instantaneous Mid/Side + Formant Fallback Separator (active immediately before worklet boots or if unavailable)
+    const fbMidL = ctx.createGain();
+    const fbMidR = ctx.createGain();
+    fbMidL.gain.value = 0.5;
+    fbMidR.gain.value = 0.5;
+    const fbMidSum = ctx.createGain();
+    this.splitter.connect(fbMidL, 0);
+    this.splitter.connect(fbMidR, 1);
+    fbMidL.connect(fbMidSum);
+    fbMidR.connect(fbMidSum);
+
+    const fbDlgHp = ctx.createBiquadFilter();
+    fbDlgHp.type = 'highpass';
+    fbDlgHp.frequency.value = 135;
+    fbDlgHp.Q.value = 0.707;
+    const fbDlgLp = ctx.createBiquadFilter();
+    fbDlgLp.type = 'lowpass';
+    fbDlgLp.frequency.value = 4400;
+    fbDlgLp.Q.value = 0.707;
+    fbMidSum.connect(fbDlgHp);
+    fbDlgHp.connect(fbDlgLp);
+    fbDlgLp.connect(this.fallbackDialogueGain);
+
+    // Fallback Music = (L - D_mid, R - D_mid) preserving full bass, shimmer & stereo width!
+    const fbMusicInvD = ctx.createGain();
+    fbMusicInvD.gain.value = -1.0;
+    fbDlgLp.connect(fbMusicInvD);
+
+    const fbMusL = ctx.createGain();
+    const fbMusR = ctx.createGain();
+    this.splitter.connect(fbMusL, 0);
+    this.splitter.connect(fbMusR, 1);
+    fbMusicInvD.connect(fbMusL);
+    fbMusicInvD.connect(fbMusR);
+
+    const fbMusicMerger = ctx.createChannelMerger(2);
+    fbMusL.connect(fbMusicMerger, 0, 0);
+    fbMusR.connect(fbMusicMerger, 0, 1);
+    fbMusicMerger.connect(this.fallbackMusicGain);
+
+    // 7b. Sum worklet + fallback -> stem analysers + master gains + strict speaker buses
+    const dialoguePreBus = ctx.createGain();
+    const musicPreBus = ctx.createGain();
+    musicPreBus.channelCount = 2;
+    musicPreBus.channelCountMode = 'explicit';
+    this.isolatedMusicGate.channelCount = 2;
+    this.isolatedMusicGate.channelCountMode = 'explicit';
+    this.musicMasterGain.channelCount = 2;
+    this.musicMasterGain.channelCountMode = 'explicit';
+    this.workletDialogueGain.connect(dialoguePreBus);
+    this.fallbackDialogueGain.connect(dialoguePreBus);
+    this.workletMusicGain.connect(musicPreBus);
+    this.fallbackMusicGain.connect(musicPreBus);
+
+    this.dialogueAnalyser = ctx.createAnalyser();
+    this.dialogueAnalyser.fftSize = 512;
+    this.dialogueAnalyser.smoothingTimeConstant = 0.45;
+    this.dialogueTimeBuf = new Float32Array(this.dialogueAnalyser.fftSize);
+
+    this.musicAnalyser = ctx.createAnalyser();
+    this.musicAnalyser.fftSize = 512;
+    this.musicAnalyser.smoothingTimeConstant = 0.45;
+    this.musicTimeBuf = new Float32Array(this.musicAnalyser.fftSize);
+
+    dialoguePreBus.connect(this.dialogueAnalyser);
+    dialoguePreBus.connect(this.dialogueMasterGain);
+    this.dialogueMasterGain.connect(this.isolatedDialogueGate);
+
+    musicPreBus.connect(this.musicAnalyser);
+    musicPreBus.connect(this.musicMasterGain);
+    this.musicMasterGain.connect(this.isolatedMusicGate);
+
+    // 7c. Dialogue Stem -> STRICTLY BEHIND-THE-SCREEN SPEAKERS (panC dominant + subtle panL/panR acoustic dispersion)
+    // Perforated screen acoustic voicing (slight warmth + crisp vocal articulation at 2.6 kHz)
+    const dlgScreenHp = ctx.createBiquadFilter();
+    dlgScreenHp.type = 'highpass';
+    dlgScreenHp.frequency.value = 100;
+    const dlgScreenPresence = ctx.createBiquadFilter();
+    dlgScreenPresence.type = 'peaking';
+    dlgScreenPresence.frequency.value = 2600;
+    dlgScreenPresence.Q.value = 0.72;
+    dlgScreenPresence.gain.value = 1.6;
+    const dlgCenterFeed = ctx.createGain();
+    dlgCenterFeed.gain.value = 1.18;
+    this.dialogueScreenLeftFeed = ctx.createGain();
+    this.dialogueScreenLeftFeed.gain.value = 0.24;
+    this.dialogueScreenRightFeed = ctx.createGain();
+    this.dialogueScreenRightFeed.gain.value = 0.24;
+
+    this.dialogueScreenPannerBus = ctx.createGain();
+    this.isolatedDialogueGate.connect(dlgScreenHp);
+    dlgScreenHp.connect(dlgScreenPresence);
+    dlgScreenPresence.connect(this.dialogueScreenPannerBus);
+    this.dialogueScreenPannerBus.connect(dlgCenterFeed);
+    this.dialogueScreenPannerBus.connect(this.dialogueScreenLeftFeed);
+    this.dialogueScreenPannerBus.connect(this.dialogueScreenRightFeed);
+    dlgCenterFeed.connect(panC);
+    this.dialogueScreenLeftFeed.connect(panL);
+    this.dialogueScreenRightFeed.connect(panR);
+
+    // Beach outdoor bridge so dialogue stays anchored behind the beach screen even when BeachPositionalAudioRig owns L/R PA stacks
+    this.beachDialogueBridgeGain = ctx.createGain();
+    this.beachDialogueBridgeGain.gain.value = 0;
+    dlgCenterFeed.connect(this.beachDialogueBridgeGain);
+    this.beachDialogueBridgeGain.connect(this.videoGain);
+
+    // 7d. Music + Score + SFX + Bass Stem -> STRICTLY ALL OTHER SPEAKERS (ZERO connection to panL/panC/panR!)
+    const musicSplitter = ctx.createChannelSplitter(2);
+    this.isolatedMusicGate.connect(musicSplitter);
+
+    // Side Surrounds (primary crisp full-range stereo music & SFX wrapping the hall)
+    const musLsGain = ctx.createGain();
+    musLsGain.gain.value = 0.78;
+    const musRsGain = ctx.createGain();
+    musRsGain.gain.value = 0.78;
+    musicSplitter.connect(musLsGain, 0);
+    musicSplitter.connect(musRsGain, 1);
+    musLsGain.connect(panLs);
+    musRsGain.connect(panRs);
+
+    // Rear Surrounds (spacious depth wrap with natural acoustic delay)
+    const musRearDelayL = ctx.createDelay(0.08);
+    musRearDelayL.delayTime.value = 0.017;
+    const musRearDelayR = ctx.createDelay(0.08);
+    musRearDelayR.delayTime.value = 0.02;
+    const musRearLpL = ctx.createBiquadFilter();
+    musRearLpL.type = 'lowpass';
+    musRearLpL.frequency.value = 9500;
+    const musRearLpR = ctx.createBiquadFilter();
+    musRearLpR.type = 'lowpass';
+    musRearLpR.frequency.value = 9500;
+    const musLrsGain = ctx.createGain();
+    musLrsGain.gain.value = 0.56;
+    const musRrsGain = ctx.createGain();
+    musRrsGain.gain.value = 0.56;
+
+    musicSplitter.connect(musRearDelayL, 0);
+    musRearDelayL.connect(musRearLpL);
+    musRearLpL.connect(musLrsGain);
+    musLrsGain.connect(panLrs);
+
+    musicSplitter.connect(musRearDelayR, 1);
+    musRearDelayR.connect(musRearLpR);
+    musRearLpR.connect(musRrsGain);
+    musRrsGain.connect(panRrs);
+
+    // Overhead Dolby Atmos Height Speakers (airy upper-band music, rain, explosions & score lift)
+    const musTopHpL = ctx.createBiquadFilter();
+    musTopHpL.type = 'highpass';
+    musTopHpL.frequency.value = 260;
+    const musTopHpR = ctx.createBiquadFilter();
+    musTopHpR.type = 'highpass';
+    musTopHpR.frequency.value = 260;
+    const musTopDelayL = ctx.createDelay(0.08);
+    musTopDelayL.delayTime.value = 0.024;
+    const musTopDelayR = ctx.createDelay(0.08);
+    musTopDelayR.delayTime.value = 0.026;
+    const musTopLGain = ctx.createGain();
+    musTopLGain.gain.value = 0.36;
+    const musTopRGain = ctx.createGain();
+    musTopRGain.gain.value = 0.36;
+
+    musicSplitter.connect(musTopHpL, 0);
+    musTopHpL.connect(musTopDelayL);
+    musTopDelayL.connect(musTopLGain);
+    musTopLGain.connect(panTopL);
+
+    musicSplitter.connect(musTopHpR, 1);
+    musTopHpR.connect(musTopDelayR);
+    musTopDelayR.connect(musTopRGain);
+    musTopRGain.connect(panTopR);
+
+    // Dedicated Music/SFX -> LFE Subwoofer Feed (100% of sub-bass stays OFF screen-back speakers)
+    const musLfeL = ctx.createGain();
+    const musLfeR = ctx.createGain();
+    musLfeL.gain.value = 0.56;
+    musLfeR.gain.value = 0.56;
+    musicSplitter.connect(musLfeL, 0);
+    musicSplitter.connect(musLfeR, 1);
+    musLfeL.connect(lfeFilter);
+    musLfeR.connect(lfeFilter);
+
+    // Dedicated Music/SFX -> Room Convolver Reverb (sent strictly to side/rear surrounds)
+    const musRevL = ctx.createGain();
+    const musRevR = ctx.createGain();
+    musRevL.gain.value = 0.36;
+    musRevR.gain.value = 0.36;
+    musicSplitter.connect(musRevL, 0);
+    musicSplitter.connect(musRevR, 1);
+    musRevL.connect(revHp);
+    musRevR.connect(revHp);
+
+    // Beach PA Stacks carry isolated Music/SFX stereo when dialogueIsolation is ON
+    musicSplitter.connect(this.beachMusicLeftGain, 0);
+    musicSplitter.connect(this.beachMusicRightGain, 1);
+    this.beachMusicLeftGain.connect(this.beachLeftFeed);
+    this.beachMusicRightGain.connect(this.beachRightFeed);
+
+    // Boot real-time 1024-pt STFT AudioWorklet separator asynchronously (seamlessly crossfades in once ready)
+    void this.initDialogueSeparatorWorklet();
+
     // Final Clean Cinema Bus -> Transparent Mastering Limiter -> Destination
     this.dolbyBusGain.connect(this.videoGain);
     this.videoGain.connect(this.compressor);
@@ -462,6 +751,75 @@ class CinemaAudioEngine {
     this.effectsGain.connect(this.compressor);
     this.compressor.connect(this.masterGain);
     this.masterGain.connect(ctx.destination);
+  }
+
+  private async initDialogueSeparatorWorklet(): Promise<void> {
+    if (this.workletLoaded || this.workletLoading) return;
+    const ctx = this.ctx;
+    if (!ctx || !ctx.audioWorklet || !this.inputBus || !this.workletDialogueGain || !this.workletMusicGain) {
+      return;
+    }
+    const url = getDialogueSeparatorWorkletUrl();
+    if (!url) return;
+
+    this.workletLoading = true;
+    try {
+      await ctx.audioWorklet.addModule(url);
+      // Guard against engine disposal while loading module
+      if (!this.ctx || this.ctx !== ctx || !this.inputBus || !this.workletDialogueGain || !this.workletMusicGain) {
+        return;
+      }
+
+      const node = new AudioWorkletNode(ctx, DIALOGUE_SEPARATOR_PROCESSOR_NAME, {
+        numberOfInputs: 1,
+        numberOfOutputs: 2,
+        outputChannelCount: [1, 2],
+        channelCount: 2,
+        channelCountMode: 'explicit',
+      });
+
+      node.port.onmessage = (event) => {
+        const data = event.data as { dialogueLevel?: number; musicLevel?: number; vocalDetected?: boolean } | null;
+        if (!data) return;
+        const dLvl = Math.min(1, Math.max(0, data.dialogueLevel ?? 0));
+        const mLvl = Math.min(1, Math.max(0, data.musicLevel ?? 0));
+        const active = this.lastDialogueIsolationEnabled && (dLvl > 0.015 || mLvl > 0.015);
+        this.stemTelemetry = {
+          active: this.lastDialogueIsolationEnabled,
+          engine: 'worklet-stft',
+          dialogueLevel: dLvl,
+          musicLevel: mLvl,
+          vocalDetected: Boolean(data.vocalDetected),
+          dominantRoute: !active
+            ? 'silent'
+            : dLvl > mLvl * 1.35
+              ? 'dialogue'
+              : mLvl > dLvl * 1.35
+                ? 'music'
+                : 'blend',
+        };
+      };
+
+      node.port.postMessage({ bypassed: !this.lastDialogueIsolationEnabled });
+      this.inputBus.connect(node);
+      node.connect(this.workletDialogueGain, 0);
+      node.connect(this.workletMusicGain, 1);
+
+      this.workletNode = node;
+      this.workletLoaded = true;
+
+      // Crossfade smoothly from Mid/Side fallback to STFT AudioWorklet with zero click
+      const now = ctx.currentTime;
+      this.workletDialogueGain.gain.setTargetAtTime(1.0, now, 0.06);
+      this.workletMusicGain.gain.setTargetAtTime(1.0, now, 0.06);
+      this.fallbackDialogueGain?.gain.setTargetAtTime(0.0, now, 0.06);
+      this.fallbackMusicGain?.gain.setTargetAtTime(0.0, now, 0.06);
+    } catch {
+      // Fallback Mid/Side + Formant separator stays seamlessly active
+      this.workletLoaded = false;
+    } finally {
+      this.workletLoading = false;
+    }
   }
 
   private setPannerTransform(
@@ -542,19 +900,19 @@ class CinemaAudioEngine {
 
     const poses: Record<SpeakerChannelId, SpeakerPose> = {
       L: {
-        position: [-screenWidth * 0.36, screenPosition[1], screenPosition[2] + 0.35],
+        position: [-screenWidth * 0.36, screenPosition[1], screenPosition[2] - 0.35],
         orientation: [screenWidth * 0.36, sweetSpotY - screenPosition[1], seatingMidZ - screenPosition[2]],
         refDistance: screenRefDist,
         rolloffFactor: 0.42,
       },
       C: {
-        position: [0, screenPosition[1], screenPosition[2] + 0.35],
+        position: [0, screenPosition[1], screenPosition[2] - 0.35],
         orientation: [0, sweetSpotY - screenPosition[1], seatingMidZ - screenPosition[2]],
         refDistance: screenRefDist,
         rolloffFactor: 0.4,
       },
       R: {
-        position: [screenWidth * 0.36, screenPosition[1], screenPosition[2] + 0.35],
+        position: [screenWidth * 0.36, screenPosition[1], screenPosition[2] - 0.35],
         orientation: [-screenWidth * 0.36, sweetSpotY - screenPosition[1], seatingMidZ - screenPosition[2]],
         refDistance: screenRefDist,
         rolloffFactor: 0.42,
@@ -988,16 +1346,57 @@ class CinemaAudioEngine {
     const master = settings.muted ? 0 : settings.masterVolume;
     this.masterGain.gain.setTargetAtTime(master, now, 0.08);
 
-    // Crossfade cleanly between full 3D Dolby speaker array, Beach PA PositionalAudio, and direct stereo bypass
+    const isolateDialogue = Boolean(settings.dialogueIsolation && settings.spatialSimulation);
+    this.lastDialogueIsolationEnabled = isolateDialogue;
+    const dlgVol = Math.max(0, Math.min(1.5, settings.dialogueGain ?? 1.0));
+    const musVol = Math.max(0, Math.min(1.5, settings.musicGain ?? 1.0));
+
+    if (this.workletNode) {
+      this.workletNode.port.postMessage({ bypassed: !isolateDialogue });
+    }
+
+    // Crossfade cleanly between:
+    //   1. Strict Dialogue/Music Separated Spatial Array (dialogue -> behind screen ONLY, music/SFX -> all OTHER speakers)
+    //   2. Classic 7.1.2 Dolby movie mix
+    //   3. Beach PA PositionalAudio (with optional behind-screen dialogue bridge)
+    //   4. Direct stereo bypass
     if (this.dolbyBusGain && this.stereoDirectGain) {
       this.lastSpatialEnabled = settings.spatialSimulation;
       if (this.beachPositionalActive && settings.spatialSimulation && !this.videoHijackDisabled) {
         this.dolbyBusGain.gain.setTargetAtTime(0, now, 0.08);
         this.stereoDirectGain.gain.setTargetAtTime(0, now, 0.08);
+        this.beachDialogueBridgeGain?.gain.setTargetAtTime(isolateDialogue ? 0.92 * dlgVol : 0, now, 0.1);
+        this.beachClassicLeftGain?.gain.setTargetAtTime(isolateDialogue ? 0 : 1, now, 0.1);
+        this.beachClassicRightGain?.gain.setTargetAtTime(isolateDialogue ? 0 : 1, now, 0.1);
+        this.beachMusicLeftGain?.gain.setTargetAtTime(isolateDialogue ? 1.0 * musVol : 0, now, 0.1);
+        this.beachMusicRightGain?.gain.setTargetAtTime(isolateDialogue ? 1.0 * musVol : 0, now, 0.1);
       } else {
         this.dolbyBusGain.gain.setTargetAtTime(settings.spatialSimulation ? 0.95 : 0, now, 0.12);
         this.stereoDirectGain.gain.setTargetAtTime(settings.spatialSimulation ? 0 : 1, now, 0.12);
+        this.beachDialogueBridgeGain?.gain.setTargetAtTime(0, now, 0.1);
+        this.beachClassicLeftGain?.gain.setTargetAtTime(0, now, 0.1);
+        this.beachClassicRightGain?.gain.setTargetAtTime(0, now, 0.1);
+        this.beachMusicLeftGain?.gain.setTargetAtTime(0, now, 0.1);
+        this.beachMusicRightGain?.gain.setTargetAtTime(0, now, 0.1);
       }
+    }
+
+    // Strict routing gates
+    this.classicBusEnableGain?.gain.setTargetAtTime(isolateDialogue ? 0 : 1, now, 0.1);
+    this.isolatedDialogueGate?.gain.setTargetAtTime(isolateDialogue ? 1 : 0, now, 0.1);
+    this.isolatedMusicGate?.gain.setTargetAtTime(isolateDialogue ? 1 : 0, now, 0.1);
+    this.dialogueMasterGain?.gain.setTargetAtTime(dlgVol, now, 0.06);
+    this.musicMasterGain?.gain.setTargetAtTime(musVol, now, 0.06);
+
+    if (!isolateDialogue) {
+      this.stemTelemetry = {
+        active: false,
+        engine: 'off',
+        dialogueLevel: 0,
+        musicLevel: 0,
+        vocalDetected: false,
+        dominantRoute: 'silent',
+      };
     }
 
     // Pure movie soundtrack output (zero artificial pink-noise ambience or wind static)
@@ -1075,6 +1474,46 @@ class CinemaAudioEngine {
     this.beachLeftFeed = null;
     this.beachRightFeed = null;
     this.beachPositionalActive = false;
+    if (this.workletNode) {
+      try {
+        this.workletNode.port.onmessage = null;
+        this.workletNode.disconnect();
+      } catch {
+        // Ignore
+      }
+    }
+    this.workletNode = null;
+    this.workletLoaded = false;
+    this.workletLoading = false;
+    this.classicBusEnableGain = null;
+    this.isolatedDialogueGate = null;
+    this.isolatedMusicGate = null;
+    this.workletDialogueGain = null;
+    this.workletMusicGain = null;
+    this.fallbackDialogueGain = null;
+    this.fallbackMusicGain = null;
+    this.dialogueMasterGain = null;
+    this.musicMasterGain = null;
+    this.dialogueScreenPannerBus = null;
+    this.beachDialogueBridgeGain = null;
+    this.dialogueScreenLeftFeed = null;
+    this.dialogueScreenRightFeed = null;
+    this.beachClassicLeftGain = null;
+    this.beachClassicRightGain = null;
+    this.beachMusicLeftGain = null;
+    this.beachMusicRightGain = null;
+    this.dialogueAnalyser = null;
+    this.musicAnalyser = null;
+    this.dialogueTimeBuf = null;
+    this.musicTimeBuf = null;
+    this.stemTelemetry = {
+      active: false,
+      engine: 'off',
+      dialogueLevel: 0,
+      musicLevel: 0,
+      vocalDetected: false,
+      dominantRoute: 'silent',
+    };
     this.currentProfile = null;
     this.currentConfig = null;
     this.lastMixState = null;
@@ -1083,6 +1522,62 @@ class CinemaAudioEngine {
     this.videoHijackDisabled = isIosDevice();
     this.lastPose.px = Number.NaN;
     this.notifyStateChange();
+  }
+
+  public getStemTelemetry(): StemTelemetrySnapshot {
+    if (!this.lastDialogueIsolationEnabled || this.ctx?.state !== 'running') {
+      return {
+        active: false,
+        engine: 'off',
+        dialogueLevel: 0,
+        musicLevel: 0,
+        vocalDetected: false,
+        dominantRoute: 'silent',
+      };
+    }
+
+    // When STFT AudioWorklet is active, return its exact post-mask stem levels
+    if (this.workletLoaded && this.stemTelemetry.engine === 'worklet-stft') {
+      return this.stemTelemetry;
+    }
+
+    // Otherwise sample RMS from the fallback Mid/Side + Formant separator analysers
+    let dRms = 0;
+    let mRms = 0;
+    if (this.dialogueAnalyser && this.dialogueTimeBuf) {
+      this.dialogueAnalyser.getFloatTimeDomainData(this.dialogueTimeBuf);
+      let s = 0;
+      for (let i = 0; i < this.dialogueTimeBuf.length; i++) {
+        const v = this.dialogueTimeBuf[i];
+        s += v * v;
+      }
+      dRms = Math.min(1, Math.sqrt(s / this.dialogueTimeBuf.length) * 3.8);
+    }
+    if (this.musicAnalyser && this.musicTimeBuf) {
+      this.musicAnalyser.getFloatTimeDomainData(this.musicTimeBuf);
+      let s = 0;
+      for (let i = 0; i < this.musicTimeBuf.length; i++) {
+        const v = this.musicTimeBuf[i];
+        s += v * v;
+      }
+      mRms = Math.min(1, Math.sqrt(s / this.musicTimeBuf.length) * 3.4);
+    }
+
+    const active = dRms > 0.015 || mRms > 0.015;
+    return {
+      active: true,
+      engine: 'ms-fallback',
+      dialogueLevel: dRms,
+      musicLevel: mRms,
+      vocalDetected: dRms > mRms * 0.45 && dRms > 0.04,
+      dominantRoute: !active
+        ? 'silent'
+        : dRms > mRms * 1.35
+          ? 'dialogue'
+          : mRms > dRms * 1.35
+            ? 'music'
+            : 'blend',
+    };
   }
 
   public getRawContext(): AudioContext | null {

@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
-import { RectAreaLightUniformsLib } from 'three/examples/jsm/lights/RectAreaLightUniformsLib.js';
 import { Pass } from 'three/examples/jsm/postprocessing/Pass.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -11,14 +10,6 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { AuditoriumLightingPreset, FourDxWallLedTheme, ShowState, TheaterConfiguration } from '../../types/cinema';
 import { CINEMA_SCREEN_LAYER, ScreenBounceSample } from '../models/CinemaScreen';
 import { buildCinemaEnvironmentScene } from './cinemaEnvironment';
-
-let rectAreaLightInited = false;
-function ensureRectAreaLightInit(): void {
-  if (!rectAreaLightInited) {
-    RectAreaLightUniformsLib.init();
-    rectAreaLightInited = true;
-  }
-}
 
 const NEUTRAL_WALL_FILL_TINT = new THREE.Color('#eae6f2');
 
@@ -76,16 +67,8 @@ export const CinemaLightingRig: React.FC<CinemaLightingRigProps> = ({
     return obj;
   }, [auditoriumLength]);
 
-  const rectLeftRef = useRef<THREE.RectAreaLight>(null);
-  const rectRightRef = useRef<THREE.RectAreaLight>(null);
   const lightFactorRef = useRef(1);
-
-  // Initialize RectAreaLight LTC lookup textures synchronously before first render frame
-  useMemo(() => {
-    if (!isBeach && !isSoftwareGl) {
-      ensureRectAreaLightInit();
-    }
-  }, [isBeach, isSoftwareGl]);
+  const lastShadowFactorRef = useRef(-1);
 
   // Procedural theater-matched HDR environment reflections (replaces generic white RoomEnvironment)
   useEffect(() => {
@@ -146,19 +129,17 @@ export const CinemaLightingRig: React.FC<CinemaLightingRigProps> = ({
         : 0;
     scene.environmentIntensity = Math.min(0.65, f * baseEnv + screenIblFloor);
 
-    // Freeze shadow map redraws during active video playback for 60fps; keep shadows crisp on desktop fullscreen & house lights up
+    // Update shadow maps ONLY when theater lighting changes meaningfully (never every frame!)
     if (gl.shadowMap.enabled) {
-      const shouldUpdateShadows =
+      const shouldRedraw =
         !isSoftwareGl &&
-        (f > 0.02 || isBioluminescentBeach) &&
-        !(showState === 'SHOW_PLAYING' && !isPaused);
-      if (shouldUpdateShadows) {
-        if (!gl.shadowMap.autoUpdate) {
-          gl.shadowMap.autoUpdate = true;
-          gl.shadowMap.needsUpdate = true;
-        }
-      } else if (gl.shadowMap.autoUpdate) {
+        (Math.abs(f - lastShadowFactorRef.current) > 0.12 || lastShadowFactorRef.current < 0);
+      if (gl.shadowMap.autoUpdate) {
         gl.shadowMap.autoUpdate = false;
+      }
+      if (shouldRedraw && (f > 0.02 || isBioluminescentBeach)) {
+        lastShadowFactorRef.current = f;
+        gl.shadowMap.needsUpdate = true;
       }
     }
 
@@ -294,21 +275,6 @@ export const CinemaLightingRig: React.FC<CinemaLightingRigProps> = ({
       );
       houseSpotTarget.updateMatrixWorld();
     }
-
-    // Elongated architectural RectAreaLight coves for crisp satin highlights across brass, leather & glass
-    const rectTarget = !isBeach && !isSoftwareGl ? f * (isKinetic4dx ? 0.85 * fxScale : 1.05) : 0;
-    if (rectLeftRef.current) {
-      rectLeftRef.current.intensity = THREE.MathUtils.damp(rectLeftRef.current.intensity, rectTarget, 3.0, dt);
-      if (isKinetic4dx) {
-        rectLeftRef.current.color.set(kineticWallColor).lerp(NEUTRAL_WALL_FILL_TINT, 0.42);
-      }
-    }
-    if (rectRightRef.current) {
-      rectRightRef.current.intensity = THREE.MathUtils.damp(rectRightRef.current.intensity, rectTarget, 3.0, dt);
-      if (isKinetic4dx) {
-        rectRightRef.current.color.set(kineticWallColor).lerp(NEUTRAL_WALL_FILL_TINT, 0.42);
-      }
-    }
   });
 
   const bgColor = isBioluminescentBeach
@@ -418,7 +384,7 @@ export const CinemaLightingRig: React.FC<CinemaLightingRigProps> = ({
       />
 
       {/* Overhead Soft Shadow-Casting Spot Pool for House-Lights-Up Architectural Micro-Shadows */}
-      {!isBeach && !isSoftwareGl && (
+      {!isBeach && !isSoftwareGl && !isFullscreen && (
         <>
           <primitive object={houseSpotTarget} />
           <spotLight
@@ -431,30 +397,11 @@ export const CinemaLightingRig: React.FC<CinemaLightingRigProps> = ({
             penumbra={0.72}
             decay={1.45}
             castShadow
-            shadow-mapSize-width={isFullscreen ? 1024 : 1536}
-            shadow-mapSize-height={isFullscreen ? 1024 : 1536}
-            shadow-radius={2.8}
+            shadow-mapSize-width={1024}
+            shadow-mapSize-height={1024}
+            shadow-radius={2.6}
             shadow-bias={-0.0003}
             shadow-normalBias={0.02}
-          />
-          {/* Elongated Architectural Cove Softboxes for Photorealistic Specular Streaks on Brass, Leather & Glass */}
-          <rectAreaLight
-            ref={rectLeftRef}
-            color={isCobaltVeil ? '#ffdcb4' : lightingProfile.wallColor}
-            intensity={1.05}
-            width={auditoriumLength * 0.58}
-            height={0.85}
-            position={[-auditoriumWidth * 0.44, auditoriumHeight * 0.78, 0]}
-            rotation={[Math.PI * 0.18, Math.PI / 2, 0]}
-          />
-          <rectAreaLight
-            ref={rectRightRef}
-            color={isCobaltVeil ? '#cbbcf6' : lightingProfile.wallColor}
-            intensity={1.05}
-            width={auditoriumLength * 0.58}
-            height={0.85}
-            position={[auditoriumWidth * 0.44, auditoriumHeight * 0.78, 0]}
-            rotation={[Math.PI * 0.18, -Math.PI / 2, 0]}
           />
         </>
       )}

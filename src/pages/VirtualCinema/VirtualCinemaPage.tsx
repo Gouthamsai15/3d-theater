@@ -6,6 +6,8 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUp,
+  ChevronDown,
+  ChevronUp,
   Compass,
   Eye,
   EyeOff,
@@ -57,6 +59,7 @@ import {
   TheaterWalkthroughTour,
   hasCompletedTheaterTour,
 } from '../../components/common/TheaterWalkthroughTour';
+import { AudioStemMeters } from '../../components/common/AudioStemMeters';
 
 export const VirtualCinemaPage: React.FC = () => {
   const {
@@ -160,6 +163,7 @@ export const VirtualCinemaPage: React.FC = () => {
   hudVisibleRef.current = hudVisible;
   const [controlsManuallyHidden, setControlsManuallyHidden] = useState(false);
   const [showMixerPopover, setShowMixerPopover] = useState(false);
+  const [showStemDetails, setShowStemDetails] = useState(false);
   const [show4dxPopover, setShow4dxPopover] = useState(false);
   const [showExitConfirm, setShowExitConfirm] = useState(false);
   const [isLeaving, setIsLeaving] = useState(false);
@@ -2075,6 +2079,82 @@ export const VirtualCinemaPage: React.FC = () => {
                   className="h-4 w-4 accent-[#D4AF37]"
                 />
               </label>
+              <div className="space-y-2.5 border-t border-white/10 pt-2.5">
+                <label className="flex items-center justify-between text-xs text-neutral-300 cursor-pointer">
+                  <span>Separate Dialogue &amp; Music</span>
+                  <input
+                    type="checkbox"
+                    checked={audioSettings.dialogueIsolation}
+                    disabled={!audioSettings.spatialSimulation}
+                    onChange={(e) => {
+                      cinemaAudioEngine.unlockFromGesture();
+                      updateAudioSettings({ dialogueIsolation: e.target.checked });
+                    }}
+                    className="h-4 w-4 accent-[#D4AF37] disabled:opacity-40"
+                  />
+                </label>
+                {audioSettings.dialogueIsolation && audioSettings.spatialSimulation && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setShowStemDetails((prev) => !prev)}
+                      className="flex w-full items-center justify-between rounded-md border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-[11px] font-medium text-neutral-300 transition hover:bg-white/[0.08] hover:text-white cursor-pointer"
+                    >
+                      <span>{showStemDetails ? 'Hide details' : 'Adjust details'}</span>
+                      {showStemDetails ? (
+                        <ChevronUp className="h-3.5 w-3.5 text-neutral-400" />
+                      ) : (
+                        <ChevronDown className="h-3.5 w-3.5 text-neutral-400" />
+                      )}
+                    </button>
+                    {showStemDetails && (
+                      <div className="space-y-2.5 pt-0.5">
+                        <AudioStemMeters active={showMixerPopover && showStemDetails && audioSettings.dialogueIsolation} />
+                        <div>
+                          <div className="mb-1 flex justify-between text-neutral-300">
+                            <span>Dialogue (Screen Back)</span>
+                            <span className="font-mono-tabular text-[#E5C158]">
+                              {Math.round((audioSettings.dialogueGain ?? 1) * 100)}%
+                            </span>
+                          </div>
+                          <input
+                            type="range"
+                            min={0}
+                            max={1.5}
+                            step={0.05}
+                            value={audioSettings.dialogueGain ?? 1}
+                            onChange={(e) => {
+                              cinemaAudioEngine.unlockFromGesture();
+                              updateAudioSettings({ dialogueGain: parseFloat(e.target.value) });
+                            }}
+                            className="w-full touch-none accent-[#D4AF37]"
+                          />
+                        </div>
+                        <div>
+                          <div className="mb-1 flex justify-between text-neutral-300">
+                            <span>Music &amp; SFX (Surround)</span>
+                            <span className="font-mono-tabular text-sky-300">
+                              {Math.round((audioSettings.musicGain ?? 1) * 100)}%
+                            </span>
+                          </div>
+                          <input
+                            type="range"
+                            min={0}
+                            max={1.5}
+                            step={0.05}
+                            value={audioSettings.musicGain ?? 1}
+                            onChange={(e) => {
+                              cinemaAudioEngine.unlockFromGesture();
+                              updateAudioSettings({ musicGain: parseFloat(e.target.value) });
+                            }}
+                            className="w-full touch-none accent-sky-400"
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
               {(selectedTheaterConfig.supportsIcePanels ||
                 selectedTheaterConfig.supportsScreenX) && (
                 <label className="flex items-center justify-between border-t border-white/10 pt-2.5 text-xs text-neutral-300 cursor-pointer">

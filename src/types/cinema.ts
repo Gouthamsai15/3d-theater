@@ -306,6 +306,9 @@ export interface AudioSettings {
   effectsVolume: number;
   muted: boolean;
   spatialSimulation: boolean;
+  dialogueIsolation: boolean;
+  dialogueGain: number;
+  musicGain: number;
 }
 
 export interface FourDxSettings {

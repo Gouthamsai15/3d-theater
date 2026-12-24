@@ -324,7 +324,7 @@ const BeachSpeakers: React.FC<CinemaSpeakersProps> = ({
       new THREE.MeshStandardMaterial({
         map: speakerGrilleMap,
         color: '#0e1118',
-        roughness: 0.86,
+        roughness: 0.88,
         metalness: 0.08,
       }),
       screenBounceUniforms,
@@ -348,18 +348,18 @@ const BeachSpeakers: React.FC<CinemaSpeakersProps> = ({
     const darkSteelMat = new THREE.MeshStandardMaterial({
       color: '#29303d',
       normalMap: brushedMetalTex.normalMap,
-      normalScale: new THREE.Vector2(0.28, 0.28),
+      normalScale: new THREE.Vector2(0.3, 0.3),
       roughnessMap: brushedMetalTex.roughnessMap,
-      roughness: 0.36,
-      metalness: 0.84,
+      roughness: 0.32,
+      metalness: 0.88,
     });
     const aluminumHardwareMat = new THREE.MeshStandardMaterial({
       color: '#7f8999',
       normalMap: brushedMetalTex.normalMap,
-      normalScale: new THREE.Vector2(0.22, 0.22),
+      normalScale: new THREE.Vector2(0.24, 0.24),
       roughnessMap: brushedMetalTex.roughnessMap,
-      roughness: 0.22,
-      metalness: 0.92,
+      roughness: 0.2,
+      metalness: 0.94,
     });
     const coneMat = new THREE.MeshStandardMaterial({
       color: '#1b2029',
@@ -693,6 +693,7 @@ const IndoorCinemaSpeakers: React.FC<CinemaSpeakersProps> = ({
 
   const indoorFftRef = useRef<Uint8Array<ArrayBuffer> | null>(null);
   const indoorSmoothedBassRef = useRef<Float32Array>(new Float32Array(3));
+  const subConeGroupRefs = useRef<(THREE.Group | null)[]>([]);
   const brandBadgeMap = useMemo(() => createSpeakerBrandBadgeTexture(config), [config]);
   const brushedMetalTex = useMemo(() => createBrushedMetalTextures(8), []);
 
@@ -905,8 +906,8 @@ const IndoorCinemaSpeakers: React.FC<CinemaSpeakersProps> = ({
       new THREE.MeshStandardMaterial({
         map: speakerGrilleMap,
         color: isBiophilicMoss ? '#191c20' : '#101217',
-        roughness: isBiophilicMoss ? 0.92 : 0.86,
-        metalness: isBiophilicMoss ? 0.02 : 0.08,
+        roughness: isBiophilicMoss ? 0.92 : 0.88,
+        metalness: isBiophilicMoss ? 0.02 : 0.06,
       }),
       screenBounceUniforms,
     );
@@ -914,15 +915,15 @@ const IndoorCinemaSpeakers: React.FC<CinemaSpeakersProps> = ({
     const coneMat = applyScreenBounceToMaterial(
       new THREE.MeshStandardMaterial({
         color: '#20242e',
-        roughness: 0.62,
-        metalness: 0.14,
+        roughness: 0.6,
+        metalness: 0.16,
       }),
       screenBounceUniforms,
     );
 
     const rubberMat = new THREE.MeshStandardMaterial({
       color: '#0c0d10',
-      roughness: 0.48,
+      roughness: 0.44,
       metalness: 0.05,
     });
 
@@ -938,18 +939,18 @@ const IndoorCinemaSpeakers: React.FC<CinemaSpeakersProps> = ({
                 ? '#a88743'
                 : '#4a5365',
         normalMap: isBiophilicMoss ? undefined : brushedMetalTex.normalMap,
-        normalScale: new THREE.Vector2(0.28, 0.28),
+        normalScale: new THREE.Vector2(0.3, 0.3),
         roughnessMap: isBiophilicMoss ? undefined : brushedMetalTex.roughnessMap,
         roughness: isBiophilicMoss
           ? 0.82
           : isModernMultiplex || isVolcanicCopper2d || isMandap2d || isParametricObsidian || isImaxLaser || isDolbyMediumLuxury
-            ? 0.44
-            : 0.24,
+            ? 0.4
+            : 0.22,
         metalness: isBiophilicMoss
           ? 0.08
           : isModernMultiplex || isVolcanicCopper2d || isMandap2d || isParametricObsidian || isImaxLaser || isDolbyMediumLuxury
-            ? 0.65
-            : 0.88,
+            ? 0.72
+            : 0.92,
       }),
       screenBounceUniforms,
     );
@@ -957,19 +958,19 @@ const IndoorCinemaSpeakers: React.FC<CinemaSpeakersProps> = ({
     const darkSteelMat = new THREE.MeshStandardMaterial({
       color: isBiophilicMoss ? '#1e2226' : '#252932',
       normalMap: isBiophilicMoss ? undefined : brushedMetalTex.normalMap,
-      normalScale: new THREE.Vector2(0.26, 0.26),
+      normalScale: new THREE.Vector2(0.28, 0.28),
       roughnessMap: isBiophilicMoss ? undefined : brushedMetalTex.roughnessMap,
-      roughness: isBiophilicMoss ? 0.8 : 0.34,
-      metalness: isBiophilicMoss ? 0.12 : 0.84,
+      roughness: isBiophilicMoss ? 0.8 : 0.3,
+      metalness: isBiophilicMoss ? 0.12 : 0.88,
     });
 
     const phasePlugMat = new THREE.MeshStandardMaterial({
       color: isBiophilicMoss ? '#4b5563' : isWarmBrass ? '#d4af37' : '#94a3b8',
       normalMap: brushedMetalTex.normalMap,
-      normalScale: new THREE.Vector2(0.2, 0.2),
+      normalScale: new THREE.Vector2(0.22, 0.22),
       roughnessMap: brushedMetalTex.roughnessMap,
-      roughness: 0.22,
-      metalness: 0.92,
+      roughness: 0.2,
+      metalness: 0.94,
     });
 
     const hornThroatMat = new THREE.MeshStandardMaterial({
@@ -1135,6 +1136,15 @@ const IndoorCinemaSpeakers: React.FC<CinemaSpeakersProps> = ({
         const barFill = THREE.MathUtils.clamp(activeBars - seg, 0, 1);
         mat.emissiveIntensity = barFill > 0.08 ? 0.35 + barFill * 2.1 : 0.08 + lightFactor * 0.12;
       }
+    }
+
+    // Physical subwoofer woofer cone excursion driven by real FFT bass pressure
+    const cones = subConeGroupRefs.current;
+    for (let c = 0; c < cones.length; c++) {
+      const grp = cones[c];
+      if (!grp) continue;
+      const towerIdx = Math.floor(c / 2) % 3;
+      grp.position.z = smoothed[towerIdx] * 0.032;
     }
   });
 
@@ -2369,18 +2379,24 @@ const IndoorCinemaSpeakers: React.FC<CinemaSpeakersProps> = ({
             <mesh geometry={geometries.subCabinetGeo} material={materials.cabinetMat} castShadow />
             <mesh position={[0, 0, 0.35]} geometry={geometries.subBaffleGeo} material={materials.baffleMat} />
 
-            {/* Dual 18" Subwoofer Cones */}
+            {/* Dual 18" Subwoofer Cones with real-time bass-driven physical excursion */}
             {[-0.31, 0.28].map((wy, wi) => (
               <group key={`sub-driver-${wi}`} position={[0, wy, 0.365]}>
                 <mesh geometry={geometries.subWooferRimGeo} material={materials.metalTrimMat} />
-                <mesh position={[0, 0, 0.004]} geometry={geometries.subWooferSurroundGeo} material={materials.rubberMat} />
-                <mesh position={[0, 0, -0.055]} geometry={geometries.subWooferConeGeo} material={materials.coneMat} />
-                <mesh
-                  position={[0, 0, -0.032]}
-                  rotation={[Math.PI / 2, 0, 0]}
-                  geometry={geometries.subDustCapGeo}
-                  material={materials.rubberMat}
-                />
+                <group
+                  ref={(el) => {
+                    subConeGroupRefs.current[i * 2 + wi] = el;
+                  }}
+                >
+                  <mesh position={[0, 0, 0.004]} geometry={geometries.subWooferSurroundGeo} material={materials.rubberMat} />
+                  <mesh position={[0, 0, -0.055]} geometry={geometries.subWooferConeGeo} material={materials.coneMat} />
+                  <mesh
+                    position={[0, 0, -0.032]}
+                    rotation={[Math.PI / 2, 0, 0]}
+                    geometry={geometries.subDustCapGeo}
+                    material={materials.rubberMat}
+                  />
+                </group>
               </group>
             ))}
 

@@ -76,6 +76,9 @@ const DEFAULT_AUDIO: AudioSettings = {
   ambienceVolume: 0,
   effectsVolume: 0,
   spatialSimulation: true,
+  dialogueIsolation: true,
+  dialogueGain: 1.0,
+  musicGain: 1.0,
   ...savedPrefs.audioSettings,
   muted: false,
 };
