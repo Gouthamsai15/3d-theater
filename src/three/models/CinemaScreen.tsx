@@ -901,13 +901,13 @@ export const CinemaScreen: React.FC<CinemaScreenProps> = ({
 
           vec3 viewDir = normalize(vViewPos);
           float fresnel = pow(abs(dot(normalize(vNormal), viewDir)), ${edgePow.toFixed(2)});
-          // Subtle soft volumetric projector beam streaming cleanly from booth lens (no harsh glare or dust noise)
-          float distFade = smoothstep(0.0, 0.08, vBeamT) * pow(1.0 - smoothstep(0.14, 0.54, vBeamT), 2.1);
+          // Clean, balanced volumetric projector beam streaming from booth lens toward the screen (no dust noise)
+          float distFade = smoothstep(0.0, 0.035, vBeamT) * pow(1.0 - smoothstep(0.18, 0.88, vBeamT), 1.45);
           float rayAngle = atan(vUv.y - 0.5, vUv.x - 0.5);
-          float rayStriation = 0.94 + 0.06 * sin(rayAngle * 10.0 + (vUv.x - 0.5) * 6.0);
-          float softHaze = 0.90 + 0.10 * beamNoise(vec2(vUv.x * 3.5 + uTime * 0.06, vBeamT * 3.0 - uTime * 0.08));
-          float alpha = fresnel * distFade * rayStriation * softHaze * uOpacity * (0.20 + min(lum * 0.65, 0.48));
-          gl_FragColor = vec4(beamCol * 0.85, alpha);
+          float rayStriation = 0.92 + 0.08 * sin(rayAngle * 10.0 + (vUv.x - 0.5) * 6.0);
+          float softHaze = 0.88 + 0.12 * beamNoise(vec2(vUv.x * 3.5 + uTime * 0.06, vBeamT * 3.0 - uTime * 0.08));
+          float alpha = fresnel * distFade * rayStriation * softHaze * uOpacity * (0.38 + min(lum * 1.15, 0.82));
+          gl_FragColor = vec4(beamCol * 1.15, alpha);
         }
       `,
       transparent: true,
@@ -917,14 +917,14 @@ export const CinemaScreen: React.FC<CinemaScreenProps> = ({
     });
 
   const outerBeamMaterial = useMemo(() => {
-    const mat = createBeamMaterial(1.55);
+    const mat = createBeamMaterial(1.35);
     outerBeamMatRef.current = mat;
     return mat;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gpuLightSampler]);
 
   const innerBeamMaterial = useMemo(() => {
-    const mat = createBeamMaterial(1.3);
+    const mat = createBeamMaterial(1.15);
     innerBeamMatRef.current = mat;
     return mat;
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1626,16 +1626,16 @@ export const CinemaScreen: React.FC<CinemaScreenProps> = ({
     frontWidthRef.current = effectiveScreenWidth;
     fitRatioRef.current = isVideo ? screenXFitRatio : 1;
 
-    // Subtle, cinema-accurate volumetric projector beam (reduced brightness so it never washes out the hall)
+    // Balanced, clearly visible volumetric projector beam (no dust particles, controlled brightness)
     const beamActive = showState === 'SHOW_PLAYING' && isVideo;
-    const dualScale = !isBeach && isDualLaser ? 0.62 : 1.0;
-    const outerTarget = beamActive ? (isPaused ? 0.022 : isMobile ? 0.038 : 0.068) * dualScale : 0.0;
-    const innerTarget = beamActive ? (isPaused ? 0.015 : isMobile ? 0.025 : 0.044) * dualScale : 0.0;
+    const dualScale = !isBeach && isDualLaser ? 0.72 : 1.0;
+    const outerTarget = beamActive ? (isPaused ? 0.075 : isMobile ? 0.135 : 0.195) * dualScale : 0.0;
+    const innerTarget = beamActive ? (isPaused ? 0.055 : isMobile ? 0.095 : 0.14) * dualScale : 0.0;
     const flareTarget = beamActive
-      ? (isPaused ? 0.08 : isMobile ? 0.12 : 0.22) * (!isBeach && isDualLaser ? 0.75 : 1.0)
+      ? (isPaused ? 0.22 : isMobile ? 0.34 : 0.48) * (!isBeach && isDualLaser ? 0.82 : 1.0)
       : isBeach
         ? 0.0
-        : 0.018;
+        : 0.055;
 
     if (outerBeamMatRef.current) {
       outerBeamMatRef.current.uniforms.uScreenLightTex.value = gpuLightSampler.rt.texture;
@@ -1668,33 +1668,33 @@ export const CinemaScreen: React.FC<CinemaScreenProps> = ({
       );
     }
 
-    // Update Beach volumetric projector frustum beams (softened brightness)
+    // Update Beach volumetric projector frustum beams
     if (isBeach) {
       const beachOuterTarget = beamActive
         ? isBioluminescentBeach
           ? isPaused
-            ? 0.014
+            ? 0.05
             : isMobile
-              ? 0.025
-              : 0.042
+              ? 0.085
+              : 0.13
           : isPaused
-            ? 0.018
+            ? 0.065
             : isMobile
-              ? 0.034
-              : 0.062
+              ? 0.115
+              : 0.175
         : 0.0;
       const beachInnerTarget = beamActive
         ? isBioluminescentBeach
           ? isPaused
-            ? 0.01
+            ? 0.035
             : isMobile
-              ? 0.018
-              : 0.028
+              ? 0.06
+              : 0.09
           : isPaused
-            ? 0.012
+            ? 0.045
             : isMobile
-              ? 0.024
-              : 0.042
+              ? 0.08
+              : 0.12
         : 0.0;
 
       if (beachOuterBeamMatRef.current) {
