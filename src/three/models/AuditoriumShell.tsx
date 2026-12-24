@@ -616,17 +616,22 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
   }, [auroraHexCeilingGeo]);
 
   const materials = useMemo(() => {
-    const carpetMat = applyScreenBounceToMaterial(
-      new THREE.MeshStandardMaterial({
-        map: textures.carpetMap,
-        normalMap: textures.carpetNormalMap,
-        normalScale: isReference400Imax ? new THREE.Vector2(0.16, 0.16) : new THREE.Vector2(0.92, 0.92),
-        roughnessMap: isReference400Imax ? undefined : textures.carpetRoughnessMap,
-        roughness: isReference400Imax ? 0.22 : 0.95,
-        metalness: isReference400Imax ? 0.18 : 0.02,
-      }),
-      screenBounceUniforms,
-    );
+    const carpetMat = isSovereign2d
+      ? new THREE.MeshLambertMaterial({
+          map: textures.carpetMap,
+          color: '#ffffff',
+        })
+      : applyScreenBounceToMaterial(
+          new THREE.MeshStandardMaterial({
+            map: textures.carpetMap,
+            normalMap: textures.carpetNormalMap,
+            normalScale: isReference400Imax ? new THREE.Vector2(0.16, 0.16) : new THREE.Vector2(0.92, 0.92),
+            roughnessMap: isReference400Imax ? undefined : textures.carpetRoughnessMap,
+            roughness: isReference400Imax ? 0.22 : 0.95,
+            metalness: isReference400Imax ? 0.18 : 0.02,
+          }),
+          screenBounceUniforms,
+        );
     const wallMat = applyScreenBounceToMaterial(
       new THREE.MeshStandardMaterial({
         map: textures.wallMap,
@@ -723,24 +728,27 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
         normalMap: isSovereign2d ? undefined : brushedMetalTex.normalMap,
         normalScale: new THREE.Vector2(0.28, 0.28),
         roughnessMap: isSovereign2d ? undefined : brushedMetalTex.roughnessMap,
-        roughness: isSovereign2d ? 0.96 : isReference400Imax ? 0.32 : 0.38,
+        roughness: isSovereign2d ? 1.0 : isReference400Imax ? 0.32 : 0.38,
         metalness: isSovereign2d ? 0.0 : isReference400Imax ? 0.84 : 0.74,
+        envMapIntensity: isSovereign2d ? 0 : 1,
       }),
       screenBounceUniforms,
     );
     const stageMat = applyScreenBounceToMaterial(
       new THREE.MeshStandardMaterial({
         color: isDolbyFloating ? '#030305' : '#090a0d',
-        roughness: isDolbyFloating || isSovereign2d ? 0.96 : 0.86,
+        roughness: isSovereign2d ? 1.0 : isDolbyFloating ? 0.96 : 0.86,
         metalness: isDolbyFloating || isSovereign2d ? 0.0 : 0.06,
+        envMapIntensity: isSovereign2d ? 0 : 1,
       }),
       screenBounceUniforms,
     );
     const darkStoneMat = applyScreenBounceToMaterial(
       new THREE.MeshStandardMaterial({
         color: '#15171c',
-        roughness: isSovereign2d ? 0.96 : 0.86,
+        roughness: isSovereign2d ? 1.0 : 0.86,
         metalness: isSovereign2d ? 0.0 : 0.06,
+        envMapIntensity: isSovereign2d ? 0 : 1,
       }),
       screenBounceUniforms,
     );
@@ -750,8 +758,9 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
         normalMap: isSovereign2d ? undefined : brushedMetalTex.normalMap,
         normalScale: new THREE.Vector2(0.34, 0.34),
         roughnessMap: isSovereign2d ? undefined : brushedMetalTex.roughnessMap,
-        roughness: isSovereign2d ? 0.94 : 0.36,
-        metalness: isSovereign2d ? 0.04 : 0.72,
+        roughness: isSovereign2d ? 1.0 : 0.36,
+        metalness: isSovereign2d ? 0.0 : 0.72,
+        envMapIntensity: isSovereign2d ? 0 : 1,
       }),
       screenBounceUniforms,
     );

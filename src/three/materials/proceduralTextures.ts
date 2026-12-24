@@ -609,10 +609,21 @@ export function createCarpetTexture(
       }
     }
   } else if (sideLightStyle === 'sovereign_wave_mandap') {
-    // Deep midnight-navy & obsidian woven carpet inlaid with muted champagne-gold diamond rosettes & subtle moss/burgundy weave
-    ctx.fillStyle = '#0e1017';
+    // Dead-matte deep midnight-obsidian wool carpet with subtle charcoal/burgundy/moss weave (zero metallic shine)
+    ctx.fillStyle = '#0d0f14';
     ctx.fillRect(0, 0, 512, 512);
-    ctx.strokeStyle = 'rgba(212, 175, 55, 0.22)';
+    for (let i = 0; i < 9000; i++) {
+      const px = (i * 89 + (i % 19) * 11) % 512;
+      const py = (i * 139 + (i % 17) * 17) % 512;
+      ctx.fillStyle =
+        i % 7 === 0
+          ? 'rgba(38, 42, 52, 0.22)'
+          : i % 2 === 0
+            ? 'rgba(18, 20, 26, 0.36)'
+            : 'rgba(6, 7, 10, 0.44)';
+      ctx.fillRect(px, py, 2, 2);
+    }
+    ctx.strokeStyle = 'rgba(92, 78, 56, 0.14)';
     ctx.lineWidth = 2;
     for (let y = 0; y < 512; y += 64) {
       for (let x = 0; x < 512; x += 64) {
@@ -624,7 +635,7 @@ export function createCarpetTexture(
         ctx.closePath();
         ctx.stroke();
 
-        ctx.fillStyle = (x + y) % 128 === 0 ? 'rgba(78, 18, 30, 0.38)' : 'rgba(52, 71, 54, 0.32)';
+        ctx.fillStyle = (x + y) % 128 === 0 ? 'rgba(54, 18, 26, 0.26)' : 'rgba(38, 52, 40, 0.22)';
         ctx.beginPath();
         ctx.arc(x + 32, y + 32, 7, 0, Math.PI * 2);
         ctx.fill();
