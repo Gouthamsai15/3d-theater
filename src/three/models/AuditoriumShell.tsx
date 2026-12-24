@@ -1254,12 +1254,12 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
         Math.max(0.12, s.b * 1.4 + 0.09),
       );
       materials.projectorCoreGlowMat.emissiveIntensity =
-        (0.72 + Math.min(2.2, s.luminance * 3.1)) * (lightFactor < 0.25 ? 1.25 : 0.85);
-      materials.projectorOpticGlassMat.emissiveIntensity = 0.42;
+        (0.56 + Math.min(1.85, s.luminance * 2.75)) * (lightFactor < 0.25 ? 1.18 : 0.78);
+      materials.projectorOpticGlassMat.emissiveIntensity = 0.30;
     } else {
       materials.projectorCoreGlowMat.emissive.set('#8ab4f8');
-      materials.projectorCoreGlowMat.emissiveIntensity = lightFactor < 0.25 ? 0.72 : 0.34;
-      materials.projectorOpticGlassMat.emissiveIntensity = 0.16;
+      materials.projectorCoreGlowMat.emissiveIntensity = lightFactor < 0.25 ? 0.58 : 0.28;
+      materials.projectorOpticGlassMat.emissiveIntensity = 0.12;
     }
     materials.projectorStatusPanelMat.emissiveIntensity = isPlaying ? 0.65 : 0.38;
 
