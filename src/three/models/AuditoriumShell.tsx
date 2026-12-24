@@ -695,79 +695,80 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
     );
     const trimMetalMat = applyScreenBounceToMaterial(
       new THREE.MeshStandardMaterial({
-        color: isReference400Imax
-          ? '#111419'
-          : isModernMultiplex
-            ? '#242832'
-            : isBiophilicMoss
-              ? '#231b16'
-              : environmentProfile.architectureStyle === 'private' ||
-                  sideLightStyle === 'brass_torchieres' ||
-                  sideLightStyle === 'art_deco_stepped_fins' ||
-                  sideLightStyle === 'art_deco_navy_sunburst' ||
-                  sideLightStyle === 'sovereign_wave_mandap'
-                ? '#b89446'
-                : '#323744',
-        normalMap: brushedMetalTex.normalMap,
+        color: isSovereign2d
+          ? '#5e4c2e'
+          : isReference400Imax
+            ? '#111419'
+            : isModernMultiplex
+              ? '#242832'
+              : isBiophilicMoss
+                ? '#231b16'
+                : environmentProfile.architectureStyle === 'private' ||
+                    sideLightStyle === 'brass_torchieres' ||
+                    sideLightStyle === 'art_deco_stepped_fins' ||
+                    sideLightStyle === 'art_deco_navy_sunburst'
+                  ? '#b89446'
+                  : '#323744',
+        normalMap: isSovereign2d ? undefined : brushedMetalTex.normalMap,
         normalScale: new THREE.Vector2(0.35, 0.35),
-        roughnessMap: brushedMetalTex.roughnessMap,
-        roughness: isReference400Imax ? 0.3 : isModernMultiplex || isBiophilicMoss ? 0.52 : 0.28,
-        metalness: isReference400Imax ? 0.88 : isModernMultiplex ? 0.65 : isBiophilicMoss ? 0.35 : 0.88,
+        roughnessMap: isSovereign2d ? undefined : brushedMetalTex.roughnessMap,
+        roughness: isSovereign2d ? 0.92 : isReference400Imax ? 0.3 : isModernMultiplex || isBiophilicMoss ? 0.52 : 0.28,
+        metalness: isSovereign2d ? 0.08 : isReference400Imax ? 0.88 : isModernMultiplex ? 0.65 : isBiophilicMoss ? 0.35 : 0.88,
       }),
       screenBounceUniforms,
     );
     const nosingMat = applyScreenBounceToMaterial(
       new THREE.MeshStandardMaterial({
-        color: isReference400Imax ? '#101318' : '#1b1d24',
-        normalMap: brushedMetalTex.normalMap,
+        color: isSovereign2d ? '#181a1f' : isReference400Imax ? '#101318' : '#1b1d24',
+        normalMap: isSovereign2d ? undefined : brushedMetalTex.normalMap,
         normalScale: new THREE.Vector2(0.28, 0.28),
-        roughnessMap: brushedMetalTex.roughnessMap,
-        roughness: isReference400Imax ? 0.32 : 0.38,
-        metalness: isReference400Imax ? 0.84 : 0.74,
+        roughnessMap: isSovereign2d ? undefined : brushedMetalTex.roughnessMap,
+        roughness: isSovereign2d ? 0.96 : isReference400Imax ? 0.32 : 0.38,
+        metalness: isSovereign2d ? 0.0 : isReference400Imax ? 0.84 : 0.74,
       }),
       screenBounceUniforms,
     );
     const stageMat = applyScreenBounceToMaterial(
       new THREE.MeshStandardMaterial({
         color: isDolbyFloating ? '#030305' : '#090a0d',
-        roughness: isDolbyFloating ? 0.96 : 0.86,
-        metalness: isDolbyFloating ? 0.0 : 0.06,
+        roughness: isDolbyFloating || isSovereign2d ? 0.96 : 0.86,
+        metalness: isDolbyFloating || isSovereign2d ? 0.0 : 0.06,
       }),
       screenBounceUniforms,
     );
     const darkStoneMat = applyScreenBounceToMaterial(
       new THREE.MeshStandardMaterial({
         color: '#15171c',
-        roughness: 0.86,
-        metalness: 0.06,
+        roughness: isSovereign2d ? 0.96 : 0.86,
+        metalness: isSovereign2d ? 0.0 : 0.06,
       }),
       screenBounceUniforms,
     );
     const darkBronzeTrimMat = applyScreenBounceToMaterial(
       new THREE.MeshStandardMaterial({
-        color: '#4e3826',
-        normalMap: brushedMetalTex.normalMap,
+        color: isSovereign2d ? '#3f2f21' : '#4e3826',
+        normalMap: isSovereign2d ? undefined : brushedMetalTex.normalMap,
         normalScale: new THREE.Vector2(0.34, 0.34),
-        roughnessMap: brushedMetalTex.roughnessMap,
-        roughness: 0.36,
-        metalness: 0.72,
+        roughnessMap: isSovereign2d ? undefined : brushedMetalTex.roughnessMap,
+        roughness: isSovereign2d ? 0.94 : 0.36,
+        metalness: isSovereign2d ? 0.04 : 0.72,
       }),
       screenBounceUniforms,
     );
     const speakerMat = applyScreenBounceToMaterial(
       new THREE.MeshStandardMaterial({
         map: textures.speakerGrilleMap,
-        color: '#181a20',
-        roughness: 0.75,
-        metalness: 0.18,
+        color: isSovereign2d ? '#14161a' : '#181a20',
+        roughness: isSovereign2d ? 0.96 : 0.75,
+        metalness: isSovereign2d ? 0.0 : 0.18,
       }),
       screenBounceUniforms,
     );
     const doorMat = applyScreenBounceToMaterial(
       new THREE.MeshStandardMaterial({
         color: '#14161d',
-        roughness: 0.45,
-        metalness: 0.45,
+        roughness: isSovereign2d ? 0.95 : 0.45,
+        metalness: isSovereign2d ? 0.0 : 0.45,
       }),
       screenBounceUniforms,
     );

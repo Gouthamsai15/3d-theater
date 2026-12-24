@@ -898,9 +898,9 @@ const IndoorCinemaSpeakers: React.FC<CinemaSpeakersProps> = ({
   const materials = useMemo(() => {
     const cabinetMat = applyScreenBounceToMaterial(
       new THREE.MeshStandardMaterial({
-        color: isBiophilicMoss ? '#23272b' : '#171920',
-        roughness: isBiophilicMoss ? 0.88 : 0.72,
-        metalness: isBiophilicMoss ? 0.03 : 0.12,
+        color: isSovereign2d ? '#121418' : isBiophilicMoss ? '#23272b' : '#171920',
+        roughness: isSovereign2d ? 0.96 : isBiophilicMoss ? 0.88 : 0.72,
+        metalness: isSovereign2d ? 0.0 : isBiophilicMoss ? 0.03 : 0.12,
       }),
       screenBounceUniforms,
     );
@@ -908,80 +908,86 @@ const IndoorCinemaSpeakers: React.FC<CinemaSpeakersProps> = ({
     const baffleMat = applyScreenBounceToMaterial(
       new THREE.MeshStandardMaterial({
         map: speakerGrilleMap,
-        color: isBiophilicMoss ? '#191c20' : '#101217',
-        roughness: isBiophilicMoss ? 0.92 : 0.88,
-        metalness: isBiophilicMoss ? 0.02 : 0.06,
+        color: isSovereign2d ? '#0e1014' : isBiophilicMoss ? '#191c20' : '#101217',
+        roughness: isSovereign2d ? 0.97 : isBiophilicMoss ? 0.92 : 0.88,
+        metalness: isSovereign2d ? 0.0 : isBiophilicMoss ? 0.02 : 0.06,
       }),
       screenBounceUniforms,
     );
 
     const coneMat = applyScreenBounceToMaterial(
       new THREE.MeshStandardMaterial({
-        color: '#20242e',
-        roughness: 0.6,
-        metalness: 0.16,
+        color: isSovereign2d ? '#181b21' : '#20242e',
+        roughness: isSovereign2d ? 0.94 : 0.6,
+        metalness: isSovereign2d ? 0.0 : 0.16,
       }),
       screenBounceUniforms,
     );
 
     const rubberMat = new THREE.MeshStandardMaterial({
       color: '#0c0d10',
-      roughness: 0.44,
-      metalness: 0.05,
+      roughness: isSovereign2d ? 0.9 : 0.44,
+      metalness: isSovereign2d ? 0.0 : 0.05,
     });
 
     const metalTrimMat = applyScreenBounceToMaterial(
       new THREE.MeshStandardMaterial({
-        color: isBiophilicMoss
-          ? '#272b30'
-          : isImaxLaser || isDolbyMediumLuxury || isParametricObsidian
-            ? '#181b22'
-            : isModernMultiplex || isVolcanicCopper2d || isMandap2d
-              ? '#1c1f26'
-              : isWarmBrass
-                ? '#a88743'
-                : '#4a5365',
-        normalMap: isBiophilicMoss ? undefined : brushedMetalTex.normalMap,
+        color: isSovereign2d
+          ? '#5e4c2e'
+          : isBiophilicMoss
+            ? '#272b30'
+            : isImaxLaser || isDolbyMediumLuxury || isParametricObsidian
+              ? '#181b22'
+              : isModernMultiplex || isVolcanicCopper2d || isMandap2d
+                ? '#1c1f26'
+                : isWarmBrass
+                  ? '#a88743'
+                  : '#4a5365',
+        normalMap: isBiophilicMoss || isSovereign2d ? undefined : brushedMetalTex.normalMap,
         normalScale: new THREE.Vector2(0.3, 0.3),
-        roughnessMap: isBiophilicMoss ? undefined : brushedMetalTex.roughnessMap,
-        roughness: isBiophilicMoss
-          ? 0.82
-          : isModernMultiplex || isVolcanicCopper2d || isMandap2d || isParametricObsidian || isImaxLaser || isDolbyMediumLuxury
-            ? 0.4
-            : 0.22,
-        metalness: isBiophilicMoss
+        roughnessMap: isBiophilicMoss || isSovereign2d ? undefined : brushedMetalTex.roughnessMap,
+        roughness: isSovereign2d
+          ? 0.91
+          : isBiophilicMoss
+            ? 0.82
+            : isModernMultiplex || isVolcanicCopper2d || isMandap2d || isParametricObsidian || isImaxLaser || isDolbyMediumLuxury
+              ? 0.4
+              : 0.22,
+        metalness: isSovereign2d
           ? 0.08
-          : isModernMultiplex || isVolcanicCopper2d || isMandap2d || isParametricObsidian || isImaxLaser || isDolbyMediumLuxury
-            ? 0.72
-            : 0.92,
+          : isBiophilicMoss
+            ? 0.08
+            : isModernMultiplex || isVolcanicCopper2d || isMandap2d || isParametricObsidian || isImaxLaser || isDolbyMediumLuxury
+              ? 0.72
+              : 0.92,
       }),
       screenBounceUniforms,
     );
 
     const darkSteelMat = new THREE.MeshStandardMaterial({
-      color: isBiophilicMoss ? '#1e2226' : '#252932',
-      normalMap: isBiophilicMoss ? undefined : brushedMetalTex.normalMap,
+      color: isSovereign2d ? '#181b21' : isBiophilicMoss ? '#1e2226' : '#252932',
+      normalMap: isBiophilicMoss || isSovereign2d ? undefined : brushedMetalTex.normalMap,
       normalScale: new THREE.Vector2(0.28, 0.28),
-      roughnessMap: isBiophilicMoss ? undefined : brushedMetalTex.roughnessMap,
-      roughness: isBiophilicMoss ? 0.8 : 0.3,
-      metalness: isBiophilicMoss ? 0.12 : 0.88,
+      roughnessMap: isBiophilicMoss || isSovereign2d ? undefined : brushedMetalTex.roughnessMap,
+      roughness: isSovereign2d ? 0.92 : isBiophilicMoss ? 0.8 : 0.3,
+      metalness: isSovereign2d ? 0.06 : isBiophilicMoss ? 0.12 : 0.88,
     });
 
     const phasePlugMat = new THREE.MeshStandardMaterial({
-      color: isBiophilicMoss ? '#4b5563' : isWarmBrass ? '#d4af37' : '#94a3b8',
-      normalMap: brushedMetalTex.normalMap,
+      color: isSovereign2d ? '#5a4a2f' : isBiophilicMoss ? '#4b5563' : isWarmBrass ? '#d4af37' : '#94a3b8',
+      normalMap: isSovereign2d ? undefined : brushedMetalTex.normalMap,
       normalScale: new THREE.Vector2(0.22, 0.22),
-      roughnessMap: brushedMetalTex.roughnessMap,
-      roughness: 0.2,
-      metalness: 0.94,
+      roughnessMap: isSovereign2d ? undefined : brushedMetalTex.roughnessMap,
+      roughness: isSovereign2d ? 0.9 : 0.2,
+      metalness: isSovereign2d ? 0.1 : 0.94,
     });
 
     const hornThroatMat = new THREE.MeshStandardMaterial({
-      color: '#181c24',
-      normalMap: isBiophilicMoss ? undefined : brushedMetalTex.normalMap,
+      color: isSovereign2d ? '#15181e' : '#181c24',
+      normalMap: isBiophilicMoss || isSovereign2d ? undefined : brushedMetalTex.normalMap,
       normalScale: new THREE.Vector2(0.22, 0.22),
-      roughness: isBiophilicMoss ? 0.68 : 0.28,
-      metalness: isBiophilicMoss ? 0.14 : 0.72,
+      roughness: isSovereign2d ? 0.92 : isBiophilicMoss ? 0.68 : 0.28,
+      metalness: isSovereign2d ? 0.04 : isBiophilicMoss ? 0.14 : 0.72,
     });
 
     const portVoidMat = new THREE.MeshBasicMaterial({
@@ -1030,9 +1036,9 @@ const IndoorCinemaSpeakers: React.FC<CinemaSpeakersProps> = ({
       map: brandBadgeMap,
       emissive: '#ffffff',
       emissiveMap: brandBadgeMap,
-      emissiveIntensity: 0.38,
-      roughness: 0.26,
-      metalness: 0.62,
+      emissiveIntensity: isSovereign2d ? 0.04 : 0.38,
+      roughness: isSovereign2d ? 0.92 : 0.26,
+      metalness: isSovereign2d ? 0.05 : 0.62,
     });
 
     const accentHex = getSpeakerBadgeSpec(config).accent;
@@ -1087,6 +1093,7 @@ const IndoorCinemaSpeakers: React.FC<CinemaSpeakersProps> = ({
     isMandap2d,
     isParametricObsidian,
     isBiophilicMoss,
+    isSovereign2d,
     isImaxLaser,
     isDolbyMediumLuxury,
     lightingProfile.accentColor,
@@ -2700,37 +2707,45 @@ const IndoorCinemaSpeakers: React.FC<CinemaSpeakersProps> = ({
                       </group>
                     </group>
                   ))}
-                  {/* Bottom Folded-Horn Bass Slot */}
+                  {/* Matte Acoustic Rear-Subwoofer Port & Badge (Zero Bright Glare) */}
                   <mesh position={[0, -1.12, 0.55]} scale={[1.65, 1.8, 1]} geometry={geometries.subSlotPortGeo} material={materials.portVoidMat} />
-                  {/* Embossed Brass Brand Badge */}
                   <group position={[0, 1.12, 0.575]} scale={1.2}>
                     <mesh geometry={geometries.brandBadgePlateGeo} material={materials.metalTrimMat} />
                     <mesh position={[0, 0, 0.008]} geometry={geometries.brandBadgeFaceGeo} material={materials.brandBadgeFaceMat} />
-                  </group>
-                  {/* 8-Segment FFT Bass Meter */}
-                  <group position={[0.48, -0.05, 0.575]} scale={1.15}>
-                    <mesh geometry={geometries.subLedHousingGeo} material={materials.darkSteelMat} />
-                    {LED_METER_COLORS.map((_, segIdx) => (
-                      <mesh
-                        key={`sov-sub-led-${si}-${segIdx}`}
-                        position={[0, -0.132 + segIdx * 0.037, 0.009]}
-                        geometry={geometries.subLedSegGeo}
-                        material={materials.subLedMats[si % 3][segIdx]}
-                      />
-                    ))}
                   </group>
                 </group>
               </group>
             ))}
 
-            {/* 4. Twelve Oversized Champagne-Brass-Trimmed Circular Coaxial Atmos Ceiling Pods */}
+            {/* 4. Eighteen Oversized Suspended Matte Acoustic Ceiling Speaker Pods (3 × 6 Grid Across New Baffle Ceiling) */}
             {layout.atmosPods.map((ap, ai) => (
-              <group key={`sov-atmos-pod-${ai}`} position={[ap.x, ap.y, ap.z]} scale={1.45}>
-                <mesh position={[0, -0.008, 0]} geometry={geometries.cobaltAtmosBezelGeo} material={materials.metalTrimMat} />
-                <mesh position={[0, -0.014, 0]} geometry={geometries.cobaltAtmosGrilleGeo} material={materials.baffleMat} />
-                <mesh position={[0, -0.022, 0]} geometry={geometries.cobaltAtmosDriverRimGeo} material={materials.metalTrimMat} />
-                <mesh position={[0, -0.018, 0]} geometry={geometries.cobaltAtmosDriverConeGeo} material={materials.coneMat} />
-                <mesh position={[0, -0.025, 0]} geometry={geometries.cobaltAtmosTweeterGeo} material={materials.phasePlugMat} />
+              <group key={`sov-ceil-spk-${ai}`} position={[ap.x, ap.y, ap.z]}>
+                {/* Matte Ceiling Mounting Plate & Heavy Twin Steel Drop Yokes */}
+                <mesh position={[0, 0.36, 0]} material={materials.darkSteelMat}>
+                  <boxGeometry args={[0.72, 0.08, 0.52]} />
+                </mesh>
+                {[-0.46, 0.46].map((ax, xi) => (
+                  <mesh key={`sov-cyoke-${xi}`} position={[ax, 0.16, 0]} material={materials.metalTrimMat}>
+                    <boxGeometry args={[0.075, 0.46, 0.12]} />
+                  </mesh>
+                ))}
+                {/* Large Downward-Angled Matte-Obsidian Dual-Driver Acoustic Ceiling Pod */}
+                <group position={[0, -0.06, 0]} rotation={[0.24, 0, ap.x === 0 ? 0 : ap.side * 0.22]} scale={1.48}>
+                  <mesh geometry={geometries.atmosCabinetGeo} material={materials.cabinetMat} castShadow />
+                  <mesh position={[0, -0.145, 0]} geometry={geometries.atmosBaffleGeo} material={materials.baffleMat} />
+                  {/* Sculpted Oversized Matte-Bronze Woofer Rim, Cone & Phase Bullet */}
+                  <mesh
+                    position={[0, -0.158, 0]}
+                    rotation={[Math.PI / 2, 0, 0]}
+                    geometry={geometries.atmosWooferRimGeo}
+                    material={materials.metalTrimMat}
+                  />
+                  <mesh position={[0, -0.118, 0]} geometry={geometries.atmosWooferConeGeo} material={materials.coneMat} />
+                  <mesh position={[0, -0.154, 0]} geometry={geometries.coaxSpiderGeo} material={materials.darkSteelMat} />
+                  <mesh position={[0, -0.154, 0]} rotation={[0, Math.PI / 2, 0]} geometry={geometries.coaxSpiderGeo} material={materials.darkSteelMat} />
+                  <mesh position={[0, -0.155, 0]} geometry={geometries.atmosTweeterPodGeo} material={materials.hornThroatMat} />
+                  <mesh position={[0, -0.184, 0]} geometry={geometries.atmosBulletGeo} material={materials.phasePlugMat} />
+                </group>
               </group>
             ))}
           </group>

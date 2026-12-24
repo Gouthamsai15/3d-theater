@@ -1,12 +1,10 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
-import { useFrame } from '@react-three/fiber';
 import { TheaterConfiguration } from '../../types/cinema';
 import {
   applyScreenBounceToMaterial,
   ScreenBounceUniforms,
 } from '../lighting/screenBounceShader';
-import { createBrushedMetalTextures } from '../materials/proceduralTextures';
 
 interface SovereignArchProps {
   config: TheaterConfiguration;
@@ -123,17 +121,17 @@ export function getSovereignSpeakerLayout(
     },
   ];
 
-  // 12 oversized brass-trimmed circular coaxial Atmos pods centered neatly inside the 3x4 coffered ceiling grid
+  // 18 bold matte overhead ceiling speaker pods arranged cleanly in a 3x6 grid across the new acoustic baffle ceiling
   const atmosPods: SovereignSpeakerLayout['atmosPods'] = [];
-  const xs = [-W * 0.28, 0, W * 0.28];
-  const zStart = frontZ + 7.4;
-  const zEnd = backZ - 4.4;
-  for (let zi = 0; zi < 4; zi++) {
-    const az = THREE.MathUtils.lerp(zStart, zEnd, zi / 3);
+  const xs = [-W * 0.27, 0, W * 0.27];
+  const zStart = frontZ + 7.2;
+  const zEnd = backZ - 3.6;
+  for (let zi = 0; zi < 6; zi++) {
+    const az = THREE.MathUtils.lerp(zStart, zEnd, zi / 5);
     xs.forEach((ax) => {
       atmosPods.push({
         x: ax,
-        y: H - 0.24,
+        y: H - 0.62,
         z: az,
         side: ax < 0 ? -1 : 1,
       });
@@ -161,21 +159,16 @@ function createJaliFiligreeTexture(): THREE.CanvasTexture {
   canvas.height = 512;
   const ctx = canvas.getContext('2d')!;
 
-  ctx.fillStyle = '#18100d';
+  ctx.fillStyle = '#140f0c';
   ctx.fillRect(0, 0, 512, 512);
 
-  const goldGrad = ctx.createLinearGradient(0, 0, 512, 512);
-  goldGrad.addColorStop(0, '#c8a24d');
-  goldGrad.addColorStop(0.5, '#f1d483');
-  goldGrad.addColorStop(1, '#9d762f');
-
-  ctx.strokeStyle = goldGrad;
+  // Muted dead-matte antiqued bronze-gold (zero bright metallic glare)
+  ctx.strokeStyle = '#7e6739';
   ctx.lineWidth = 5;
 
   const step = 64;
   for (let y = 0; y <= 512; y += step) {
     for (let x = 0; x <= 512; x += step) {
-      // Interlocking diamond & octagonal star lattice
       ctx.beginPath();
       ctx.moveTo(x, y - step * 0.5);
       ctx.lineTo(x + step * 0.5, y);
@@ -195,15 +188,14 @@ function createJaliFiligreeTexture(): THREE.CanvasTexture {
       ctx.lineTo(x - step * 0.36, y + step * 0.36);
       ctx.stroke();
 
-      ctx.fillStyle = '#3b2416';
+      ctx.fillStyle = '#2c1c12';
       ctx.beginPath();
       ctx.arc(x, y, step * 0.12, 0, Math.PI * 2);
       ctx.fill();
     }
   }
 
-  // Fine border highlight lines
-  ctx.strokeStyle = '#d4af37';
+  ctx.strokeStyle = '#6c5830';
   ctx.lineWidth = 8;
   ctx.strokeRect(4, 4, 504, 504);
 
@@ -405,48 +397,33 @@ function buildVerticalSWaveFinGeometry(
   return geo;
 }
 
-/** Octagonal Mughal/Deco coffered ceiling frame ring */
-function buildOctagonalCofferRingGeometry(
-  outerW: number,
-  outerD: number,
-  border: number,
-  height: number,
+/** Sculpted matte ceiling acoustic wave spine running longitudinally down the auditorium */
+function buildCeilingAcousticWaveGeometry(
+  length: number,
+  thickness: number,
+  baseDrop: number,
+  waveAmp: number,
 ): THREE.BufferGeometry {
-  const hw = outerW / 2;
-  const hd = outerD / 2;
-  const ch = Math.min(outerW, outerD) * 0.18;
+  const segs = 36;
+  const shape = new THREE.Shape();
+  shape.moveTo(-length / 2, 0);
+  shape.lineTo(length / 2, 0);
+  for (let i = segs; i >= 0; i--) {
+    const t = i / segs;
+    const z = (t - 0.5) * length;
+    const drop = baseDrop + Math.sin(t * Math.PI * 3) * waveAmp;
+    shape.lineTo(z, -Math.max(0.28, drop));
+  }
+  shape.closePath();
 
-  const makeOct = (w: number, d: number, c: number) => {
-    const p = new THREE.Path();
-    p.moveTo(-w + c, -d);
-    p.lineTo(w - c, -d);
-    p.lineTo(w, -d + c);
-    p.lineTo(w, d - c);
-    p.lineTo(w - c, d);
-    p.lineTo(-w + c, d);
-    p.lineTo(-w, d - c);
-    p.lineTo(-w, -d + c);
-    p.closePath();
-    return p;
-  };
-
-  const outer = new THREE.Shape(makeOct(hw, hd, ch).getPoints());
-  const inner = makeOct(
-    Math.max(0.5, hw - border),
-    Math.max(0.5, hd - border),
-    Math.max(0.2, ch * 0.72),
-  );
-  outer.holes.push(inner);
-
-  const geo = new THREE.ExtrudeGeometry(outer, {
-    depth: height,
-    bevelEnabled: true,
-    bevelThickness: 0.05,
-    bevelSize: 0.05,
-    bevelSegments: 2,
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth: thickness,
+    bevelEnabled: false,
+    steps: 1,
   });
-  geo.rotateX(Math.PI / 2);
-  geo.center();
+  geo.rotateY(Math.PI / 2);
+  geo.translate(-thickness * 0.5, 0, 0);
+  geo.computeVertexNormals();
   return geo;
 }
 
@@ -467,7 +444,6 @@ export const SovereignGrandWalls: React.FC<SovereignArchProps> = ({
 
   const jaliTex = useMemo(() => createJaliFiligreeTexture(), []);
   const stoneMossTex = useMemo(() => createFacetedStoneMossTexture(), []);
-  const brushedTex = useMemo(() => createBrushedMetalTextures(6), []);
 
   const geos = useMemo(() => {
     const spandrelGeo = buildMandapArchSpandrelGeometry(
@@ -503,108 +479,106 @@ export const SovereignGrandWalls: React.FC<SovereignArchProps> = ({
     return () => {
       jaliTex.dispose();
       stoneMossTex.dispose();
-      brushedTex.dispose();
       Object.values(geos).forEach((g) => g.dispose());
     };
-  }, [jaliTex, stoneMossTex, brushedTex, geos]);
+  }, [jaliTex, stoneMossTex, geos]);
 
   const mats = useMemo(() => {
+    // Fully matte, zero-glare architectural finishes so nothing shines during playback
     const navyBaseWallMat = applyScreenBounceToMaterial(
       new THREE.MeshStandardMaterial({
-        color: '#0d1626',
-        roughness: 0.88,
-        metalness: 0.08,
+        color: '#0c121d',
+        roughness: 0.96,
+        metalness: 0.0,
       }),
       screenBounceUniforms,
     );
     const obsidianWaveMat = applyScreenBounceToMaterial(
       new THREE.MeshStandardMaterial({
-        color: '#14171f',
-        roughness: 0.62,
-        metalness: 0.28,
+        color: '#13151a',
+        roughness: 0.94,
+        metalness: 0.02,
       }),
       screenBounceUniforms,
     );
     const slateWaveMat = applyScreenBounceToMaterial(
       new THREE.MeshStandardMaterial({
-        color: '#252b38',
-        roughness: 0.56,
-        metalness: 0.24,
+        color: '#1e222b',
+        roughness: 0.93,
+        metalness: 0.02,
       }),
       screenBounceUniforms,
     );
     const jaliMat = applyScreenBounceToMaterial(
       new THREE.MeshStandardMaterial({
         map: jaliTex,
-        color: '#d4b262',
-        roughness: 0.42,
-        metalness: 0.68,
+        color: '#8f7748',
+        roughness: 0.92,
+        metalness: 0.06,
       }),
       screenBounceUniforms,
     );
     const royalBurgundyMat = applyScreenBounceToMaterial(
       new THREE.MeshStandardMaterial({
-        color: '#4e121e',
-        roughness: 0.92,
-        metalness: 0.02,
+        color: '#3f121b',
+        roughness: 0.97,
+        metalness: 0.0,
       }),
       screenBounceUniforms,
     );
     const sageMossVelvetMat = applyScreenBounceToMaterial(
       new THREE.MeshStandardMaterial({
-        color: '#344736',
-        roughness: 0.94,
-        metalness: 0.02,
+        color: '#2d3b2e',
+        roughness: 0.98,
+        metalness: 0.0,
       }),
       screenBounceUniforms,
     );
     const stoneMossDadoMat = applyScreenBounceToMaterial(
       new THREE.MeshStandardMaterial({
         map: stoneMossTex,
-        roughness: 0.86,
-        metalness: 0.04,
+        color: '#a89f8f',
+        roughness: 0.97,
+        metalness: 0.0,
       }),
       screenBounceUniforms,
     );
     const darkWalnutMat = applyScreenBounceToMaterial(
       new THREE.MeshStandardMaterial({
-        color: '#312016',
-        roughness: 0.64,
-        metalness: 0.08,
+        color: '#251912',
+        roughness: 0.94,
+        metalness: 0.0,
       }),
       screenBounceUniforms,
     );
     const brushedGoldMat = applyScreenBounceToMaterial(
       new THREE.MeshStandardMaterial({
-        color: '#c9a350',
-        normalMap: brushedTex.normalMap,
-        normalScale: new THREE.Vector2(0.25, 0.25),
-        roughnessMap: brushedTex.roughnessMap,
-        roughness: 0.3,
-        metalness: 0.88,
+        color: '#6b5633',
+        roughness: 0.9,
+        metalness: 0.08,
       }),
       screenBounceUniforms,
     );
     const alabasterGlowMat = new THREE.MeshStandardMaterial({
-      color: '#f7ebd4',
-      emissive: '#ffbe6b',
-      emissiveIntensity: 0.28 + lightFactor * 1.15,
-      roughness: 0.35,
-      metalness: 0.04,
+      color: '#d8c9b0',
+      emissive: '#d6a462',
+      emissiveIntensity: 0.06 + lightFactor * 0.42,
+      roughness: 0.92,
+      metalness: 0.0,
     });
     const warmGoldHaloMat = new THREE.MeshStandardMaterial({
-      color: '#3b2810',
-      emissive: '#f5b942',
-      emissiveIntensity: 0.2 + lightFactor * 1.05,
-      toneMapped: false,
-      roughness: 0.25,
+      color: '#2c1f0e',
+      emissive: '#c48f3a',
+      emissiveIntensity: 0.05 + lightFactor * 0.46,
+      roughness: 0.9,
+      metalness: 0.0,
     });
     const violetCanyonMat = new THREE.MeshStandardMaterial({
-      color: '#2d184a',
-      emissive: '#a855f7',
-      emissiveIntensity: 0.16 + lightFactor * 0.95,
-      toneMapped: false,
-      roughness: 0.22,
+      color: '#201334',
+      emissive: '#7e4eb8',
+      emissiveIntensity: 0.04 + lightFactor * 0.42,
+      roughness: 0.9,
+      metalness: 0.0,
     });
 
     return {
@@ -621,7 +595,7 @@ export const SovereignGrandWalls: React.FC<SovereignArchProps> = ({
       warmGoldHaloMat,
       violetCanyonMat,
     };
-  }, [jaliTex, stoneMossTex, brushedTex, screenBounceUniforms, lightFactor]);
+  }, [jaliTex, stoneMossTex, screenBounceUniforms, lightFactor]);
 
   useEffect(() => {
     return () => {
@@ -629,11 +603,11 @@ export const SovereignGrandWalls: React.FC<SovereignArchProps> = ({
     };
   }, [mats]);
 
-  // Update dynamic emissive levels smoothly without rebuilding materials
+  // Keep emissives calm, warm, and completely glare-free
   useEffect(() => {
-    mats.alabasterGlowMat.emissiveIntensity = 0.22 + lightFactor * 1.15;
-    mats.warmGoldHaloMat.emissiveIntensity = 0.18 + lightFactor * 1.05;
-    mats.violetCanyonMat.emissiveIntensity = 0.14 + lightFactor * 0.95;
+    mats.alabasterGlowMat.emissiveIntensity = 0.06 + lightFactor * 0.42;
+    mats.warmGoldHaloMat.emissiveIntensity = 0.05 + lightFactor * 0.46;
+    mats.violetCanyonMat.emissiveIntensity = 0.04 + lightFactor * 0.42;
   }, [lightFactor, mats]);
 
   const bayIndices = Array.from({ length: bayCount }, (_, i) => i);
@@ -885,202 +859,176 @@ export const SovereignGrandCeiling: React.FC<SovereignArchProps> = ({
   screenBounceUniforms,
 }) => {
   const { auditoriumWidth: W, auditoriumLength: L, auditoriumHeight: H } = config;
-  const starPointsRef = useRef<THREE.Points>(null);
-  const starMatRef = useRef<THREE.PointsMaterial>(null);
+  const frontZ = -L / 2;
+  const backZ = L / 2;
 
-  const brushedTex = useMemo(() => createBrushedMetalTextures(6), []);
-
-  const cofferCols = 3;
-  const cofferRows = 4;
-  const cellW = (W - 2.4) / cofferCols;
-  const cellD = (L - 3.6) / cofferRows;
-
-  const cofferRingGeo = useMemo(
-    () => buildOctagonalCofferRingGeometry(cellW - 0.45, cellD - 0.45, 0.82, 0.46),
-    [cellW, cellD],
-  );
-  const goldTrimRingGeo = useMemo(
-    () => buildOctagonalCofferRingGeometry(cellW - 1.25, cellD - 1.25, 0.14, 0.14),
-    [cellW, cellD],
+  const waveSpineGeo = useMemo(
+    () => buildCeilingAcousticWaveGeometry(L - 1.6, 0.42, 0.62, 0.24),
+    [L],
   );
 
-  // Twinkling fiber-optic starlight canopy scattered across the dark coffer recesses
-  const starGeo = useMemo(() => {
-    const count = 420;
-    const positions = new Float32Array(count * 3);
-    for (let i = 0; i < count; i++) {
-      const s1 = Math.sin(i * 12.9898 + 1.1) * 43758.5453;
-      const s2 = Math.sin(i * 78.233 + 2.3) * 24634.6345;
-      positions[i * 3] = ((s1 - Math.floor(s1)) - 0.5) * (W - 3.6);
-      positions[i * 3 + 1] = H - 0.22;
-      positions[i * 3 + 2] = ((s2 - Math.floor(s2)) - 0.5) * (L - 4.8);
-    }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    return g;
-  }, [W, L, H]);
+  // Align 7 transverse matte acoustic cloud ribs cleanly between the 6 ceiling speaker rows
+  const ribCount = 7;
+  const zStart = frontZ + 7.2;
+  const zEnd = backZ - 3.6;
+  const rowStep = (zEnd - zStart) / 5;
+  const ribZs = useMemo(
+    () =>
+      Array.from({ length: ribCount }, (_, i) => zStart - rowStep * 0.5 + i * rowStep),
+    [zStart, rowStep],
+  );
 
   const mats = useMemo(() => {
-    const espressoCeilingMat = applyScreenBounceToMaterial(
+    // 100% dead-matte zero-shine acoustic ceiling materials
+    const acousticSlabMat = applyScreenBounceToMaterial(
       new THREE.MeshStandardMaterial({
-        color: '#120d0c',
-        roughness: 0.9,
-        metalness: 0.05,
+        color: '#0b0c0f',
+        roughness: 0.98,
+        metalness: 0.0,
       }),
       screenBounceUniforms,
     );
-    const beamMat = applyScreenBounceToMaterial(
+    const darkEspressoRibMat = applyScreenBounceToMaterial(
       new THREE.MeshStandardMaterial({
-        color: '#1d1512',
-        roughness: 0.78,
+        color: '#1b1411',
+        roughness: 0.95,
+        metalness: 0.0,
+      }),
+      screenBounceUniforms,
+    );
+    const slateCloudMat = applyScreenBounceToMaterial(
+      new THREE.MeshStandardMaterial({
+        color: '#181b22',
+        roughness: 0.94,
+        metalness: 0.02,
+      }),
+      screenBounceUniforms,
+    );
+    const matteWalnutSlatMat = applyScreenBounceToMaterial(
+      new THREE.MeshStandardMaterial({
+        color: '#2a1d15',
+        roughness: 0.94,
+        metalness: 0.0,
+      }),
+      screenBounceUniforms,
+    );
+    const matteBronzeTrimMat = applyScreenBounceToMaterial(
+      new THREE.MeshStandardMaterial({
+        color: '#5a4a30',
+        roughness: 0.92,
         metalness: 0.08,
       }),
       screenBounceUniforms,
     );
-    const goldBevelMat = applyScreenBounceToMaterial(
-      new THREE.MeshStandardMaterial({
-        color: '#d4af37',
-        normalMap: brushedTex.normalMap,
-        normalScale: new THREE.Vector2(0.24, 0.24),
-        roughnessMap: brushedTex.roughnessMap,
-        roughness: 0.28,
-        metalness: 0.9,
-      }),
-      screenBounceUniforms,
-    );
-    const amberCoveMat = new THREE.MeshStandardMaterial({
-      color: '#3f260c',
-      emissive: '#ffba52',
-      emissiveIntensity: 0.24 + lightFactor * 1.12,
-      toneMapped: false,
-      roughness: 0.2,
+    const softAmberWashMat = new THREE.MeshStandardMaterial({
+      color: '#261b0e',
+      emissive: '#b8863e',
+      emissiveIntensity: 0.04 + lightFactor * 0.36,
+      roughness: 0.92,
+      metalness: 0.0,
     });
-    const baffleMat = applyScreenBounceToMaterial(
-      new THREE.MeshStandardMaterial({
-        color: '#151820',
-        roughness: 0.7,
-        metalness: 0.16,
-      }),
-      screenBounceUniforms,
-    );
-    const pinspotMat = new THREE.MeshStandardMaterial({
-      color: '#20160c',
-      emissive: '#fff3d6',
-      emissiveIntensity: 0.18 + lightFactor * 1.35,
-      toneMapped: false,
-      roughness: 0.2,
+    const softPinspotMat = new THREE.MeshStandardMaterial({
+      color: '#211912',
+      emissive: '#d8be90',
+      emissiveIntensity: 0.04 + lightFactor * 0.42,
+      roughness: 0.92,
+      metalness: 0.0,
     });
 
     return {
-      espressoCeilingMat,
-      beamMat,
-      goldBevelMat,
-      amberCoveMat,
-      baffleMat,
-      pinspotMat,
+      acousticSlabMat,
+      darkEspressoRibMat,
+      slateCloudMat,
+      matteWalnutSlatMat,
+      matteBronzeTrimMat,
+      softAmberWashMat,
+      softPinspotMat,
     };
-  }, [brushedTex, screenBounceUniforms, lightFactor]);
+  }, [screenBounceUniforms, lightFactor]);
 
   useEffect(() => {
     return () => {
-      brushedTex.dispose();
-      cofferRingGeo.dispose();
-      goldTrimRingGeo.dispose();
-      starGeo.dispose();
+      waveSpineGeo.dispose();
       Object.values(mats).forEach((m) => m.dispose());
     };
-  }, [brushedTex, cofferRingGeo, goldTrimRingGeo, starGeo, mats]);
+  }, [waveSpineGeo, mats]);
 
   useEffect(() => {
-    mats.amberCoveMat.emissiveIntensity = 0.22 + lightFactor * 1.12;
-    mats.pinspotMat.emissiveIntensity = 0.14 + lightFactor * 1.35;
+    mats.softAmberWashMat.emissiveIntensity = 0.04 + lightFactor * 0.36;
+    mats.softPinspotMat.emissiveIntensity = 0.04 + lightFactor * 0.42;
   }, [lightFactor, mats]);
-
-  useFrame(({ clock }) => {
-    if (starMatRef.current) {
-      const twinkle = 0.72 + Math.sin(clock.getElapsedTime() * 1.35) * 0.18;
-      starMatRef.current.opacity = Math.max(0.28, (0.45 + (1 - lightFactor) * 0.45) * twinkle);
-    }
-  });
 
   return (
     <group>
-      {/* Main Recessed Matte-Espresso Acoustic Ceiling Plane */}
-      <mesh position={[0, H - 0.14, 0]} rotation={[Math.PI / 2, 0, 0]} material={mats.espressoCeilingMat}>
+      {/* Ultra-Matte Acoustic Absorptive Main Ceiling Deck */}
+      <mesh position={[0, H - 0.14, 0]} rotation={[Math.PI / 2, 0, 0]} material={mats.acousticSlabMat}>
         <planeGeometry args={[W - 0.4, L - 0.4]} />
       </mesh>
 
-      {/* Perimeter Warm 2700K Amber Crown Cove Wash */}
-      {[-1, 1].map((side) => (
-        <mesh key={`sov-cove-x-${side}`} position={[side * (W / 2 - 0.95), H - 0.24, 0]} material={mats.amberCoveMat}>
-          <boxGeometry args={[0.14, 0.08, L - 2.2]} />
-        </mesh>
-      ))}
-      {[-1, 1].map((end) => (
-        <mesh key={`sov-cove-z-${end}`} position={[0, H - 0.24, end * (L / 2 - 1.2)]} material={mats.amberCoveMat}>
-          <boxGeometry args={[W - 2.2, 0.08, 0.14]} />
-        </mesh>
-      ))}
-
-      {/* 3x4 Grand Octagonal Mughal-Deco Coffered Ceiling Grid */}
-      {Array.from({ length: cofferCols }, (_, ci) => {
-        const cx = (ci - (cofferCols - 1) / 2) * cellW;
-        return Array.from({ length: cofferRows }, (_, ri) => {
-          const cz = (ri - (cofferRows - 1) / 2) * cellD;
-          return (
-            <group key={`sov-coffer-${ci}-${ri}`} position={[cx, H - 0.36, cz]}>
-              <mesh geometry={cofferRingGeo} material={mats.beamMat} castShadow receiveShadow />
-              <mesh position={[0, -0.18, 0]} geometry={goldTrimRingGeo} material={mats.goldBevelMat} />
-              <mesh position={[0, 0.08, -(cellD * 0.5 - 0.72)]} material={mats.amberCoveMat}>
-                <boxGeometry args={[cellW - 2.8, 0.06, 0.08]} />
-              </mesh>
-              <mesh position={[0, 0.08, cellD * 0.5 - 0.72]} material={mats.amberCoveMat}>
-                <boxGeometry args={[cellW - 2.8, 0.06, 0.08]} />
-              </mesh>
-              {/* Recessed Warm Pin-Spot Downlights on Coffer Corners */}
-              {[
-                [-cellW * 0.36, -cellD * 0.36],
-                [cellW * 0.36, -cellD * 0.36],
-                [-cellW * 0.36, cellD * 0.36],
-                [cellW * 0.36, cellD * 0.36],
-              ].map(([dx, dz], di) => (
-                <mesh
-                  key={`coffer-pin-${di}`}
-                  position={[dx, -0.23, dz]}
-                  rotation={[Math.PI / 2, 0, 0]}
-                  material={mats.pinspotMat}
-                >
-                  <circleGeometry args={[0.072, 12]} />
-                </mesh>
-              ))}
-            </group>
-          );
-        });
-      })}
-
-      {/* Subtle Sweeping Obsidian Acoustic Ceiling Wave Ribs Flanking Center Aisle */}
-      {[-1, 1].map((side) => (
+      {/* Four Longitudinal Sculpted Matte Acoustic Wave Spines Dividing the Ceiling Speaker Bays */}
+      {[-W * 0.42, -W * 0.14, W * 0.14, W * 0.42].map((sx, si) => (
         <mesh
-          key={`sov-ceil-wave-${side}`}
-          position={[side * (W * 0.165), H - 0.42, 0]}
-          material={mats.baffleMat}
-        >
-          <boxGeometry args={[0.24, 0.22, L - 3.6]} />
-        </mesh>
+          key={`sov-wave-spine-${si}`}
+          position={[sx, H - 0.16, 0]}
+          geometry={waveSpineGeo}
+          material={si === 1 || si === 2 ? mats.matteWalnutSlatMat : mats.slateCloudMat}
+        />
       ))}
 
-      {/* Twinkling Fiber-Optic Starlight Canopy */}
-      <points ref={starPointsRef} geometry={starGeo}>
-        <pointsMaterial
-          ref={starMatRef}
-          color="#fff4d6"
-          size={0.14}
-          transparent
-          opacity={0.78}
-          sizeAttenuation
-          depthWrite={false}
-        />
-      </points>
+      {/* Seven Transverse Cantilevered Matte Acoustic Cloud Ribs + Soft Non-Glaring Downlights */}
+      {ribZs.map((rz, ri) => (
+        <group key={`sov-ceil-rib-${ri}`} position={[0, H - 0.42, rz]}>
+          {/* Deep Matte-Espresso Structural Cross-Beam */}
+          <mesh material={mats.darkEspressoRibMat}>
+            <boxGeometry args={[W - 0.9, 0.44, 0.85]} />
+          </mesh>
+          {/* Matte Dark-Walnut Lower Acoustic Diffuser Flank */}
+          <mesh position={[0, -0.24, 0]} material={mats.matteWalnutSlatMat}>
+            <boxGeometry args={[W - 1.6, 0.09, 0.56]} />
+          </mesh>
+          {/* Muted Matte-Bronze Shadow Reveal Strip (Zero Shine) */}
+          <mesh position={[0, -0.29, 0]} material={mats.matteBronzeTrimMat}>
+            <boxGeometry args={[W - 2.4, 0.025, 0.12]} />
+          </mesh>
+          {/* Soft Non-Glaring Recessed Pin-Spots */}
+          {[-W * 0.36, -W * 0.14, W * 0.14, W * 0.36].map((px, pi) => (
+            <mesh
+              key={`sov-rib-pin-${pi}`}
+              position={[px, -0.296, 0]}
+              rotation={[Math.PI / 2, 0, 0]}
+              material={mats.softPinspotMat}
+            >
+              <circleGeometry args={[0.068, 12]} />
+            </mesh>
+          ))}
+        </group>
+      ))}
+
+      {/* Recessed Matte Acoustic Slat Panels Spanning Across the Three Overhead Speaker Lanes */}
+      {[-W * 0.27, 0, W * 0.27].map((lx, li) => (
+        <group key={`sov-ceiling-lane-${li}`}>
+          <mesh position={[lx, H - 0.2, 0]} material={mats.slateCloudMat}>
+            <boxGeometry args={[W * 0.21, 0.08, L - 2.2]} />
+          </mesh>
+          {[-1, 1].map((edge) => (
+            <mesh
+              key={`sov-lane-rail-${edge}`}
+              position={[lx + edge * (W * 0.105), H - 0.27, 0]}
+              material={mats.matteBronzeTrimMat}
+            >
+              <boxGeometry args={[0.09, 0.07, L - 2.6]} />
+            </mesh>
+          ))}
+        </group>
+      ))}
+
+      {/* Calm, Non-Glaring Recessed Side Perimeter Amber Cove Strips */}
+      {[-1, 1].map((side) => (
+        <mesh key={`sov-matte-cove-${side}`} position={[side * (W / 2 - 0.92), H - 0.28, 0]} material={mats.softAmberWashMat}>
+          <boxGeometry args={[0.12, 0.06, L - 2.4]} />
+        </mesh>
+      ))}
     </group>
   );
 };
+
