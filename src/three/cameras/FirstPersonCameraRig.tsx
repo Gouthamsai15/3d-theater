@@ -330,6 +330,7 @@ export const FirstPersonCameraRig: React.FC<FirstPersonCameraRigProps> = ({
       : topTierY;
 
     const st = corridorStateRef.current;
+
     st.phase = 'scanning';
     onCorridorPhaseChangeRef.current?.('scanning');
 

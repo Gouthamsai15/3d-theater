@@ -5,6 +5,7 @@ import { StepProgressBar } from '../../components/common/StepProgressBar';
 import { SeatData } from '../../types/cinema';
 import { findBestSeatForTheater } from '../../config/seating/seatRecommendation';
 import { isFourSeatPodBreakAfter } from '../../config/seating/seatGenerator';
+import { getPortalLayoutMetrics } from '../../three/models/corridorThemes';
 
 export const SeatSelectionPage: React.FC = () => {
   const {
@@ -34,6 +35,48 @@ export const SeatSelectionPage: React.FC = () => {
     return findBestSeatForTheater(selectedTheaterConfig, theaterSeats);
   }, [selectedTheaterConfig, theaterSeats]);
 
+  const theaterSections = useMemo(() => {
+    if (!selectedTheaterConfig) return [];
+    const descRows = [...rowsGrouped].reverse();
+    const groups: {
+      id: string;
+      label: string;
+      rows: [number, { rowLabel: string; seats: SeatData[] }][];
+    }[] = [];
+
+    descRows.forEach((entry) => {
+      const [rowIdx] = entry;
+      const isPrem = selectedTheaterConfig.premiumRows.includes(rowIdx);
+      const last = groups[groups.length - 1];
+      if (last && last.id.startsWith(isPrem ? 'prem-' : 'std-')) {
+        last.rows.push(entry);
+      } else {
+        const prefix = isPrem ? 'prem' : 'std';
+        let label = isPrem ? 'PREMIUM ROWS' : 'CLASSIC ROWS';
+        if (selectedTheaterConfig.categoryId === 'private_luxury') {
+          label = isPrem ? 'ROYAL LOUNGER ROWS' : 'SALON ROWS';
+        } else if (selectedTheaterConfig.categoryId === 'beach') {
+          label = isPrem ? 'ELEVATED LOUNGER ROWS' : 'SHORELINE ROWS';
+        } else if (selectedTheaterConfig.premiumRows.length === 0) {
+          label = 'SEATING ROWS';
+        }
+        groups.push({
+          id: `${prefix}-${groups.length}`,
+          label,
+          rows: [entry],
+        });
+      }
+    });
+
+    // Disambiguate when premium rows sit in the middle (rear standard vs front standard)
+    const stdGroups = groups.filter((g) => g.id.startsWith('std-'));
+    if (stdGroups.length > 1) {
+      stdGroups[0].label = 'REAR CLASSIC ROWS';
+      stdGroups[stdGroups.length - 1].label = 'FRONT CLASSIC ROWS';
+    }
+    return groups;
+  }, [rowsGrouped, selectedTheaterConfig]);
+
   if (!selectedTheaterConfig) {
     return (
       <div className="flex min-h-[70vh] flex-col items-center justify-center bg-[#070709] p-6 text-center">
@@ -52,6 +95,16 @@ export const SeatSelectionPage: React.FC = () => {
   const config = selectedTheaterConfig;
   const bestSeatId = bestRecommendation?.seat.id ?? null;
 
+  const portalMetrics = getPortalLayoutMetrics(config);
+  const entranceHint =
+    config.categoryId === 'beach'
+      ? { align: 'justify-center', text: '↓ Pier Entry Walkway' }
+      : portalMetrics.portalX < -0.5
+        ? { align: 'justify-start', text: '↓ Rear Left Entrance' }
+        : portalMetrics.portalX > 0.5
+          ? { align: 'justify-end', text: '↓ Rear Right Entrance' }
+          : { align: 'justify-center', text: '↓ Rear Entrance' };
+
   const handleSeatClick = (seat: SeatData) => {
     if (seat.status === 'unavailable') return;
     if (selectedSeatId === seat.id) {
@@ -59,6 +112,59 @@ export const SeatSelectionPage: React.FC = () => {
     } else {
       selectSeat(seat.id);
     }
+  };
+
+  const renderSeatButton = (seat: SeatData, sizeClass: string) => {
+    const isSelected = selectedSeatId === seat.id;
+    const isBestSeat = bestSeatId === seat.id;
+    const isUnavailable = seat.status === 'unavailable';
+    const isAccessible = seat.status === 'accessible';
+    const isPremium = seat.status === 'premium';
+    let seatClasses =
+      'bg-emerald-600/85 border-emerald-400/80 text-white hover:bg-emerald-500';
+    if (isUnavailable) {
+      seatClasses =
+        'bg-[#4B5565] border-[#7D899E] text-[#E2E8F0] cursor-not-allowed';
+    } else if (isSelected) {
+      seatClasses = isBestSeat
+        ? 'bg-red-600 border-sky-200 text-white ring-2 ring-sky-300 scale-105'
+        : 'bg-red-600 border-red-300 text-white ring-2 ring-red-400/70 scale-105';
+    } else if (isBestSeat) {
+      seatClasses =
+        'bg-sky-500 border-sky-200 text-white ring-2 ring-sky-300/85 hover:bg-sky-400 scale-105';
+    } else if (isPremium) {
+      seatClasses =
+        'bg-[#D4AF37]/90 border-[#F5D97E] text-[#1C1606] hover:bg-[#E5C158]';
+    } else if (isAccessible) {
+      seatClasses =
+        'bg-teal-600/85 border-teal-300 text-white hover:bg-teal-500';
+    }
+
+    return (
+      <button
+        key={seat.id}
+        type="button"
+        disabled={isUnavailable}
+        onClick={() => handleSeatClick(seat)}
+        onMouseEnter={() => setHoveredSeat(seat)}
+        onMouseLeave={() => setHoveredSeat(null)}
+        aria-label={`Row ${seat.rowLabel} Seat ${seat.seatNumber} (${
+          isSelected ? 'Selected' : isBestSeat ? 'Best Seat' : seat.status
+        })`}
+        title={
+          isBestSeat
+            ? `Best Seat (${seat.id}) — Optimal View & Atmos Audio`
+            : `Row ${seat.rowLabel} · Seat ${seat.seatNumber}`
+        }
+        className={`relative flex ${sizeClass} items-center justify-center rounded-t-sm sm:rounded-t-md rounded-b-xs sm:rounded-b-sm border font-mono-tabular font-semibold transition-transform cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37] ${seatClasses}`}
+      >
+        {isAccessible ? (
+          <Accessibility className="h-2.5 w-2.5 sm:h-3.5 sm:w-3.5" />
+        ) : (
+          String(seat.seatNumber).padStart(2, '0')
+        )}
+      </button>
+    );
   };
 
   return (
@@ -119,137 +225,109 @@ export const SeatSelectionPage: React.FC = () => {
         <div className="mt-4 sm:mt-8 grid grid-cols-1 gap-4 sm:gap-8 lg:grid-cols-12 lg:items-start">
           {/* Interactive 2D Seating Map */}
           <div className="lg:col-span-8 rounded-lg sm:rounded-xl border border-white/[0.08] bg-[#0B0C10] p-2.5 sm:p-8 overflow-x-auto">
-            {/* Screen Direction Graphic */}
-            <div className="mx-auto mb-4 sm:mb-10 max-w-2xl text-center">
-              <div
-                className={`mx-auto h-2 sm:h-3 w-full rounded-t-full border-t-2 sm:border-t-4 border-[#D4AF37]/80 bg-gradient-to-b from-[#D4AF37]/25 to-transparent ${
-                  config.screenCurvature > 0.15 ? 'scale-y-125' : ''
-                }`}
-              />
-              <p className="mt-1 sm:mt-2 text-[10px] sm:text-xs font-medium tracking-[0.22em] text-neutral-400 uppercase">
-                Screen
-              </p>
-            </div>
+            {/* Seat Grid Rows — Unified Back-to-Front Multiplex Map for ALL Theaters (Screen at Bottom) */}
+            <div className="min-w-max mx-auto flex flex-col gap-5 sm:gap-7">
+                {/* Entrance Position Indicator Aligned to Real Auditorium Door */}
+                <div
+                  className={`flex items-center ${entranceHint.align} border-b border-dashed border-[#f4b860]/30 pb-2 px-1 text-[10px] sm:text-[11px] text-[#f4b860]/90`}
+                >
+                  <span className="font-semibold">{entranceHint.text}</span>
+                </div>
 
-            {/* Seat Grid Rows */}
-            <div className="min-w-max mx-auto flex flex-col items-center gap-1 sm:gap-2.5">
-              {rowsGrouped.map(([rowIdx, group]) => {
-                const isPremiumRow = config.premiumRows.includes(rowIdx);
-                const staggerClass =
-                  config.seatPattern === 'staggered'
-                    ? rowIdx % 2 === 1
-                      ? 'translate-x-1 sm:translate-x-2.5'
-                      : '-translate-x-0.5 sm:-translate-x-1.5'
-                    : '';
-                const mediumCompactSeat = config.seatsPerRow >= 14 && config.seatsPerRow < 20;
-                const compactSeat = config.seatsPerRow >= 20 && config.seatsPerRow < 27;
-                const ultraCompactSeat = config.seatsPerRow >= 27;
-                return (
-                  <div key={group.rowLabel} className={`flex items-center gap-1 sm:gap-3 ${staggerClass}`}>
-                    {/* Left Row Label */}
-                    <span className="font-mono-tabular w-3.5 sm:w-6 text-right text-[9px] sm:text-xs font-medium text-neutral-400">
-                      {group.rowLabel}
-                    </span>
+                {theaterSections.map((section) => {
+                  const mediumCompactSeat = config.seatsPerRow >= 14 && config.seatsPerRow < 20;
+                  const compactSeat = config.seatsPerRow >= 20 && config.seatsPerRow < 27;
+                  const ultraCompactSeat = config.seatsPerRow >= 27;
+                  const sizeClass = ultraCompactSeat
+                    ? 'h-[17px] w-[17px] sm:h-6 sm:w-6 text-[7px] sm:text-[9px]'
+                    : compactSeat
+                      ? 'h-[19px] w-[19px] sm:h-7 sm:w-7 text-[7.5px] sm:text-[9.5px]'
+                      : mediumCompactSeat
+                        ? 'h-[20px] w-[20px] sm:h-8 sm:w-8 text-[7.5px] sm:text-[10px]'
+                        : 'h-[22px] w-[22px] sm:h-8 sm:w-8 text-[8px] sm:text-[10px]';
 
-                    <div className="flex items-center gap-0.5 sm:gap-1">
-                      {group.seats.map((seat) => {
-                        const isSelected = selectedSeatId === seat.id;
-                        const isBestSeat = bestSeatId === seat.id;
-                        const isUnavailable = seat.status === 'unavailable';
-                        const isAccessible = seat.status === 'accessible';
-                        const isPremium = seat.status === 'premium';
-                        const hasAisleAfter = config.aisleAfterSeats.includes(seat.seatNumber);
-                        const hasPodGapAfter =
-                          !hasAisleAfter &&
-                          ((config.seatPattern === 'twin_pods' && seat.seatNumber % 2 === 0) ||
-                            (config.seatPattern === 'four_seat_pods' &&
-                              isFourSeatPodBreakAfter(seat.seatNumber, config))) &&
-                          seat.seatNumber < config.seatsPerRow;
+                  return (
+                    <div key={section.id} className="flex flex-col gap-2 sm:gap-2.5">
+                      <div className="flex items-center justify-between border-b border-white/[0.1] pb-1.5 px-1">
+                        <span className="text-[11px] sm:text-xs font-semibold tracking-[0.14em] text-[#F4F1EA]/90">
+                          {section.label}
+                        </span>
+                        <span className="font-mono-tabular text-[10px] sm:text-[11px] text-neutral-500">
+                          {section.rows.length === 1
+                            ? `Row ${section.rows[0][1].rowLabel}`
+                            : `Rows ${section.rows[section.rows.length - 1][1].rowLabel}–${section.rows[0][1].rowLabel}`}
+                        </span>
+                      </div>
 
-                        let seatClasses =
-                          'bg-emerald-600/85 border-emerald-400/80 text-white hover:bg-emerald-500';
-                        if (isUnavailable) {
-                          seatClasses =
-                            'bg-[#4B5565] border-[#7D899E] text-[#E2E8F0] cursor-not-allowed';
-                        } else if (isSelected) {
-                          seatClasses = isBestSeat
-                            ? 'bg-red-600 border-sky-200 text-white ring-2 ring-sky-300 scale-105'
-                            : 'bg-red-600 border-red-300 text-white ring-2 ring-red-400/70 scale-105';
-                        } else if (isBestSeat) {
-                          seatClasses =
-                            'bg-sky-500 border-sky-200 text-white ring-2 ring-sky-300/85 hover:bg-sky-400 scale-105';
-                        } else if (isPremium) {
-                          seatClasses =
-                            'bg-[#D4AF37]/90 border-[#F5D97E] text-[#1C1606] hover:bg-[#E5C158]';
-                        } else if (isAccessible) {
-                          seatClasses =
-                            'bg-teal-600/85 border-teal-300 text-white hover:bg-teal-500';
-                        }
-
-                        return (
-                          <React.Fragment key={seat.id}>
-                            <button
-                              type="button"
-                              disabled={isUnavailable}
-                              onClick={() => handleSeatClick(seat)}
-                              onMouseEnter={() => setHoveredSeat(seat)}
-                              onMouseLeave={() => setHoveredSeat(null)}
-                              aria-label={`Row ${seat.rowLabel} Seat ${seat.seatNumber} (${
-                                isSelected ? 'Selected' : isBestSeat ? 'Best Seat' : seat.status
-                              })`}
-                              title={
-                                isBestSeat
-                                  ? `Best Seat (${seat.id}) — Optimal View & Atmos Audio`
-                                  : `Row ${seat.rowLabel} · Seat ${seat.seatNumber}`
-                              }
-                              className={`relative flex ${
-                                ultraCompactSeat
-                                  ? 'h-[15px] w-[15px] sm:h-6 sm:w-6 text-[7px] sm:text-[9px]'
-                                  : compactSeat
-                                    ? 'h-4 w-4 sm:h-7 sm:w-7 text-[7.5px] sm:text-[10px]'
-                                    : mediumCompactSeat
-                                      ? 'h-[15px] w-[15px] sm:h-8 sm:w-8 text-[7.5px] sm:text-[10px]'
-                                      : 'h-5 w-5 sm:h-8 sm:w-8 text-[8.5px] sm:text-[10px]'
-                              } items-center justify-center rounded-t-sm sm:rounded-t-md rounded-b-xs sm:rounded-b-sm border font-mono-tabular font-semibold transition-transform cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37] ${seatClasses}`}
+                      <div className="flex flex-col items-center gap-1.5 sm:gap-2">
+                        {section.rows.map(([rowIdx, group]) => {
+                          const staggerClass =
+                            config.seatPattern === 'staggered'
+                              ? rowIdx % 2 === 1
+                                ? 'translate-x-1 sm:translate-x-2.5'
+                                : '-translate-x-0.5 sm:-translate-x-1.5'
+                              : '';
+                          return (
+                            <div
+                              key={group.rowLabel}
+                              className={`flex items-center gap-1.5 sm:gap-3 ${staggerClass}`}
                             >
-                              {isAccessible ? (
-                                <Accessibility className="h-2.5 w-2.5 sm:h-3.5 sm:w-3.5" />
-                              ) : isUnavailable ? (
-                                '×'
-                              ) : (
-                                seat.seatNumber
-                              )}
-                            </button>
+                              {/* Left Row Label */}
+                              <span className="font-mono-tabular w-4 sm:w-6 text-right text-[10px] sm:text-xs font-medium text-neutral-400">
+                                {group.rowLabel}
+                              </span>
 
-                            {hasPodGapAfter && <div className="w-1 sm:w-3.5" aria-hidden="true" />}
+                              <div className="flex items-center gap-1 sm:gap-1.5">
+                                {group.seats.map((seat) => {
+                                  const hasAisleAfter = config.aisleAfterSeats.includes(seat.seatNumber);
+                                  const hasPodGapAfter =
+                                    !hasAisleAfter &&
+                                    ((config.seatPattern === 'twin_pods' && seat.seatNumber % 2 === 0) ||
+                                      (config.seatPattern === 'four_seat_pods' &&
+                                        isFourSeatPodBreakAfter(seat.seatNumber, config))) &&
+                                    seat.seatNumber < config.seatsPerRow;
 
-                            {hasAisleAfter && (
-                              <div
-                                className="w-1.5 sm:w-6 flex items-center justify-center text-[8px] sm:text-[10px] text-neutral-600 select-none"
-                                aria-hidden="true"
-                              >
-                                ·
+                                  return (
+                                    <React.Fragment key={seat.id}>
+                                      {renderSeatButton(seat, sizeClass)}
+                                      {hasPodGapAfter && <div className="w-1.5 sm:w-3.5" aria-hidden="true" />}
+                                      {hasAisleAfter && (
+                                        <div
+                                          className="w-2.5 sm:w-7 flex items-center justify-center text-[8px] sm:text-[10px] text-[#f4b860]/50 select-none"
+                                          aria-hidden="true"
+                                        >
+                                          ·
+                                        </div>
+                                      )}
+                                    </React.Fragment>
+                                  );
+                                })}
                               </div>
-                            )}
-                          </React.Fragment>
-                        );
-                      })}
+
+                              {/* Right Row Label */}
+                              <span className="font-mono-tabular w-4 sm:w-6 text-left text-[10px] sm:text-xs font-medium text-neutral-400">
+                                {group.rowLabel}
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
                     </div>
+                  );
+                })}
 
-                    {/* Right Row Label */}
-                    <span className="font-mono-tabular w-3.5 sm:w-6 text-left text-[9px] sm:text-xs font-medium text-neutral-400">
-                      {group.rowLabel}
-                    </span>
-
-                    {isPremiumRow && (
-                      <span className="hidden xl:inline-block w-16 text-[10px] text-[#D4AF37]/80">
-                        Premium
-                      </span>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
+                {/* Bottom Screen Direction Graphic (Unified Across All Theaters) */}
+                <div className="mx-auto mt-3 sm:mt-5 max-w-lg w-full text-center">
+                  <div
+                    className={`mx-auto h-2.5 sm:h-3.5 w-full rounded-b-sm border border-[#7dd3fc]/35 bg-gradient-to-t from-[#38bdf8]/25 to-transparent ${
+                      config.screenCurvature > 0.15 ? 'scale-y-125' : ''
+                    }`}
+                  />
+                  <p className="mt-1.5 text-[11px] sm:text-xs font-medium text-neutral-400">
+                    All eyes this way please — Screen
+                  </p>
+                </div>
+              </div>
 
             {config.seatsPerRow >= 20 && (
               <p className="sm:hidden mt-2.5 text-center text-[10px] text-neutral-500">

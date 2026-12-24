@@ -3248,7 +3248,7 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
         <boxGeometry args={[0.4, H, L]} />
       </mesh>
 
-      {/* Mandap Heritage 2D, Obsidian Wave 550, Sylva Moss 250 & Aurelia Grand Sovereign: Deep Acoustic Shadow Cavity Behind Floating Wall-to-Wall Primary 2D Screen */}
+      {/* Mandap Heritage 2D, Obsidian Wave 550, Sylva Moss 250 & Aurelia Grand Sovereign: Deep Acoustic Shadow Cavity Behind Floating Screen */}
       {(isMandap2d || isParametricObsidian || isBiophilicMoss || isSovereign2d) && (
         <mesh
           position={[0, H * 0.5, screenPosition[2] - 0.22]}
@@ -3423,7 +3423,7 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
         })()}
 
       {/* Rear Wall Built Around Real Recessed Projection Room Window Opening */}
-      {/* Bottom rear wall carved around continuous 3D entrance corridor portal */}
+      {/* Bottom rear wall carved around corridor portal */}
       {leftBottomWallW > 0.04 && (
         <mesh
           position={[(-W / 2 + portalLeft) / 2, winBot / 2, backZ]}
