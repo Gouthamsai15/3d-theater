@@ -584,7 +584,7 @@ export const THEATER_CONFIGS: Record<TheaterId, TheaterConfiguration> = {
     category: 'Standard 2D · Grand Fusion Palace',
     tagline: '420-seat all-matte flagship hall uniting Mandap arches, Obsidian S-waves, fluted walnut & Sylva Moss with giant side monoliths and 18 overhead ceiling speaker pods.',
     description:
-      'Synthesizing the finest architectural DNA from Surya Mandap Royal Heritage, Obsidian Wave 550, Midnight Deco Starlight Hall, and Sylva Moss 250 into an ultra-matte, zero-glare 420-seat palace. A towering 30.6m × 13.8m floating gently curved matte-white screen spans virtually wall-to-wall with zero speakers beneath it. Every architectural surface—obsidian S-wave fins, scalloped burgundy-and-sage Mandap arches with muted bronze Jali filigree, fluted dark walnut pilasters, and faceted sand-limestone & preserved moss dado panels—uses glare-free matte finishes beneath a sculpted matte acoustic wave-baffle ceiling carrying 18 oversized suspended ceiling speaker pods. Audio breaks every convention with a massive curved 9-cabinet overhead J-array gantry, eight towering cantilevered side-wall horn monoliths, and twin rear-corner folded-horn subwoofers.',
+      'Synthesizing the finest architectural DNA from Surya Mandap Royal Heritage, Obsidian Wave 550, Midnight Deco Starlight Hall, and Sylva Moss 250 into an ultra-matte, zero-glare 420-seat palace. A towering 30.6m × 13.8m floating gently curved matte-white screen spans virtually wall-to-wall with zero speakers above or beneath it. Every architectural surface—obsidian S-wave fins, scalloped burgundy-and-sage Mandap arches with muted bronze Jali filigree, fluted dark walnut pilasters, and faceted sand-limestone & preserved moss dado panels—uses glare-free matte finishes beneath a sculpted matte acoustic wave-baffle ceiling studded with small warm recessed downlights and 18 oversized suspended ceiling speaker pods. Audio breaks every convention with eight towering cantilevered side-wall horn monoliths, 18 overhead ceiling pods, and twin rear-corner folded-horn subwoofers.',
     previewImage: sovereignGrandImg,
     auditoriumWidth: 32.0,
     auditoriumLength: 34.4,
@@ -643,13 +643,13 @@ export const THEATER_CONFIGS: Record<TheaterId, TheaterConfiguration> = {
     },
     screenSpecText: '30.6m × 13.8m (2.22:1) Wall-to-Wall Floating Gently Curved Giant Screen',
     seatingArrangementText: '14 Steeply Raked Stadium Rows · 30 Deep Navy & Matte Walnut Seats · 6-9-9-6 Triple Aisles (420 Seats)',
-    audioExperienceText: 'Overhead 9-Cabinet Curved J-Array Gantry, 18 Suspended Ceiling Acoustic Pods, 8 Giant Cantilevered Side Horn Monoliths & Rear Corner Folded-Horn Subs (Zero Below Screen)',
-    lightingStyleText: 'All-Matte Zero-Glare Architectural Finishes, Soft Concealed Perimeter Washes & Calm Recessed Pin-Spots',
+    audioExperienceText: '18 Suspended Ceiling Acoustic Pods, 8 Giant Cantilevered Side Horn Monoliths & Rear Corner Folded-Horn Subs (Zero Above or Below Screen)',
+    lightingStyleText: 'All-Matte Zero-Glare Architectural Finishes, Small Recessed Warm Ceiling Downlights & Soft Concealed Perimeter Washes',
     features: [
-      'Giant 30.6m × 13.8m floating gently curved matte-white screen with an unobstructed matte basalt recess and zero speakers underneath',
+      'Giant 30.6m × 13.8m floating gently curved matte-white screen completely unobstructed with zero speakers above or underneath',
       'Ultra-matte zero-shine interior fusing Mandap burgundy/sage arches, muted bronze Jali filigree, obsidian S-wave fins, fluted walnut pilasters & moss/limestone dado panels',
-      'Redesigned acoustic ceiling with sculpted matte wave spines, cantilevered walnut/espresso cross-ribs, and 18 oversized downward-angled suspended ceiling speaker pods',
-      'Colossal alternate sound layout: suspended curved 9-cabinet overhead J-array gantry, 8 giant cantilevered dual-15" side monoliths & twin rear-corner folded-horn subwoofers',
+      'Redesigned matte acoustic wave-baffle ceiling with cantilevered walnut/espresso cross-ribs, small warm recessed ceiling lights, and 18 oversized suspended ceiling speaker pods',
+      'Colossal alternate sound layout: 8 giant cantilevered dual-15" side monoliths, 18 downward-angled ceiling speaker pods & twin rear-corner folded-horn subwoofers',
     ],
   },
 

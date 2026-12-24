@@ -1107,7 +1107,6 @@ export const AisleAndTierSafetyRailings: React.FC<AisleAndTierSafetyRailingsProp
   const {
     auditoriumWidth: W,
     seatingRows,
-    rowSpacing,
     rowElevationStep,
     sideLightStyle,
     environmentProfile,
@@ -1135,13 +1134,6 @@ export const AisleAndTierSafetyRailings: React.FC<AisleAndTierSafetyRailingsProp
       : titaniumMat;
   const cableMat = isLuxuryOrBrassHall ? brassMat : titaniumMat;
 
-  // Sloped aisle stair handrails on all stadium halls (5+ rows and >= 0.34m rise per tier)
-  const showAisleHandrails =
-    environmentProfile.architectureStyle !== 'beach' &&
-    seatingRows >= 5 &&
-    rowElevationStep >= 0.34 &&
-    aisleXs.length > 0;
-
   // Tier-drop balcony safety railings on steep stadium tiers (>= 0.50m step) or 4DX arenas
   const showTierEdgeRailings =
     environmentProfile.architectureStyle !== 'beach' &&
@@ -1150,9 +1142,6 @@ export const AisleAndTierSafetyRailings: React.FC<AisleAndTierSafetyRailingsProp
 
   const useTemperedGlassBarrier =
     !isIndustrial4dx && (isThunder4dx || rowElevationStep >= 0.5 || isLuxuryOrBrassHall);
-
-  const railSlopeLen = Math.hypot(rowSpacing, rowElevationStep);
-  const railPitch = Math.atan2(rowElevationStep, rowSpacing);
 
   // Horizontal span segments across auditorium width cleanly split at every aisle
   const tierEdgeSpans = useMemo(() => {
@@ -1186,77 +1175,11 @@ export const AisleAndTierSafetyRailings: React.FC<AisleAndTierSafetyRailingsProp
     return spans;
   }, [showTierEdgeRailings, aisleXs, W, config.aisleAfterSeats.length]);
 
-  // Aisle stair rail X positions (situated cleanly on seat-side stair border without touching totems or seats)
-  const aisleRailXs = useMemo(() => {
-    if (!showAisleHandrails) return [] as number[];
-    if (config.aisleAfterSeats.length === 0) {
-      return aisleXs.map((ax) => ax + (ax < 0 ? 0.56 : -0.56));
-    }
-    if (aisleXs.length === 1) {
-      const ax = aisleXs[0];
-      return [ax - 0.62, ax + 0.62];
-    }
-    return aisleXs.map((ax) => ax + (ax === 0 ? 0.58 : Math.sign(ax) * 0.58));
-  }, [showAisleHandrails, aisleXs, config.aisleAfterSeats.length]);
-
-  if (!showAisleHandrails && !showTierEdgeRailings) return null;
+  if (!showTierEdgeRailings) return null;
 
   return (
     <group>
-      {/* 1. Continuous Sloped Brushed-Metal / Brass Aisle Stair Handrails + Tension Wires */}
-      {showAisleHandrails &&
-        aisleRailXs.map((railX, rIdx) => (
-          <group key={`aisle-handrail-line-${rIdx}`}>
-            {tiers.map((tier) => {
-              if (tier.row < 1) return null;
-              const isLast = tier.row === tiers.length - 1;
-              const postZ = tier.z - tier.depth * 0.5 + 0.14;
-              const showPost = tier.row === 1 || tier.row % 2 === 0 || isLast;
-              return (
-                <group key={`aisle-rail-seg-${rIdx}-${tier.row}`} position={[railX, tier.y, postZ]}>
-                  {showPost && (
-                    <group>
-                      {/* Bolted Floor Escutcheon Flange */}
-                      <mesh position={[0, 0.014, 0]} material={postMat}>
-                        <cylinderGeometry args={[0.048, 0.054, 0.028, 12]} />
-                      </mesh>
-                      {/* Vertical Turned Stanchion Post */}
-                      <mesh position={[0, 0.39, 0]} material={postMat}>
-                        <cylinderGeometry args={[0.02, 0.022, 0.76, 10]} />
-                      </mesh>
-                      {/* Decorative Stanchion Saddle Neck */}
-                      <mesh position={[0, 0.77, 0]} material={postMat}>
-                        <sphereGeometry args={[0.028, 10, 8]} />
-                      </mesh>
-                    </group>
-                  )}
-
-                  {/* Sloped Tubular Handrail + Dual Tension Safety Wires to Next Tier */}
-                  {!isLast && (
-                    <group
-                      position={[0, 0.78 + rowElevationStep * 0.5, rowSpacing * 0.5]}
-                      rotation={[-railPitch, 0, 0]}
-                    >
-                      {/* Top Tubular Grab Rail (Z-aligned in local rotated frame via Math.PI/2 X rotation) */}
-                      <mesh rotation={[Math.PI / 2, 0, 0]} material={postMat}>
-                        <cylinderGeometry args={[0.021, 0.021, railSlopeLen * 1.02, 10]} />
-                      </mesh>
-                      {/* Two Tensioned Architectural Safety Wires */}
-                      <mesh position={[0, -0.24, 0]} rotation={[Math.PI / 2, 0, 0]} material={cableMat}>
-                        <cylinderGeometry args={[0.0055, 0.0055, railSlopeLen * 1.02, 8]} />
-                      </mesh>
-                      <mesh position={[0, -0.46, 0]} rotation={[Math.PI / 2, 0, 0]} material={cableMat}>
-                        <cylinderGeometry args={[0.0055, 0.0055, railSlopeLen * 1.02, 8]} />
-                      </mesh>
-                    </group>
-                  )}
-                </group>
-              );
-            })}
-          </group>
-        ))}
-
-      {/* 2. Steep Stadium Tier-Edge & Upper-Tier Balcony Safety Barriers (Tempered Glass or Tension Wire) */}
+      {/* Steep Stadium Tier-Edge & Upper-Tier Balcony Safety Barriers (Tempered Glass or Tension Wire) */}
       {showTierEdgeRailings &&
         tiers.map((tier) => {
           if (tier.row < 1) return null;

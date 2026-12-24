@@ -2532,76 +2532,12 @@ const IndoorCinemaSpeakers: React.FC<CinemaSpeakersProps> = ({
           ))}
         </group>
       )}
-      {/* Aurelia Grand Sovereign: Giant Alternative Speaker System (Zero Speakers Below Screen!) */}
+      {/* Aurelia Grand Sovereign: Giant Alternative Speaker System (Zero Speakers Above or Below Screen!) */}
       {isSovereign2d && (() => {
         const layout = getSovereignSpeakerLayout(config, topTierY);
         return (
           <group>
-            {/* 1. Giant Curved 9-Cabinet Overhead Suspended Line-Array Gantry (Above Screen, Zero Below!) */}
-            <group>
-              {/* Curved Brushed-Brass Twin Truss Spine */}
-              {layout.overheadGantry.cabinets.map((cab, ci) => {
-                if (ci >= layout.overheadGantry.cabinets.length - 1) return null;
-                const next = layout.overheadGantry.cabinets[ci + 1];
-                const mx = (cab.x + next.x) * 0.5;
-                const my = (cab.y + next.y) * 0.5 + 0.58;
-                const mz = (cab.z + next.z) * 0.5;
-                const span = Math.hypot(next.x - cab.x, next.z - cab.z);
-                const ang = Math.atan2(next.z - cab.z, next.x - cab.x);
-                return (
-                  <group key={`sov-truss-seg-${ci}`} position={[mx, my, mz]} rotation={[0, -ang, 0]}>
-                    <mesh material={materials.metalTrimMat}>
-                      <boxGeometry args={[span + 0.16, 0.12, 0.42]} />
-                    </mesh>
-                    <mesh position={[0, -0.18, 0]} material={materials.darkSteelMat}>
-                      <boxGeometry args={[span + 0.14, 0.08, 0.34]} />
-                    </mesh>
-                  </group>
-                );
-              })}
-
-              {/* Vertical Brushed-Brass Suspension Rigging Rods to Ceiling */}
-              {[0, 2, 4, 6, 8].map((idx) => {
-                const cab = layout.overheadGantry.cabinets[idx];
-                if (!cab) return null;
-                const topY = H - 0.14;
-                const botY = cab.y + 0.58;
-                const rodH = Math.max(0.4, topY - botY);
-                return (
-                  <mesh key={`sov-rig-rod-${idx}`} position={[cab.x, botY + rodH * 0.5, cab.z]} material={materials.metalTrimMat}>
-                    <cylinderGeometry args={[0.045, 0.045, rodH, 10]} />
-                  </mesh>
-                );
-              })}
-
-              {/* 9 Oversized Dual-Driver Overhead Line-Array Megapods */}
-              {layout.overheadGantry.cabinets.map((cab, ci) => (
-                <group
-                  key={`sov-gantry-cab-${ci}`}
-                  position={[cab.x, cab.y, cab.z]}
-                  rotation={[cab.pitch, cab.yaw, 0]}
-                  scale={1.42}
-                >
-                  <mesh geometry={geometries.lineArrayCabinetGeo} material={materials.cabinetMat} castShadow />
-                  <mesh position={[0, 0, 0.27]} geometry={geometries.lineArrayBaffleGeo} material={materials.baffleMat} />
-                  {[-0.22, 0.22].map((mx, di) => (
-                    <group key={`sov-gm-${di}`} position={[mx, 0, 0.285]}>
-                      <mesh geometry={geometries.lineMidRimGeo} material={materials.metalTrimMat} />
-                      <mesh position={[0, 0, -0.022]} geometry={geometries.lineMidConeGeo} material={materials.coneMat} />
-                      <mesh position={[0, 0, -0.008]} geometry={geometries.phasePlugGeo} material={materials.phasePlugMat} />
-                    </group>
-                  ))}
-                  <mesh position={[0, 0, 0.285]} geometry={geometries.lineHornGeo} material={materials.metalTrimMat} />
-                  <mesh position={[0, 0, 0.29]} geometry={geometries.hornDividerGeo} material={materials.darkSteelMat} />
-                  {/* Side Brass Splay Rigging Links */}
-                  {[-0.39, 0.39].map((sx, si) => (
-                    <mesh key={`sov-gsplay-${si}`} position={[sx, 0, 0.06]} geometry={geometries.splayLinkGeo} material={materials.metalTrimMat} />
-                  ))}
-                </group>
-              ))}
-            </group>
-
-            {/* 2. Eight Giant Cantilevered Side-Wall Brass-Cradled Horn Monoliths (4 per side!) */}
+            {/* 1. Eight Giant Cantilevered Side-Wall Brass-Cradled Horn Monoliths (4 per side!) */}
             {layout.sideMonoliths.map((sp, i) => (
               <group
                 key={`sov-monolith-${i}`}

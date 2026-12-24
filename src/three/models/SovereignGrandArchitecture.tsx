@@ -878,6 +878,15 @@ export const SovereignGrandCeiling: React.FC<SovereignArchProps> = ({
     [zStart, rowStep],
   );
 
+  // Small recessed ceiling light Z positions aligned across the 6 speaker bays and front/rear margins
+  const bayLightZs = useMemo(
+    () =>
+      Array.from({ length: 6 }, (_, zi) =>
+        THREE.MathUtils.lerp(zStart, zEnd, zi / 5),
+      ),
+    [zStart, zEnd],
+  );
+
   const mats = useMemo(() => {
     // 100% dead-matte zero-shine acoustic ceiling materials
     const acousticSlabMat = applyScreenBounceToMaterial(
@@ -920,18 +929,23 @@ export const SovereignGrandCeiling: React.FC<SovereignArchProps> = ({
       }),
       screenBounceUniforms,
     );
+    const matteBezelMat = new THREE.MeshStandardMaterial({
+      color: '#111317',
+      roughness: 0.96,
+      metalness: 0.0,
+    });
     const softAmberWashMat = new THREE.MeshStandardMaterial({
       color: '#261b0e',
       emissive: '#b8863e',
-      emissiveIntensity: 0.04 + lightFactor * 0.36,
+      emissiveIntensity: 0.08 + lightFactor * 0.36,
       roughness: 0.92,
       metalness: 0.0,
     });
     const softPinspotMat = new THREE.MeshStandardMaterial({
-      color: '#211912',
-      emissive: '#d8be90',
-      emissiveIntensity: 0.04 + lightFactor * 0.42,
-      roughness: 0.92,
+      color: '#463726',
+      emissive: '#f2d3a0',
+      emissiveIntensity: 0.28 + lightFactor * 0.56,
+      roughness: 0.9,
       metalness: 0.0,
     });
 
@@ -941,6 +955,7 @@ export const SovereignGrandCeiling: React.FC<SovereignArchProps> = ({
       slateCloudMat,
       matteWalnutSlatMat,
       matteBronzeTrimMat,
+      matteBezelMat,
       softAmberWashMat,
       softPinspotMat,
     };
@@ -954,8 +969,8 @@ export const SovereignGrandCeiling: React.FC<SovereignArchProps> = ({
   }, [waveSpineGeo, mats]);
 
   useEffect(() => {
-    mats.softAmberWashMat.emissiveIntensity = 0.04 + lightFactor * 0.36;
-    mats.softPinspotMat.emissiveIntensity = 0.04 + lightFactor * 0.42;
+    mats.softAmberWashMat.emissiveIntensity = 0.08 + lightFactor * 0.36;
+    mats.softPinspotMat.emissiveIntensity = 0.28 + lightFactor * 0.56;
   }, [lightFactor, mats]);
 
   return (
@@ -975,7 +990,7 @@ export const SovereignGrandCeiling: React.FC<SovereignArchProps> = ({
         />
       ))}
 
-      {/* Seven Transverse Cantilevered Matte Acoustic Cloud Ribs + Soft Non-Glaring Downlights */}
+      {/* Seven Transverse Cantilevered Matte Acoustic Cloud Ribs + Small Recessed Ceiling Lights */}
       {ribZs.map((rz, ri) => (
         <group key={`sov-ceil-rib-${ri}`} position={[0, H - 0.42, rz]}>
           {/* Deep Matte-Espresso Structural Cross-Beam */}
@@ -990,16 +1005,16 @@ export const SovereignGrandCeiling: React.FC<SovereignArchProps> = ({
           <mesh position={[0, -0.29, 0]} material={mats.matteBronzeTrimMat}>
             <boxGeometry args={[W - 2.4, 0.025, 0.12]} />
           </mesh>
-          {/* Soft Non-Glaring Recessed Pin-Spots */}
-          {[-W * 0.36, -W * 0.14, W * 0.14, W * 0.36].map((px, pi) => (
-            <mesh
-              key={`sov-rib-pin-${pi}`}
-              position={[px, -0.296, 0]}
-              rotation={[Math.PI / 2, 0, 0]}
-              material={mats.softPinspotMat}
-            >
-              <circleGeometry args={[0.068, 12]} />
-            </mesh>
+          {/* Small Matte-Bezeled Warm Recessed Ceiling Downlights */}
+          {[-W * 0.39, -W * 0.27, -W * 0.14, 0, W * 0.14, W * 0.27, W * 0.39].map((px, pi) => (
+            <group key={`sov-rib-pin-${pi}`} position={[px, -0.296, 0]} rotation={[Math.PI / 2, 0, 0]}>
+              <mesh material={mats.matteBezelMat}>
+                <circleGeometry args={[0.14, 14]} />
+              </mesh>
+              <mesh position={[0, 0, 0.004]} material={mats.softPinspotMat}>
+                <circleGeometry args={[0.092, 14]} />
+              </mesh>
+            </group>
           ))}
         </group>
       ))}
@@ -1019,8 +1034,43 @@ export const SovereignGrandCeiling: React.FC<SovereignArchProps> = ({
               <boxGeometry args={[0.09, 0.07, L - 2.6]} />
             </mesh>
           ))}
+          {/* Small Warm Recessed Ceiling Accent Lights Flanking Each Ceiling Speaker Pod */}
+          {bayLightZs.map((bz, bi) =>
+            [-1, 1].map((side) => (
+              <group
+                key={`sov-lane-light-${li}-${bi}-${side}`}
+                position={[lx + side * (W * 0.082), H - 0.246, bz]}
+                rotation={[Math.PI / 2, 0, 0]}
+              >
+                <mesh material={mats.matteBezelMat}>
+                  <circleGeometry args={[0.105, 12]} />
+                </mesh>
+                <mesh position={[0, 0, 0.004]} material={mats.softPinspotMat}>
+                  <circleGeometry args={[0.068, 12]} />
+                </mesh>
+              </group>
+            )),
+          )}
         </group>
       ))}
+
+      {/* Small Recessed Outer Perimeter Ceiling Lights Along Side Soffits */}
+      {[-W * 0.455, W * 0.455].map((sx, si) =>
+        bayLightZs.map((bz, bi) => (
+          <group
+            key={`sov-side-ceil-light-${si}-${bi}`}
+            position={[sx, H - 0.148, bz]}
+            rotation={[Math.PI / 2, 0, 0]}
+          >
+            <mesh material={mats.matteBezelMat}>
+              <circleGeometry args={[0.11, 12]} />
+            </mesh>
+            <mesh position={[0, 0, 0.004]} material={mats.softPinspotMat}>
+              <circleGeometry args={[0.072, 12]} />
+            </mesh>
+          </group>
+        )),
+      )}
 
       {/* Calm, Non-Glaring Recessed Side Perimeter Amber Cove Strips */}
       {[-1, 1].map((side) => (
