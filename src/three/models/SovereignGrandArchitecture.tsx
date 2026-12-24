@@ -562,21 +562,21 @@ export const SovereignGrandWalls: React.FC<SovereignArchProps> = ({
     const alabasterGlowMat = new THREE.MeshStandardMaterial({
       color: '#d8c9b0',
       emissive: '#d6a462',
-      emissiveIntensity: 0.06 + lightFactor * 0.42,
+      emissiveIntensity: 0.42,
       roughness: 0.92,
       metalness: 0.0,
     });
     const warmGoldHaloMat = new THREE.MeshStandardMaterial({
       color: '#2c1f0e',
       emissive: '#c48f3a',
-      emissiveIntensity: 0.05 + lightFactor * 0.46,
+      emissiveIntensity: 0.46,
       roughness: 0.9,
       metalness: 0.0,
     });
     const violetCanyonMat = new THREE.MeshStandardMaterial({
       color: '#201334',
       emissive: '#7e4eb8',
-      emissiveIntensity: 0.04 + lightFactor * 0.42,
+      emissiveIntensity: 0.42,
       roughness: 0.9,
       metalness: 0.0,
     });
@@ -595,7 +595,7 @@ export const SovereignGrandWalls: React.FC<SovereignArchProps> = ({
       warmGoldHaloMat,
       violetCanyonMat,
     };
-  }, [jaliTex, stoneMossTex, screenBounceUniforms, lightFactor]);
+  }, [jaliTex, stoneMossTex, screenBounceUniforms]);
 
   useEffect(() => {
     return () => {
@@ -605,9 +605,9 @@ export const SovereignGrandWalls: React.FC<SovereignArchProps> = ({
 
   // Keep emissives calm, warm, and completely glare-free
   useEffect(() => {
-    mats.alabasterGlowMat.emissiveIntensity = 0.06 + lightFactor * 0.42;
-    mats.warmGoldHaloMat.emissiveIntensity = 0.05 + lightFactor * 0.46;
-    mats.violetCanyonMat.emissiveIntensity = 0.04 + lightFactor * 0.42;
+    mats.alabasterGlowMat.emissiveIntensity = lightFactor * 0.46;
+    mats.warmGoldHaloMat.emissiveIntensity = lightFactor * 0.5;
+    mats.violetCanyonMat.emissiveIntensity = lightFactor * 0.45;
   }, [lightFactor, mats]);
 
   const bayIndices = Array.from({ length: bayCount }, (_, i) => i);
@@ -935,18 +935,20 @@ export const SovereignGrandCeiling: React.FC<SovereignArchProps> = ({
       metalness: 0.0,
     });
     const softAmberWashMat = new THREE.MeshStandardMaterial({
-      color: '#261b0e',
-      emissive: '#b8863e',
-      emissiveIntensity: 0.08 + lightFactor * 0.36,
+      color: '#131210',
+      emissive: '#d89b44',
+      emissiveIntensity: 0,
       roughness: 0.92,
       metalness: 0.0,
+      toneMapped: false,
     });
     const softPinspotMat = new THREE.MeshStandardMaterial({
-      color: '#463726',
-      emissive: '#f2d3a0',
-      emissiveIntensity: 0.28 + lightFactor * 0.56,
+      color: '#14161a',
+      emissive: '#ffdca0',
+      emissiveIntensity: 0,
       roughness: 0.9,
       metalness: 0.0,
+      toneMapped: false,
     });
 
     return {
@@ -959,7 +961,7 @@ export const SovereignGrandCeiling: React.FC<SovereignArchProps> = ({
       softAmberWashMat,
       softPinspotMat,
     };
-  }, [screenBounceUniforms, lightFactor]);
+  }, [screenBounceUniforms]);
 
   useEffect(() => {
     return () => {
@@ -968,9 +970,14 @@ export const SovereignGrandCeiling: React.FC<SovereignArchProps> = ({
     };
   }, [waveSpineGeo, mats]);
 
+  // Ceiling lights turn clearly ON when paused/open (lightFactor -> 1) and completely OFF during playback (lightFactor -> 0)
   useEffect(() => {
-    mats.softAmberWashMat.emissiveIntensity = 0.08 + lightFactor * 0.36;
-    mats.softPinspotMat.emissiveIntensity = 0.28 + lightFactor * 0.56;
+    const f = THREE.MathUtils.clamp(lightFactor, 0, 1);
+    const onAmt = f < 0.015 ? 0 : f;
+    mats.softAmberWashMat.emissiveIntensity = onAmt * 1.1;
+    mats.softAmberWashMat.color.set('#131210').lerp(new THREE.Color('#c89448'), onAmt);
+    mats.softPinspotMat.emissiveIntensity = onAmt * 2.1;
+    mats.softPinspotMat.color.set('#14161a').lerp(new THREE.Color('#fff0cf'), onAmt);
   }, [lightFactor, mats]);
 
   return (
