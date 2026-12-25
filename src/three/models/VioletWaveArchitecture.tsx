@@ -91,24 +91,24 @@ function buildPleatedVioletWallGeo(
     v0: number,
     v1: number,
   ) => {
-    const verts = side === -1 ? [p0, p1, p2, p0, p2, p3] : [p0, p2, p1, p0, p3, p2];
+    const verts = side === -1 ? [p0, p2, p1, p0, p3, p2] : [p0, p1, p2, p0, p2, p3];
     const uvList: [number, number][] =
       side === -1
         ? [
             [u0, v0],
+            [u1, v1],
             [u1, v0],
-            [u1, v1],
             [u0, v0],
-            [u1, v1],
             [u0, v1],
+            [u1, v1],
           ]
         : [
             [u0, v0],
-            [u1, v1],
             [u1, v0],
-            [u0, v0],
-            [u0, v1],
             [u1, v1],
+            [u0, v0],
+            [u1, v1],
+            [u0, v1],
           ];
     for (let i = 0; i < 6; i++) {
       positions.push(verts[i][0], verts[i][1], verts[i][2]);
@@ -398,28 +398,47 @@ export const VioletWaveWalls: React.FC<VioletWaveArchProps> = ({
   const resolvedCarpetTex = carpetMap ?? localCarpetTex;
 
   const mats = useMemo(() => {
-    // Ultra-matte Lambert materials: zero specular shine, zero glossy IBL reflections
-    const plumWallMat = new THREE.MeshLambertMaterial({
-      color: '#7c2f74',
-    });
-    const dadoBlackMat = new THREE.MeshLambertMaterial({
-      color: '#171319',
-    });
+    // Matte acoustic side walls with live movie-screen color bounce (zero glossy IBL/floor shine)
+    const plumWallMat = applyScreenBounceToMaterial(
+      new THREE.MeshStandardMaterial({
+        color: '#7c2f74',
+        roughness: 0.78,
+        metalness: 0.0,
+        envMapIntensity: 0,
+      }),
+      screenBounceUniforms,
+    );
+    const dadoBlackMat = applyScreenBounceToMaterial(
+      new THREE.MeshStandardMaterial({
+        color: '#171319',
+        roughness: 0.88,
+        metalness: 0.0,
+        envMapIntensity: 0,
+      }),
+      screenBounceUniforms,
+    );
     const doorDarkMat = new THREE.MeshLambertMaterial({
       color: '#120f14',
     });
     const brushedBarMat = new THREE.MeshLambertMaterial({
       color: '#4e525c',
     });
-    const parapetMat = new THREE.MeshLambertMaterial({
-      color: '#19141b',
-    });
+    const parapetMat = applyScreenBounceToMaterial(
+      new THREE.MeshStandardMaterial({
+        color: '#19141b',
+        roughness: 0.9,
+        metalness: 0.0,
+        envMapIntensity: 0,
+      }),
+      screenBounceUniforms,
+    );
+    // Floor stays pure zero-shine matte Lambert
     const floorMat = new THREE.MeshLambertMaterial({
       color: resolvedCarpetTex ? '#e8e4ea' : '#7f7482',
       map: resolvedCarpetTex ?? undefined,
     });
     return { plumWallMat, dadoBlackMat, doorDarkMat, brushedBarMat, parapetMat, floorMat };
-  }, [resolvedCarpetTex]);
+  }, [resolvedCarpetTex, screenBounceUniforms]);
 
   useEffect(() => {
     return () => {

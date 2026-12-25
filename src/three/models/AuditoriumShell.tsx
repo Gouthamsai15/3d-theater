@@ -643,10 +643,16 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
           screenBounceUniforms,
         );
     const wallMat = isVioletWave
-      ? new THREE.MeshLambertMaterial({
-          map: textures.wallMap,
-          color: '#ffffff',
-        })
+      ? applyScreenBounceToMaterial(
+          new THREE.MeshStandardMaterial({
+            map: textures.wallMap,
+            color: '#ffffff',
+            roughness: 0.9,
+            metalness: 0.0,
+            envMapIntensity: 0,
+          }),
+          screenBounceUniforms,
+        )
       : applyScreenBounceToMaterial(
           new THREE.MeshStandardMaterial({
             map: textures.wallMap,
@@ -659,9 +665,15 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
           screenBounceUniforms,
         );
     const acousticPanelMat = isVioletWave
-      ? new THREE.MeshLambertMaterial({
-          color: environmentProfile.wallMaterialColor,
-        })
+      ? applyScreenBounceToMaterial(
+          new THREE.MeshStandardMaterial({
+            color: environmentProfile.wallMaterialColor,
+            roughness: 0.9,
+            metalness: 0.0,
+            envMapIntensity: 0,
+          }),
+          screenBounceUniforms,
+        )
       : applyScreenBounceToMaterial(
           new THREE.MeshStandardMaterial({
             color: environmentProfile.wallMaterialColor,
