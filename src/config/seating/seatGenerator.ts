@@ -94,7 +94,10 @@ function computeBaseRowXs(config: TheaterConfiguration): {
 }
 
 export function generateSeatsForTheater(config: TheaterConfiguration): SeatData[] {
-  if (config.theaterId === 'standard_2d_violet_wave') {
+  if (
+    config.theaterId === 'standard_2d_violet_wave' ||
+    config.theaterId === 'dolby_crimson_wave'
+  ) {
     return generateVioletWaveSeats(config);
   }
   const seats: SeatData[] = [];
@@ -209,7 +212,10 @@ export function generateSeatsForTheater(config: TheaterConfiguration): SeatData[
 }
 
 export function getAisleWorldXs(config: TheaterConfiguration): number[] {
-  if (config.theaterId === 'standard_2d_violet_wave') {
+  if (
+    config.theaterId === 'standard_2d_violet_wave' ||
+    config.theaterId === 'dolby_crimson_wave'
+  ) {
     return getVioletWaveAisleXs();
   }
   return computeBaseRowXs(config).aisleXs;

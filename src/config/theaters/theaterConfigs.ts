@@ -23,6 +23,7 @@ import obsidianWaveImg from '../../assets/images/obsidian_wave_550_cinema_179491
 import biophilicMossImg from '../../assets/images/biophilic_moss_250_cinema_1794917095857.jpg';
 import sovereignGrandImg from '../../assets/images/aurelia_grand_sovereign_2d_1798125960518.jpg';
 import violetWaveImg from '../../assets/images/violet_wave_342_2d_1798200659635.jpg';
+import crimsonWaveImg from '../../assets/images/crimson_wave_342_dolby_1798203672642.jpg';
 import dolbyEclipseScalesImg from '../../assets/images/dolby_eclipse_scales_250_1794920277921.jpg';
 import fourDxExoskeletonImg from '../../assets/images/fourdx_exoskeleton_550_1795011295256.jpg';
 import fourDxKinetic250Img from '../../assets/images/theater_4dx_kinetic_250_1795503286024.jpg';
@@ -65,7 +66,7 @@ export const THEATER_CATEGORIES: TheaterCategoryInfo[] = [
     name: 'Dolby Cinema',
     subtitle: 'Reference Acoustic Hall',
     description:
-      'Zero-glare acoustic chambers featuring straight reference rows, intimate twin-loveseat VIP pods, contemporary Atmos multiplexes, 250-seat & 650-seat 3D carbon-fiber scales halls, and a Telugu Kakatiya heritage temple-arch hall.',
+      'Zero-glare acoustic chambers featuring straight reference rows, intimate twin-loveseat VIP pods, contemporary Atmos multiplexes, 250-seat & 650-seat 3D carbon-fiber scales halls, a Telugu Kakatiya heritage temple-arch hall, and the 342-seat Crimson Wave dark-red pleated Dolby hall.',
   },
   {
     categoryId: 'ice',
@@ -2011,6 +2012,85 @@ export const THEATER_CONFIGS: Record<TheaterId, TheaterConfiguration> = {
       'Dark charcoal-stone Kakatiya temple pilasters and cusped Charminar arches with warm-amber halo backlighting over full-height bas-relief carvings',
       'Asymmetric Telugu heritage acoustic stone reliefs: Kalamkari vines, Kondapalli lattices, peacock feathers, Kakatiya shrines, mandalas & carved Telugu script',
       '350 oxblood-maroon leather recliners with warm gold armrest piping over warm-amber grid-lit terraced aisles and a longitudinal starlight cove ceiling',
+    ],
+  },
+
+  dolby_crimson_wave: {
+    theaterId: 'dolby_crimson_wave',
+    categoryId: 'dolby',
+    theaterName: 'Crimson Wave 342',
+    shortName: 'Crimson Wave',
+    ambienceName: 'Dark Crimson, Obsidian Matte & Ruby Rose',
+    ambienceSwatches: ['#6b101b', '#140d0f', '#ff4560'],
+    category: 'Dolby · Signature Dark-Red Acoustic Hall',
+    tagline: '342-seat dark-crimson pleated Dolby Cinema hall with ruby-rose zig-zag LED contour walls, glowing crimson stepped aisles, and front-right ENTRANCE corridor.',
+    description:
+      'Built on the exact 342-seat Violet Wave architecture in a dramatic dark-red Dolby Cinema palette: deep matte obsidian-burgundy dado walls rising beneath sculptural angular dark-crimson acoustic fins traced by a continuous ruby-rose zig-zag LED strip that switches off during playback. Plush dark oxblood-red stadium seats sweep across 15 raked rows (A–O) ending directly beneath the projection booth window, with dual crimson illuminated stepped aisles, a matte dark burgundy-charcoal front apron, a full-wall 23.2m × 9.9m (2.34:1) zero-glare screen, realistic matte pro two-way surround speakers, and the recessed front-right ENTRANCE doorway leading to a full under-balcony entrance corridor.',
+    previewImage: crimsonWaveImg,
+    auditoriumWidth: 24.4,
+    auditoriumLength: 28.6,
+    auditoriumHeight: 11.4,
+    screenWidth: 23.2,
+    screenHeight: 9.9,
+    screenCurvature: 0.03,
+    screenPosition: [0, 5.55, -13.35],
+    seatingRows: 15,
+    seatsPerRow: 24,
+    seatSpacing: 0.78,
+    rowSpacing: 1.24,
+    rowElevationStep: 0.31,
+    firstRowZ: -3.9,
+    seatEyeOffsetY: 1.22,
+    aisleAfterSeats: [12, 21],
+    aisleGapWidth: 1.5,
+    premiumRows: [6, 7, 8, 9, 10, 11, 12, 13, 14],
+    accessibleSeatIds: [],
+    unavailableSeatIds: [],
+    seatModel: 'multiplex_stadium',
+    seatPattern: 'straight',
+    seatWidthScale: 0.94,
+    sideLightStyle: 'violet_zigzag_waves',
+    ceilingLightStyle: 'violet_modular_grid_ceiling',
+    wallBayCount: 6,
+    lightingProfile: {
+      wallColor: '#ff4560',
+      accentColor: '#e11d48',
+      ceilingColor: '#ffe4b3',
+      stepLightColor: '#e11d48',
+      ambientOpenIntensity: 0.42,
+      mainOpenIntensity: 1.12,
+      wallOpenIntensity: 0.94,
+      stepOpenIntensity: 1.38,
+      screenGlowStrength: 1.88,
+    },
+    audioProfile: {
+      roomSizeLabel: '342-Seat Dolby Crimson Wave Auditorium',
+      reverbDecay: 1.05,
+      lowShelfGainDb: 3.4,
+      highShelfGainDb: 1.8,
+      ambienceLevel: 0.09,
+      spatialSpread: 0.94,
+    },
+    environmentProfile: {
+      carpetColor: '#3a2c30',
+      carpetAccentColor: '#261b1e',
+      wallMaterialColor: '#6b101b',
+      ceilingColor: '#1d1517',
+      seatPrimaryColor: '#6d1420',
+      seatTrimColor: '#140d0f',
+      curtainColor: '#0c0809',
+      seatMaterialType: 'fabric',
+      architectureStyle: 'dolby',
+    },
+    screenSpecText: '23.2m × 9.9m (2.34:1) Full-Wall Edge-to-Edge Matte Dolby Screen',
+    seatingArrangementText: '15 Raked Stadium Rows (A–O) · 342 Dark Oxblood-Red Seats · 12-9-3 Asymmetric Layout with Front-Right ENTRANCE Corridor',
+    audioExperienceText: '12 Matte-Black Pro Two-Way Wall-Mount Surround Speakers Aligned Above the Obsidian Dado Line',
+    lightingStyleText: 'Zero-Glare Matte Surfaces, Live Screen-Bounce Crimson Walls, Ruby-Rose Zig-Zag LED (Auto-Off During Playback) & Warm Recessed Grid Downlights',
+    features: [
+      'Full-wall 23.2m × 9.9m (2.34:1) matte cinema screen with clean ceiling clearance and zero top beam obstruction',
+      'Sculpted inward-facing dark-crimson pleated side walls with live screen-color bounce and continuous ruby-rose zig-zag LED (auto-off when show starts)',
+      'Exact 342-seat asymmetric map (rows A–O) ending directly beneath the projection booth window with zero dead gap behind Row O',
+      'Front-right recessed ENTRANCE doors leading to a full dark-red under-balcony entrance corridor with optical QR turnstile speed-gate',
     ],
   },
 

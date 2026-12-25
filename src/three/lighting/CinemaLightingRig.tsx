@@ -200,7 +200,9 @@ export const CinemaLightingRig: React.FC<CinemaLightingRigProps> = ({
         wallFillLeftRef.current.color.set('#ffd8a3');
       } else if (isVioletWave) {
         wallFillLeftRef.current.intensity = f * 0.72;
-        wallFillLeftRef.current.color.set('#f5d0fe');
+        wallFillLeftRef.current.color.set(
+          config.theaterId === 'dolby_crimson_wave' ? '#fecdd3' : '#f5d0fe',
+        );
       } else if (isKinetic4dx) {
         wallFillLeftRef.current.intensity = f * 0.72 * fxScale;
         wallFillLeftRef.current.color.set(kineticWallColor).lerp(NEUTRAL_WALL_FILL_TINT, 0.35);
@@ -232,7 +234,9 @@ export const CinemaLightingRig: React.FC<CinemaLightingRigProps> = ({
         wallFillRightRef.current.color.set('#e5d2f2');
       } else if (isVioletWave) {
         wallFillRightRef.current.intensity = f * 0.68;
-        wallFillRightRef.current.color.set('#e9d5ff');
+        wallFillRightRef.current.color.set(
+          config.theaterId === 'dolby_crimson_wave' ? '#fda4af' : '#e9d5ff',
+        );
       } else if (isKinetic4dx) {
         wallFillRightRef.current.intensity = f * 0.7 * fxScale;
         wallFillRightRef.current.color.set(kineticWallColor).lerp(NEUTRAL_WALL_FILL_TINT, 0.35);

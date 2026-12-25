@@ -332,22 +332,22 @@ function createModularCeilingGridTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-function createEntranceSignTexture(): THREE.CanvasTexture {
+function createEntranceSignTexture(isCrimson = false): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = 128;
   const ctx = canvas.getContext('2d');
   if (ctx) {
-    ctx.fillStyle = '#0d0905';
+    ctx.fillStyle = isCrimson ? '#120709' : '#0d0905';
     ctx.fillRect(0, 0, 512, 128);
-    ctx.strokeStyle = '#f5b041';
+    ctx.strokeStyle = isCrimson ? '#f43f5e' : '#f5b041';
     ctx.lineWidth = 8;
     ctx.strokeRect(8, 8, 496, 112);
-    ctx.strokeStyle = 'rgba(245, 176, 65, 0.35)';
+    ctx.strokeStyle = isCrimson ? 'rgba(244, 63, 94, 0.35)' : 'rgba(245, 176, 65, 0.35)';
     ctx.lineWidth = 2;
     ctx.strokeRect(18, 18, 476, 92);
-    ctx.fillStyle = '#ffdf9a';
-    ctx.shadowColor = '#f59e0b';
+    ctx.fillStyle = isCrimson ? '#ffe4e6' : '#ffdf9a';
+    ctx.shadowColor = isCrimson ? '#e11d48' : '#f59e0b';
     ctx.shadowBlur = 16;
     ctx.font = 'bold 62px Arial, sans-serif';
     ctx.textAlign = 'center';
@@ -386,7 +386,8 @@ export const VioletWaveWalls: React.FC<VioletWaveArchProps> = ({
     return { leftPleated, rightPleated, leftLed, rightLed, leftDado, rightDado, parapet };
   }, [wallInnerX, H, backZ]);
 
-  const entranceSignTex = useMemo(() => createEntranceSignTexture(), []);
+  const isCrimson = config.theaterId === 'dolby_crimson_wave';
+  const entranceSignTex = useMemo(() => createEntranceSignTexture(isCrimson), [isCrimson]);
   const localCarpetTex = useMemo(() => {
     if (carpetMap) return null;
     const t = createCarpetTexture(config.environmentProfile, 'violet_zigzag_waves');
@@ -401,7 +402,7 @@ export const VioletWaveWalls: React.FC<VioletWaveArchProps> = ({
     // Matte acoustic side walls with live movie-screen color bounce (zero glossy IBL/floor shine)
     const plumWallMat = applyScreenBounceToMaterial(
       new THREE.MeshStandardMaterial({
-        color: '#7c2f74',
+        color: isCrimson ? '#6b101b' : '#7c2f74',
         roughness: 0.78,
         metalness: 0.0,
         envMapIntensity: 0,
@@ -410,7 +411,7 @@ export const VioletWaveWalls: React.FC<VioletWaveArchProps> = ({
     );
     const dadoBlackMat = applyScreenBounceToMaterial(
       new THREE.MeshStandardMaterial({
-        color: '#171319',
+        color: isCrimson ? '#140d0f' : '#171319',
         roughness: 0.88,
         metalness: 0.0,
         envMapIntensity: 0,
@@ -418,14 +419,14 @@ export const VioletWaveWalls: React.FC<VioletWaveArchProps> = ({
       screenBounceUniforms,
     );
     const doorDarkMat = new THREE.MeshLambertMaterial({
-      color: '#120f14',
+      color: isCrimson ? '#0f0a0b' : '#120f14',
     });
     const brushedBarMat = new THREE.MeshLambertMaterial({
-      color: '#4e525c',
+      color: isCrimson ? '#594246' : '#4e525c',
     });
     const parapetMat = applyScreenBounceToMaterial(
       new THREE.MeshStandardMaterial({
-        color: '#19141b',
+        color: isCrimson ? '#160e10' : '#19141b',
         roughness: 0.9,
         metalness: 0.0,
         envMapIntensity: 0,
@@ -434,11 +435,15 @@ export const VioletWaveWalls: React.FC<VioletWaveArchProps> = ({
     );
     // Floor stays pure zero-shine matte Lambert
     const floorMat = new THREE.MeshLambertMaterial({
-      color: resolvedCarpetTex ? '#e8e4ea' : '#7f7482',
+      color: isCrimson
+        ? '#52363b'
+        : resolvedCarpetTex
+          ? '#e8e4ea'
+          : '#7f7482',
       map: resolvedCarpetTex ?? undefined,
     });
     return { plumWallMat, dadoBlackMat, doorDarkMat, brushedBarMat, parapetMat, floorMat };
-  }, [resolvedCarpetTex, screenBounceUniforms]);
+  }, [isCrimson, resolvedCarpetTex, screenBounceUniforms]);
 
   useEffect(() => {
     return () => {
@@ -498,13 +503,21 @@ export const VioletWaveWalls: React.FC<VioletWaveArchProps> = ({
       <mesh geometry={geos.leftPleated} material={mats.plumWallMat} receiveShadow castShadow />
       <mesh geometry={geos.rightPleated} material={mats.plumWallMat} receiveShadow castShadow />
 
-      {/* Continuous Icy-Lavender Zig-Zag LED Contour Tubes + Soft Outer Halo (OFF when show starts) */}
+      {/* Continuous Zig-Zag LED Contour Tubes + Soft Outer Halo (OFF when show starts) */}
       {[geos.leftLed, geos.rightLed].map((led, idx) => (
         <group key={`violet-zigzag-led-${idx}`}>
           <mesh geometry={led.coreGeo}>
             <meshStandardMaterial
-              color={sideLightsOff ? '#1d1724' : '#f2eeff'}
-              emissive={sideLightsOff ? '#000000' : '#d8cbff'}
+              color={
+                sideLightsOff
+                  ? isCrimson
+                    ? '#221216'
+                    : '#1d1724'
+                  : isCrimson
+                    ? '#ffe8ec'
+                    : '#f2eeff'
+              }
+              emissive={sideLightsOff ? '#000000' : isCrimson ? '#ff4560' : '#d8cbff'}
               emissiveIntensity={zigZagCoreIntensity}
               toneMapped={false}
               roughness={1.0}
@@ -515,7 +528,7 @@ export const VioletWaveWalls: React.FC<VioletWaveArchProps> = ({
           {!sideLightsOff && (
             <mesh geometry={led.haloGeo}>
               <meshBasicMaterial
-                color="#957aff"
+                color={isCrimson ? '#c81e3a' : '#957aff'}
                 transparent
                 opacity={zigZagHaloOpacity}
                 blending={THREE.AdditiveBlending}
@@ -531,12 +544,20 @@ export const VioletWaveWalls: React.FC<VioletWaveArchProps> = ({
       <mesh geometry={geos.leftDado} material={mats.dadoBlackMat} receiveShadow />
       <mesh geometry={geos.rightDado} material={mats.dadoBlackMat} receiveShadow />
 
-      {/* Subtle Cool-Lavender Floor Skirting Accent Strip Along Front Side Walkways (OFF when show starts) */}
+      {/* Subtle Floor Skirting Accent Strip Along Front Side Walkways (OFF when show starts) */}
       <mesh position={[wallInnerX - 0.04, 0.06, -8.5]}>
         <boxGeometry args={[0.03, 0.035, 7.6]} />
         <meshStandardMaterial
-          color={sideLightsOff ? '#1b1620' : '#a78bfa'}
-          emissive={sideLightsOff ? '#000000' : '#8b5cf6'}
+          color={
+            sideLightsOff
+              ? isCrimson
+                ? '#1f1215'
+                : '#1b1620'
+              : isCrimson
+                ? '#e11d48'
+                : '#a78bfa'
+          }
+          emissive={sideLightsOff ? '#000000' : isCrimson ? '#be123c' : '#8b5cf6'}
           emissiveIntensity={skirtingIntensity}
           toneMapped={false}
           roughness={1.0}
@@ -547,8 +568,16 @@ export const VioletWaveWalls: React.FC<VioletWaveArchProps> = ({
       <mesh position={[-wallInnerX + 0.04, 0.06, -8.5]}>
         <boxGeometry args={[0.03, 0.035, 7.6]} />
         <meshStandardMaterial
-          color={sideLightsOff ? '#1b1620' : '#a78bfa'}
-          emissive={sideLightsOff ? '#000000' : '#8b5cf6'}
+          color={
+            sideLightsOff
+              ? isCrimson
+                ? '#1f1215'
+                : '#1b1620'
+              : isCrimson
+                ? '#e11d48'
+                : '#a78bfa'
+          }
+          emissive={sideLightsOff ? '#000000' : isCrimson ? '#be123c' : '#8b5cf6'}
           emissiveIntensity={skirtingIntensity}
           toneMapped={false}
           roughness={1.0}
@@ -657,8 +686,8 @@ export const VioletWaveWalls: React.FC<VioletWaveArchProps> = ({
         <mesh position={[-0.88, 0.88, -0.055]}>
           <boxGeometry args={[0.04, 1.74, 0.02]} />
           <meshStandardMaterial
-            color={sideLightsOff ? '#201a16' : '#d9a15a'}
-            emissive={sideLightsOff ? '#000000' : '#f59e0b'}
+            color={sideLightsOff ? '#201516' : isCrimson ? '#f43f5e' : '#d9a15a'}
+            emissive={sideLightsOff ? '#000000' : isCrimson ? '#e11d48' : '#f59e0b'}
             emissiveIntensity={doorTrimIntensity}
             roughness={1.0}
             metalness={0.0}
@@ -668,8 +697,8 @@ export const VioletWaveWalls: React.FC<VioletWaveArchProps> = ({
         <mesh position={[0.88, 0.88, -0.055]}>
           <boxGeometry args={[0.04, 1.74, 0.02]} />
           <meshStandardMaterial
-            color={sideLightsOff ? '#201a16' : '#d9a15a'}
-            emissive={sideLightsOff ? '#000000' : '#f59e0b'}
+            color={sideLightsOff ? '#201516' : isCrimson ? '#f43f5e' : '#d9a15a'}
+            emissive={sideLightsOff ? '#000000' : isCrimson ? '#e11d48' : '#f59e0b'}
             emissiveIntensity={doorTrimIntensity}
             roughness={1.0}
             metalness={0.0}
@@ -714,7 +743,7 @@ export const VioletWaveWalls: React.FC<VioletWaveArchProps> = ({
             <planeGeometry args={[1.14, 0.285]} />
             <meshStandardMaterial
               map={entranceSignTex}
-              emissive="#f5b041"
+              emissive={isCrimson ? '#f43f5e' : '#f5b041'}
               emissiveMap={entranceSignTex}
               emissiveIntensity={entranceGlow}
               toneMapped={false}
@@ -723,14 +752,14 @@ export const VioletWaveWalls: React.FC<VioletWaveArchProps> = ({
         </group>
         <pointLight
           position={[0, 1.88, -0.5]}
-          color="#f5b041"
+          color={isCrimson ? '#fb7185' : '#f5b041'}
           intensity={sideLightsOff ? 0 : 0.45 + lightFactor * 0.55}
           distance={4.8}
           decay={2}
         />
         <pointLight
           position={[0, 1.56, 1.05]}
-          color="#f5c97a"
+          color={isCrimson ? '#fda4af' : '#f5c97a'}
           intensity={sideLightsOff ? 0.15 : 0.9}
           distance={3.6}
           decay={2}
@@ -745,35 +774,35 @@ export const VioletWaveWalls: React.FC<VioletWaveArchProps> = ({
         const stepY = rowSpec.y + 0.014;
         return (
           <group key={`violet-step-leds-${rowSpec.rowIndex}`}>
-            {/* Center Stepped Aisle Blue-Violet LED Strip */}
+            {/* Center Stepped Aisle LED Strip */}
             <mesh position={[VIOLET_CENTER_AISLE_X, stepY, zEdge + 0.03]}>
               <boxGeometry args={[VIOLET_CENTER_AISLE_HALF_W * 1.82, 0.02, 0.04]} />
               <meshStandardMaterial
-                color="#7c6ff7"
-                emissive="#6d5cff"
+                color={isCrimson ? '#e11d48' : '#7c6ff7'}
+                emissive={isCrimson ? '#be123c' : '#6d5cff'}
                 emissiveIntensity={stepLedIntensity * 0.9}
                 toneMapped={false}
                 roughness={0.3}
               />
             </mesh>
 
-            {/* Wide Right Main Stepped Aisle Full Blue-Violet Strip + Center Square Dot */}
+            {/* Wide Right Main Stepped Aisle Full LED Strip + Center Square Dot */}
             <mesh position={[VIOLET_RIGHT_AISLE_X, stepY, zEdge + 0.03]}>
               <boxGeometry args={[VIOLET_RIGHT_AISLE_HALF_W * 1.84, 0.022, 0.045]} />
               <meshStandardMaterial
-                color="#8c7dff"
-                emissive="#705fff"
+                color={isCrimson ? '#fb7185' : '#8c7dff'}
+                emissive={isCrimson ? '#e11d48' : '#705fff'}
                 emissiveIntensity={stepLedIntensity * 1.08}
                 toneMapped={false}
                 roughness={0.28}
               />
             </mesh>
-            {/* Glowing violet-white square marker centered on every tread riser (photo signature!) */}
+            {/* Glowing square marker centered on every tread riser */}
             <mesh position={[VIOLET_RIGHT_AISLE_X, rowSpec.y + 0.02, zEdge + 0.075]}>
               <boxGeometry args={[0.14, 0.016, 0.09]} />
               <meshStandardMaterial
-                color="#eef0ff"
-                emissive="#c4b5fd"
+                color={isCrimson ? '#fff1f2' : '#eef0ff'}
+                emissive={isCrimson ? '#fda4af' : '#c4b5fd'}
                 emissiveIntensity={stepLedIntensity * 1.35}
                 toneMapped={false}
               />
@@ -789,23 +818,24 @@ export const VioletWaveCeiling: React.FC<VioletWaveArchProps> = ({
   config,
   lightFactor,
 }) => {
+  const isCrimson = config.theaterId === 'dolby_crimson_wave';
   const { auditoriumWidth: W, auditoriumLength: L, auditoriumHeight: H } = config;
   const gridTex = useMemo(() => createModularCeilingGridTexture(), []);
 
   const mats = useMemo(() => {
     // Pure matte Lambert ceiling materials — zero specular glare or sheen
     const tileMat = new THREE.MeshLambertMaterial({
-      color: '#f0ecef',
+      color: isCrimson ? '#dfd1d4' : '#f0ecef',
       map: gridTex,
     });
     const beamMat = new THREE.MeshLambertMaterial({
-      color: '#181316',
+      color: isCrimson ? '#130c0e' : '#181316',
     });
     const beamTrimMat = new THREE.MeshLambertMaterial({
-      color: '#342c30',
+      color: isCrimson ? '#3a2227' : '#342c30',
     });
     return { tileMat, beamMat, beamTrimMat };
-  }, [gridTex]);
+  }, [isCrimson, gridTex]);
 
   useEffect(() => {
     return () => {

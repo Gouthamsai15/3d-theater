@@ -230,7 +230,7 @@ export const SeatSelectionPage: React.FC = () => {
           {/* Interactive 2D Seating Map */}
           <div className="lg:col-span-8 rounded-lg sm:rounded-xl border border-white/[0.08] bg-[#0B0C10] p-2.5 sm:p-8 overflow-x-auto">
             {/* Seat Grid Rows — Unified Back-to-Front Multiplex Map for ALL Theaters (Screen at Bottom) */}
-            {config.theaterId === 'standard_2d_violet_wave' ? (
+            {config.theaterId === 'standard_2d_violet_wave' || config.theaterId === 'dolby_crimson_wave' ? (
               <div className="min-w-max mx-auto flex flex-col gap-5 sm:gap-7">
 
                 {VIOLET_WAVE_SECTIONS.map((section) => {

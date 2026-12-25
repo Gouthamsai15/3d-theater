@@ -352,32 +352,34 @@ export function getCorridorThemeConfig(config: TheaterConfiguration): CorridorTh
         gateTrimColor: '#d4af37',
       };
 
-    case 'violet_zigzag_waves':
+    case 'violet_zigzag_waves': {
+      const isCrimson = config.theaterId === 'dolby_crimson_wave';
       return {
         ...base,
         corridorWidth: 2.74,
         corridorHeight: 2.95,
         corridorLength: 11.12,
         wallPattern: 'imax_slanted',
-        primaryWallColor: '#1b141c',
-        secondaryWallColor: '#6f2968',
-        trimColor: '#120f14',
-        metalColor: '#9ca3af',
-        accentColor: '#957aff',
-        secondaryAccentColor: '#22c55e',
-        ceilingColor: '#1a1518',
-        floorColor: '#6e6272',
-        runnerColor: '#8d8190',
-        runnerBorderColor: '#7c6ff7',
-        doorPrimaryColor: '#1a151c',
-        doorSecondaryColor: '#84337c',
-        doorHandleColor: '#cbd5e1',
-        ticketBgPrimary: '#241326',
-        ticketBgSecondary: '#6f2968',
-        ticketAccent: '#c4b5fd',
-        gateBodyColor: '#18131a',
-        gateTrimColor: '#957aff',
+        primaryWallColor: isCrimson ? '#140c0e' : '#1b141c',
+        secondaryWallColor: isCrimson ? '#6b101b' : '#6f2968',
+        trimColor: isCrimson ? '#0f090b' : '#120f14',
+        metalColor: isCrimson ? '#8f7276' : '#9ca3af',
+        accentColor: isCrimson ? '#e11d48' : '#957aff',
+        secondaryAccentColor: isCrimson ? '#fb7185' : '#22c55e',
+        ceilingColor: isCrimson ? '#160e10' : '#1a1518',
+        floorColor: isCrimson ? '#3a2b2f' : '#6e6272',
+        runnerColor: isCrimson ? '#4a1c24' : '#8d8190',
+        runnerBorderColor: isCrimson ? '#e11d48' : '#7c6ff7',
+        doorPrimaryColor: isCrimson ? '#140c0e' : '#1a151c',
+        doorSecondaryColor: isCrimson ? '#6b101b' : '#84337c',
+        doorHandleColor: isCrimson ? '#d6c2c5' : '#cbd5e1',
+        ticketBgPrimary: isCrimson ? '#180a0d' : '#241326',
+        ticketBgSecondary: isCrimson ? '#6b101b' : '#6f2968',
+        ticketAccent: isCrimson ? '#fb7185' : '#c4b5fd',
+        gateBodyColor: isCrimson ? '#140c0e' : '#18131a',
+        gateTrimColor: isCrimson ? '#e11d48' : '#957aff',
       };
+    }
 
     case 'imax_cobalt_wave':
       return {

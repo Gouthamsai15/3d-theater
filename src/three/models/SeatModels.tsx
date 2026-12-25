@@ -1250,7 +1250,9 @@ const IndoorSeatModels: React.FC<SeatModelsProps> = ({
   const isMandapSeat = seatModel === 'mandap_royal_stadium';
   const isParametricPurpleSeat = seatModel === 'charcoal_purple_stadium';
   const isBiophilicMossSeat = seatModel === 'charcoal_moss_rocker';
-  const isVioletWaveSeat = config.theaterId === 'standard_2d_violet_wave';
+  const isVioletWaveSeat =
+    config.theaterId === 'standard_2d_violet_wave' ||
+    config.theaterId === 'dolby_crimson_wave';
   const isVolcanicCopperSeat = isMultiplexStadium && config.theaterId === 'standard_2d';
   const isImaxRocker = seatModel === 'imax_rocker';
   const isTreeOfLifeSeat = seatModel === 'imax_tree_walnut';

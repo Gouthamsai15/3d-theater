@@ -33,6 +33,7 @@ export type TheaterId =
   | 'dolby_cobalt_veil'
   | 'dolby_cobalt_veil_650'
   | 'dolby_kakatiya'
+  | 'dolby_crimson_wave'
   | 'ice'
   | 'ice_cobalt'
   | 'ice_amber'
