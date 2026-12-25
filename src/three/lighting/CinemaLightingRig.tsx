@@ -51,6 +51,7 @@ export const CinemaLightingRig: React.FC<CinemaLightingRigProps> = ({
   const isDeccanDolby = config.sideLightStyle === 'deccan_basalt_monsoon';
   const isTreeOfLifeImax = config.sideLightStyle === 'imax_tree_of_life';
   const isSovereign2d = config.sideLightStyle === 'sovereign_wave_mandap';
+  const isVioletWave = config.sideLightStyle === 'violet_zigzag_waves';
   const isKinetic4dx = config.sideLightStyle === 'kinetic_slate_baffles_4dx';
   const isBeach = config.environmentProfile.architectureStyle === 'beach';
   const isBioluminescentBeach = config.theaterId === 'beach_bioluminescent';
@@ -77,14 +78,14 @@ export const CinemaLightingRig: React.FC<CinemaLightingRigProps> = ({
     const { envScene, dispose } = buildCinemaEnvironmentScene(config);
     const rt = pmrem.fromScene(envScene, 0.035);
     scene.environment = rt.texture;
-    scene.environmentIntensity = isBeach ? 0.32 : 0.48;
+    scene.environmentIntensity = isVioletWave ? 0 : isBeach ? 0.32 : 0.48;
     return () => {
       scene.environment = null;
       rt.dispose();
       dispose();
       pmrem.dispose();
     };
-  }, [gl, scene, config, isBeach]);
+  }, [gl, scene, config, isBeach, isVioletWave]);
 
   useEffect(() => {
     if (houseSpotRef.current) {
@@ -123,9 +124,10 @@ export const CinemaLightingRig: React.FC<CinemaLightingRigProps> = ({
     const bounce = screenBounceRef?.current ?? { r: 0.72, g: 0.8, b: 0.95, luminance: 0.25 };
 
     // Keep subtle live screen-luminance IBL floor during playback so brass, leather & glass retain real movie glints
-    const baseEnv = isBeach ? 0.32 : 0.48;
+    // (disabled completely in zero-shine matte Violet Wave 342)
+    const baseEnv = isVioletWave ? 0 : isBeach ? 0.32 : 0.48;
     const screenIblFloor =
-      showState === 'SHOW_PLAYING' && !isPaused
+      !isVioletWave && showState === 'SHOW_PLAYING' && !isPaused
         ? THREE.MathUtils.clamp(bounce.luminance * screenReflectionBrightness * (isBeach ? 0.07 : 0.14), 0, isBeach ? 0.09 : 0.16)
         : 0;
     scene.environmentIntensity = Math.min(0.65, f * baseEnv + screenIblFloor);
@@ -196,6 +198,9 @@ export const CinemaLightingRig: React.FC<CinemaLightingRigProps> = ({
       } else if (isSovereign2d) {
         wallFillLeftRef.current.intensity = f * 0.56;
         wallFillLeftRef.current.color.set('#ffd8a3');
+      } else if (isVioletWave) {
+        wallFillLeftRef.current.intensity = f * 0.72;
+        wallFillLeftRef.current.color.set('#f5d0fe');
       } else if (isKinetic4dx) {
         wallFillLeftRef.current.intensity = f * 0.72 * fxScale;
         wallFillLeftRef.current.color.set(kineticWallColor).lerp(NEUTRAL_WALL_FILL_TINT, 0.35);
@@ -225,6 +230,9 @@ export const CinemaLightingRig: React.FC<CinemaLightingRigProps> = ({
       } else if (isSovereign2d) {
         wallFillRightRef.current.intensity = f * 0.54;
         wallFillRightRef.current.color.set('#e5d2f2');
+      } else if (isVioletWave) {
+        wallFillRightRef.current.intensity = f * 0.68;
+        wallFillRightRef.current.color.set('#e9d5ff');
       } else if (isKinetic4dx) {
         wallFillRightRef.current.intensity = f * 0.7 * fxScale;
         wallFillRightRef.current.color.set(kineticWallColor).lerp(NEUTRAL_WALL_FILL_TINT, 0.35);
@@ -251,8 +259,8 @@ export const CinemaLightingRig: React.FC<CinemaLightingRigProps> = ({
         : (showState === 'SHOW_PLAYING'
             ? flashLevel * 6
             : showState === 'SHOW_STARTING'
-              ? lightingProfile.screenGlowStrength * 1.1
-              : lightingProfile.screenGlowStrength * 0.55 * openGlowScale) * screenReflectionBrightness;
+              ? lightingProfile.screenGlowStrength * (isVioletWave ? 0.38 : 1.1)
+              : lightingProfile.screenGlowStrength * (isVioletWave ? 0.25 : 0.55) * openGlowScale) * screenReflectionBrightness;
       screenGlowRef.current.intensity = THREE.MathUtils.damp(
         screenGlowRef.current.intensity,
         targetScreenLight,

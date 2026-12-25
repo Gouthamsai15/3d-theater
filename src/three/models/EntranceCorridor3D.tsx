@@ -9,6 +9,7 @@ import {
 } from './corridorThemes';
 import { CinemaTicket3D } from './CinemaTicket3D';
 import { beachHeightAt } from './beachTerrain';
+import { VIOLET_EXIT_DOOR_Z } from '../../config/seating/violetWaveLayout';
 
 interface EntranceCorridor3DProps {
   config: TheaterConfiguration;
@@ -282,6 +283,7 @@ export const EntranceCorridor3D: React.FC<EntranceCorridor3DProps> = ({
 }) => {
   const theme = useMemo(() => getCorridorThemeConfig(config), [config]);
   const isReference400Imax = config.sideLightStyle === 'imax_wood_qrd_400';
+  const isVioletWave = config.sideLightStyle === 'violet_zigzag_waves';
   const isBeach = theme.isBeach;
   const beachVariant =
     config.theaterId === 'beach_bioluminescent' ? 'bioluminescent' : 'sunset';
@@ -305,16 +307,18 @@ export const EntranceCorridor3D: React.FC<EntranceCorridor3DProps> = ({
         Math.min(theme.corridorHeight, winBot - 0.23 - topTierY),
       );
 
-  const portalZ = isBeach ? 12.2 : backZ + 0.08;
-  const gateZ = isBeach ? 16.0 : backZ + 6.4;
-  const corridorEndZ = isBeach ? 19.6 : backZ + theme.corridorLength;
+  const corridorStartZ = isVioletWave ? VIOLET_EXIT_DOOR_Z : backZ;
+  const corridorBaseY = isVioletWave ? 0 : topTierY;
+  const portalZ = isBeach ? 12.2 : isVioletWave ? VIOLET_EXIT_DOOR_Z + 0.08 : backZ + 0.08;
+  const gateZ = isBeach ? 16.0 : corridorStartZ + 6.4;
+  const corridorEndZ = isBeach ? 19.6 : corridorStartZ + theme.corridorLength;
 
   const floorY = isBeach
     ? beachHeightAt(0, gateZ, beachVariant) + 0.04
-    : topTierY;
+    : corridorBaseY;
   const portalFloorY = isBeach
     ? beachHeightAt(0, portalZ, beachVariant) + 0.04
-    : topTierY;
+    : corridorBaseY;
 
   // Sculpted Optical Scanner Cradle angled slightly inward toward arriving viewer
   const scannerYawY = -0.22;
@@ -391,84 +395,99 @@ export const EntranceCorridor3D: React.FC<EntranceCorridor3DProps> = ({
   const materials = useMemo(() => {
     const primaryWallMat = new THREE.MeshStandardMaterial({
       color: theme.primaryWallColor,
-      roughness: 0.72,
-      metalness: 0.12,
+      roughness: isVioletWave ? 1.0 : 0.72,
+      metalness: isVioletWave ? 0.0 : 0.12,
+      envMapIntensity: isVioletWave ? 0 : 1,
     });
     const secondaryWallMat = new THREE.MeshStandardMaterial({
       color: theme.secondaryWallColor,
-      roughness: 0.56,
-      metalness: 0.24,
+      roughness: isVioletWave ? 1.0 : 0.56,
+      metalness: isVioletWave ? 0.0 : 0.24,
+      envMapIntensity: isVioletWave ? 0 : 1,
     });
     const metalMat = new THREE.MeshStandardMaterial({
       color: theme.metalColor,
-      roughness: 0.26,
-      metalness: 0.86,
+      roughness: isVioletWave ? 1.0 : 0.26,
+      metalness: isVioletWave ? 0.0 : 0.86,
+      envMapIntensity: isVioletWave ? 0 : 1,
     });
     const trimMat = new THREE.MeshStandardMaterial({
       color: theme.trimColor,
-      roughness: 0.42,
-      metalness: 0.52,
+      roughness: isVioletWave ? 1.0 : 0.42,
+      metalness: isVioletWave ? 0.0 : 0.52,
+      envMapIntensity: isVioletWave ? 0 : 1,
     });
     const ceilingMat = new THREE.MeshStandardMaterial({
       color: theme.ceilingColor,
-      roughness: 0.85,
-      metalness: 0.08,
+      roughness: isVioletWave ? 1.0 : 0.85,
+      metalness: isVioletWave ? 0.0 : 0.08,
+      envMapIntensity: isVioletWave ? 0 : 1,
     });
     const floorMat = new THREE.MeshStandardMaterial({
       color: theme.floorColor,
-      roughness: 0.82,
-      metalness: 0.06,
+      roughness: isVioletWave ? 1.0 : 0.82,
+      metalness: isVioletWave ? 0.0 : 0.06,
+      envMapIntensity: isVioletWave ? 0 : 1,
     });
     const runnerMat = new THREE.MeshStandardMaterial({
       map: runnerTexture,
-      roughness: 0.78,
-      metalness: 0.05,
+      roughness: isVioletWave ? 1.0 : 0.78,
+      metalness: isVioletWave ? 0.0 : 0.05,
+      envMapIntensity: isVioletWave ? 0 : 1,
     });
     const accentGlowMat = new THREE.MeshStandardMaterial({
       color: theme.accentColor,
       emissive: theme.accentColor,
       emissiveIntensity: 1.15,
-      roughness: 0.25,
+      roughness: isVioletWave ? 1.0 : 0.25,
+      envMapIntensity: isVioletWave ? 0 : 1,
     });
     const secondaryGlowMat = new THREE.MeshStandardMaterial({
       color: theme.secondaryAccentColor,
       emissive: theme.secondaryAccentColor,
       emissiveIntensity: 0.85,
-      roughness: 0.28,
+      roughness: isVioletWave ? 1.0 : 0.28,
+      envMapIntensity: isVioletWave ? 0 : 1,
     });
     const doorPrimaryMat = new THREE.MeshStandardMaterial({
       color: theme.doorPrimaryColor,
-      roughness: 0.48,
-      metalness: 0.22,
+      roughness: isVioletWave ? 1.0 : 0.48,
+      metalness: isVioletWave ? 0.0 : 0.22,
+      envMapIntensity: isVioletWave ? 0 : 1,
     });
     const doorSecondaryMat = new THREE.MeshStandardMaterial({
       color: theme.doorSecondaryColor,
-      roughness: 0.44,
-      metalness: 0.34,
+      roughness: isVioletWave ? 1.0 : 0.44,
+      metalness: isVioletWave ? 0.0 : 0.34,
+      envMapIntensity: isVioletWave ? 0 : 1,
     });
     const doorHandleMat = new THREE.MeshStandardMaterial({
       color: theme.doorHandleColor,
-      roughness: 0.22,
-      metalness: 0.9,
+      roughness: isVioletWave ? 1.0 : 0.22,
+      metalness: isVioletWave ? 0.0 : 0.9,
+      envMapIntensity: isVioletWave ? 0 : 1,
     });
     const gateBodyMat = new THREE.MeshStandardMaterial({
       color: theme.gateBodyColor,
-      roughness: 0.34,
-      metalness: 0.68,
+      roughness: isVioletWave ? 1.0 : 0.34,
+      metalness: isVioletWave ? 0.0 : 0.68,
+      envMapIntensity: isVioletWave ? 0 : 1,
     });
     const gateTrimMat = new THREE.MeshStandardMaterial({
       color: theme.gateTrimColor,
-      roughness: 0.25,
-      metalness: 0.88,
+      roughness: isVioletWave ? 1.0 : 0.25,
+      metalness: isVioletWave ? 0.0 : 0.88,
+      envMapIntensity: isVioletWave ? 0 : 1,
     });
     const smokedGlassMat = new THREE.MeshPhysicalMaterial({
       color: '#1e293b',
-      roughness: 0.08,
-      metalness: 0.12,
-      transmission: 0.65,
+      roughness: isVioletWave ? 0.9 : 0.08,
+      metalness: isVioletWave ? 0.0 : 0.12,
+      transmission: isVioletWave ? 0.0 : 0.65,
       transparent: true,
-      opacity: 0.62,
+      opacity: isVioletWave ? 0.48 : 0.62,
       ior: 1.48,
+      envMapIntensity: isVioletWave ? 0 : 1,
     });
     const plaqueMat = new THREE.MeshStandardMaterial({
       map: plaqueTexture,
@@ -539,7 +558,7 @@ export const EntranceCorridor3D: React.FC<EntranceCorridor3DProps> = ({
       oledScanMat,
       oledOkMat,
     };
-  }, [theme, plaqueTexture, runnerTexture, jaliTexture, reticleTexture, oledIdleTex, oledScanTex, oledOkTex]);
+  }, [theme, isVioletWave, plaqueTexture, runnerTexture, jaliTexture, reticleTexture, oledIdleTex, oledScanTex, oledOkTex]);
 
   useEffect(() => {
     return () => {
@@ -850,10 +869,10 @@ export const EntranceCorridor3D: React.FC<EntranceCorridor3DProps> = ({
   };
 
   // Architectural Bays along indoor corridor (Zero posters! Pure bespoke architectural reliefs)
-  const indoorMainStartZ = backZ + 2.74;
+  const indoorMainStartZ = isVioletWave ? corridorStartZ + 4.96 : corridorStartZ + 2.74;
   const indoorMainLen = Math.max(2, corridorEndZ - indoorMainStartZ);
   const indoorMainMidZ = (indoorMainStartZ + corridorEndZ) * 0.5;
-  const bayCount = 4;
+  const bayCount = isVioletWave ? 3 : 4;
   const baySpacing = indoorMainLen / bayCount;
 
   const renderIndoorWallBays = () => {
@@ -869,7 +888,7 @@ export const EntranceCorridor3D: React.FC<EntranceCorridor3DProps> = ({
         const inDir = -side;
 
         bays.push(
-          <group key={`corridor-bay-${bi}-${side}`} position={[wx, topTierY, bz]}>
+          <group key={`corridor-bay-${bi}-${side}`} position={[wx, corridorBaseY, bz]}>
             {/* Flanking Structural Pilaster / Column with Base Plinth, Capital & Wall Sconce */}
             <mesh
               position={[inDir * 0.04, wallH / 2, -baySpacing * 0.47]}
@@ -1114,14 +1133,14 @@ export const EntranceCorridor3D: React.FC<EntranceCorridor3DProps> = ({
       {(!entranceComplete || corridorLit) && (
         <>
           <pointLight
-            position={[theme.portalX, floorY + (isBeach ? 2.4 : 2.85), gateZ + 0.5]}
+            position={[theme.portalX, floorY + (isBeach ? 2.4 : isVioletWave ? 2.45 : 2.85), gateZ + 0.5]}
             color={theme.accentColor}
             intensity={isBeach ? 3.2 : 4.2}
             distance={12}
             decay={1.6}
           />
           <pointLight
-            position={[theme.portalX, portalFloorY + 2.45, portalZ + 1.55]}
+            position={[theme.portalX, portalFloorY + (isVioletWave ? 1.55 : 2.45), portalZ + 1.55]}
             color={theme.secondaryAccentColor}
             intensity={isBeach ? 2.4 : 3.4}
             distance={10}
@@ -1137,14 +1156,14 @@ export const EntranceCorridor3D: React.FC<EntranceCorridor3DProps> = ({
         <group>
           {/* Main Corridor Floor + Woven/Stone Runner + Brushed Metal Binders + Illuminated Guide Rails */}
           <mesh
-            position={[theme.portalX, topTierY - 0.08, (backZ + corridorEndZ) * 0.5]}
+            position={[theme.portalX, corridorBaseY - 0.08, (corridorStartZ + corridorEndZ) * 0.5]}
             material={materials.floorMat}
             receiveShadow
           >
             <boxGeometry args={[theme.corridorWidth + 0.4, 0.16, theme.corridorLength + 0.4]} />
           </mesh>
           <mesh
-            position={[theme.portalX, topTierY + 0.008, (backZ + corridorEndZ) * 0.5]}
+            position={[theme.portalX, corridorBaseY + 0.008, (corridorStartZ + corridorEndZ) * 0.5]}
             material={materials.runnerMat}
             receiveShadow
           >
@@ -1155,8 +1174,8 @@ export const EntranceCorridor3D: React.FC<EntranceCorridor3DProps> = ({
               <mesh
                 position={[
                   theme.portalX + side * (Math.min(theme.portalW * 0.43, 0.98) + 0.03),
-                  topTierY + 0.016,
-                  (backZ + corridorEndZ) * 0.5,
+                  corridorBaseY + 0.016,
+                  (corridorStartZ + corridorEndZ) * 0.5,
                 ]}
                 material={materials.accentGlowMat}
               >
@@ -1165,8 +1184,8 @@ export const EntranceCorridor3D: React.FC<EntranceCorridor3DProps> = ({
               <mesh
                 position={[
                   theme.portalX + side * (Math.min(theme.portalW * 0.43, 0.98) + 0.055),
-                  topTierY + 0.012,
-                  (backZ + corridorEndZ) * 0.5,
+                  corridorBaseY + 0.012,
+                  (corridorStartZ + corridorEndZ) * 0.5,
                 ]}
                 material={materials.metalMat}
               >
@@ -1176,8 +1195,8 @@ export const EntranceCorridor3D: React.FC<EntranceCorridor3DProps> = ({
               <mesh
                 position={[
                   theme.portalX + side * (theme.corridorWidth / 2 - 0.025),
-                  topTierY + 0.09,
-                  (backZ + corridorEndZ) * 0.5,
+                  corridorBaseY + 0.09,
+                  (corridorStartZ + corridorEndZ) * 0.5,
                 ]}
                 material={materials.trimMat}
               >
@@ -1186,8 +1205,8 @@ export const EntranceCorridor3D: React.FC<EntranceCorridor3DProps> = ({
               <mesh
                 position={[
                   theme.portalX + side * (theme.corridorWidth / 2 - 0.055),
-                  topTierY + 0.014,
-                  (backZ + corridorEndZ) * 0.5,
+                  corridorBaseY + 0.014,
+                  (corridorStartZ + corridorEndZ) * 0.5,
                 ]}
                 material={materials.secondaryGlowMat}
               >
@@ -1197,7 +1216,7 @@ export const EntranceCorridor3D: React.FC<EntranceCorridor3DProps> = ({
           ))}
 
           {/* Turnstile Plaza Inlaid Architectural Floor Medallion */}
-          <group position={[theme.portalX, topTierY + 0.018, gateZ]}>
+          <group position={[theme.portalX, corridorBaseY + 0.018, gateZ]}>
             <mesh rotation={[-Math.PI / 2, 0, 0]} material={materials.trimMat} receiveShadow>
               <circleGeometry args={[1.08, 40]} />
             </mesh>
@@ -1209,52 +1228,109 @@ export const EntranceCorridor3D: React.FC<EntranceCorridor3DProps> = ({
             </mesh>
           </group>
 
-          {/* Vestibule Collar (z = backZ+0.14 .. backZ+2.74, stays cleanly below booth floor) */}
-          <mesh
-            position={[theme.portalX, topTierY + vestibuleClearH + 0.08, backZ + 1.44]}
-            material={materials.ceilingMat}
-          >
-            <boxGeometry args={[theme.corridorWidth + 0.3, 0.16, 2.65]} />
-          </mesh>
-          {[-1, 1].map((side) => (
-            <group key={`vestibule-wall-${side}`}>
+          {/* Vestibule Collar (sloped beneath Rows G–J for Violet Wave; flat under booth for rear-corridor halls) */}
+          {isVioletWave ? (
+            <group>
+              {/* Sloped soffit rising cleanly beneath Rows G–J (y = 1.72 at door -> y = 2.95 at z = 7.88) */}
               <mesh
                 position={[
-                  theme.portalX + side * (theme.corridorWidth / 2 + 0.1),
-                  topTierY + vestibuleClearH / 2,
-                  backZ + 1.44,
+                  theme.portalX,
+                  (1.72 + theme.corridorHeight) * 0.5 + 0.06,
+                  (corridorStartZ + indoorMainStartZ) * 0.5,
                 ]}
-                material={materials.primaryWallMat}
-                receiveShadow
+                rotation={[-Math.atan2(theme.corridorHeight - 1.72, indoorMainStartZ - corridorStartZ), 0, 0]}
+                material={materials.ceilingMat}
               >
-                <boxGeometry args={[0.2, vestibuleClearH + 0.16, 2.65]} />
+                <boxGeometry
+                  args={[
+                    theme.corridorWidth + 0.24,
+                    0.12,
+                    Math.hypot(indoorMainStartZ - corridorStartZ, theme.corridorHeight - 1.72) + 0.16,
+                  ]}
+                />
               </mesh>
-              <mesh
-                position={[
-                  theme.portalX + side * (theme.corridorWidth / 2 - 0.04),
-                  topTierY + vestibuleClearH - 0.06,
-                  backZ + 1.44,
-                ]}
-                material={materials.metalMat}
-              >
-                <boxGeometry args={[0.09, 0.09, 2.55]} />
-              </mesh>
-              <mesh
-                position={[
-                  theme.portalX + side * (theme.corridorWidth / 2 - 0.02),
-                  topTierY + vestibuleClearH - 0.12,
-                  backZ + 1.44,
-                ]}
-                material={materials.accentGlowMat}
-              >
-                <boxGeometry args={[0.04, 0.032, 2.4]} />
-              </mesh>
+              {[-1, 1].map((side) => (
+                <group key={`vw-vest-wall-${side}`}>
+                  <mesh
+                    position={[
+                      theme.portalX + side * (theme.corridorWidth / 2 + 0.1),
+                      theme.corridorHeight * 0.5,
+                      (corridorStartZ + indoorMainStartZ) * 0.5,
+                    ]}
+                    material={materials.primaryWallMat}
+                    receiveShadow
+                  >
+                    <boxGeometry args={[0.2, theme.corridorHeight + 0.1, indoorMainStartZ - corridorStartZ + 0.24]} />
+                  </mesh>
+                  <mesh
+                    position={[
+                      theme.portalX + side * (theme.corridorWidth / 2 - 0.025),
+                      (1.72 + theme.corridorHeight) * 0.5 - 0.08,
+                      (corridorStartZ + indoorMainStartZ) * 0.5,
+                    ]}
+                    rotation={[-Math.atan2(theme.corridorHeight - 1.72, indoorMainStartZ - corridorStartZ), 0, 0]}
+                    material={materials.accentGlowMat}
+                  >
+                    <boxGeometry
+                      args={[
+                        0.032,
+                        0.028,
+                        Math.hypot(indoorMainStartZ - corridorStartZ, theme.corridorHeight - 1.72) - 0.18,
+                      ]}
+                    />
+                  </mesh>
+                </group>
+              ))}
             </group>
-          ))}
+          ) : (
+            <group>
+              <mesh
+                position={[theme.portalX, corridorBaseY + vestibuleClearH + 0.08, corridorStartZ + 1.44]}
+                material={materials.ceilingMat}
+              >
+                <boxGeometry args={[theme.corridorWidth + 0.3, 0.16, 2.65]} />
+              </mesh>
+              {[-1, 1].map((side) => (
+                <group key={`vestibule-wall-${side}`}>
+                  <mesh
+                    position={[
+                      theme.portalX + side * (theme.corridorWidth / 2 + 0.1),
+                      corridorBaseY + vestibuleClearH / 2,
+                      corridorStartZ + 1.44,
+                    ]}
+                    material={materials.primaryWallMat}
+                    receiveShadow
+                  >
+                    <boxGeometry args={[0.2, vestibuleClearH + 0.16, 2.65]} />
+                  </mesh>
+                  <mesh
+                    position={[
+                      theme.portalX + side * (theme.corridorWidth / 2 - 0.04),
+                      corridorBaseY + vestibuleClearH - 0.06,
+                      corridorStartZ + 1.44,
+                    ]}
+                    material={materials.metalMat}
+                  >
+                    <boxGeometry args={[0.09, 0.09, 2.55]} />
+                  </mesh>
+                  <mesh
+                    position={[
+                      theme.portalX + side * (theme.corridorWidth / 2 - 0.02),
+                      corridorBaseY + vestibuleClearH - 0.12,
+                      corridorStartZ + 1.44,
+                    ]}
+                    material={materials.accentGlowMat}
+                  >
+                    <boxGeometry args={[0.04, 0.032, 2.4]} />
+                  </mesh>
+                </group>
+              ))}
+            </group>
+          )}
 
-          {/* Grand Architectural Hall (z = backZ+2.74 .. corridorEndZ) */}
+          {/* Grand Architectural Hall (z = indoorMainStartZ .. corridorEndZ) */}
           <mesh
-            position={[theme.portalX, topTierY + theme.corridorHeight + 0.08, indoorMainMidZ]}
+            position={[theme.portalX, corridorBaseY + theme.corridorHeight + 0.08, indoorMainMidZ]}
             material={materials.ceilingMat}
           >
             <boxGeometry args={[theme.corridorWidth + 0.4, 0.16, indoorMainLen + 0.2]} />
@@ -1265,7 +1341,7 @@ export const EntranceCorridor3D: React.FC<EntranceCorridor3DProps> = ({
               key={`crown-cornice-${side}`}
               position={[
                 theme.portalX + side * (theme.corridorWidth / 2 - 0.08),
-                topTierY + theme.corridorHeight - 0.07,
+                corridorBaseY + theme.corridorHeight - 0.07,
                 indoorMainMidZ,
               ]}
               material={materials.metalMat}
@@ -1274,12 +1350,12 @@ export const EntranceCorridor3D: React.FC<EntranceCorridor3DProps> = ({
             </mesh>
           ))}
           {/* Soffit Step Bulkhead Sealing Vestibule-to-Grand-Hall Ceiling Jump */}
-          {theme.corridorHeight - vestibuleClearH > 0.05 && (
+          {!isVioletWave && theme.corridorHeight - vestibuleClearH > 0.05 && (
             <group>
               <mesh
                 position={[
                   theme.portalX,
-                  topTierY + (theme.corridorHeight + vestibuleClearH) * 0.5,
+                  corridorBaseY + (theme.corridorHeight + vestibuleClearH) * 0.5,
                   indoorMainStartZ,
                 ]}
                 material={materials.primaryWallMat}
@@ -1295,7 +1371,7 @@ export const EntranceCorridor3D: React.FC<EntranceCorridor3DProps> = ({
               <mesh
                 position={[
                   theme.portalX,
-                  topTierY + vestibuleClearH + 0.04,
+                  corridorBaseY + vestibuleClearH + 0.04,
                   indoorMainStartZ + 0.09,
                 ]}
                 material={materials.metalMat}
@@ -1311,7 +1387,7 @@ export const EntranceCorridor3D: React.FC<EntranceCorridor3DProps> = ({
             const cofferW = theme.corridorWidth - 0.56;
             const cofferZ = baySpacing - 0.36;
             return (
-              <group key={`ceil-beam-${ci}`} position={[theme.portalX, topTierY + theme.corridorHeight - 0.06, cz]}>
+              <group key={`ceil-beam-${ci}`} position={[theme.portalX, corridorBaseY + theme.corridorHeight - 0.06, cz]}>
                 {/* Transverse Coffer Cross-Beam */}
                 <mesh position={[0, 0, -baySpacing * 0.47]} material={materials.trimMat}>
                   <boxGeometry args={[theme.corridorWidth - 0.12, 0.14, 0.18]} />
@@ -1356,7 +1432,7 @@ export const EntranceCorridor3D: React.FC<EntranceCorridor3DProps> = ({
               key={`main-side-wall-${side}`}
               position={[
                 theme.portalX + side * (theme.corridorWidth / 2 + 0.1),
-                topTierY + theme.corridorHeight / 2,
+                corridorBaseY + theme.corridorHeight / 2,
                 indoorMainMidZ,
               ]}
               material={materials.primaryWallMat}
@@ -1365,7 +1441,7 @@ export const EntranceCorridor3D: React.FC<EntranceCorridor3DProps> = ({
               <boxGeometry args={[0.2, theme.corridorHeight + 0.16, indoorMainLen + 0.2]} />
             </mesh>
           ))}
-          <group position={[theme.portalX, topTierY, corridorEndZ]}>
+          <group position={[theme.portalX, corridorBaseY, corridorEndZ]}>
             <mesh
               position={[0, theme.corridorHeight / 2, 0.1]}
               material={materials.primaryWallMat}
@@ -1494,6 +1570,7 @@ export const EntranceCorridor3D: React.FC<EntranceCorridor3DProps> = ({
       {/* ===================================================================== */}
       {/* BESPOKE AUDITORIUM PORTAL FRAME + ANIMATED SINGLE/DOUBLE DOORS        */}
       {/* ===================================================================== */}
+      {!isVioletWave && (
       <group position={[theme.portalX, portalFloorY, portalZ]}>
         {/* Chamfered Metallic Doorway Threshold Sill & Illuminated Step Line */}
         <mesh position={[0, 0.012, 0.02]} material={materials.metalMat}>
@@ -1602,6 +1679,7 @@ export const EntranceCorridor3D: React.FC<EntranceCorridor3DProps> = ({
           );
         })()}
       </group>
+      )}
 
       {/* ===================================================================== */}
       {/* SCULPTED ARCHITECTURAL SPEED-GATE & C-ARM OPTICAL QR LASER SCANNER    */}

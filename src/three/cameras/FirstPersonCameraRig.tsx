@@ -29,6 +29,11 @@ import {
   resolveOrbitRayCollision,
   resolveWalkCollision,
 } from './theaterColliders';
+import {
+  VIOLET_EXIT_DOOR_Z,
+  VIOLET_FIRST_ROW_Z,
+  VIOLET_PARAPET_X,
+} from '../../config/seating/violetWaveLayout';
 
 const _listenerFwd = new THREE.Vector3();
 const _listenerUp = new THREE.Vector3();
@@ -102,7 +107,12 @@ function clampInsideHall(
   pos.z = THREE.MathUtils.clamp(pos.z, minZ, maxZ);
 
   let floorY = 0;
-  if (pos.z >= config.firstRowZ - config.rowSpacing * 0.5) {
+  const onVioletGroundPromenade =
+    config.sideLightStyle === 'violet_zigzag_waves' &&
+    pos.y < 2.65 &&
+    pos.x >= VIOLET_PARAPET_X - 0.12 &&
+    pos.z <= VIOLET_EXIT_DOOR_Z + 11.4;
+  if (!onVioletGroundPromenade && pos.z >= config.firstRowZ - config.rowSpacing * 0.5) {
     const r = THREE.MathUtils.clamp(
       Math.round((pos.z - config.firstRowZ) / Math.max(0.5, config.rowSpacing)),
       0,
@@ -280,16 +290,21 @@ export const FirstPersonCameraRig: React.FC<FirstPersonCameraRigProps> = ({
     const isBeach = theme.isBeach;
     const beachVariant =
       config.theaterId === 'beach_bioluminescent' ? 'bioluminescent' : 'sunset';
+    const isVioletWave = config.sideLightStyle === 'violet_zigzag_waves';
     const backZ = config.auditoriumLength / 2;
     const topTierY = (config.seatingRows - 1) * config.rowElevationStep;
-    const gateZ = isBeach ? 16.0 : backZ + 6.4;
+    const gateZ = isBeach ? 16.0 : isVioletWave ? VIOLET_EXIT_DOOR_Z + 6.4 : backZ + 6.4;
     const startZ = gateZ + 2.45;
     const gateFloorY = isBeach
       ? beachHeightAt(0, gateZ, beachVariant) + 0.04
-      : topTierY;
+      : isVioletWave
+        ? 0
+        : topTierY;
     const startFloorY = isBeach
       ? beachHeightAt(0, startZ, beachVariant) + 0.04
-      : topTierY;
+      : isVioletWave
+        ? 0
+        : topTierY;
 
     corridorStateRef.current.phase = 'ticket_check';
     corridorStateRef.current.ticketScanT = 0;
@@ -318,16 +333,21 @@ export const FirstPersonCameraRig: React.FC<FirstPersonCameraRigProps> = ({
     const isBeach = theme.isBeach;
     const beachVariant =
       config.theaterId === 'beach_bioluminescent' ? 'bioluminescent' : 'sunset';
+    const isVioletWave = config.sideLightStyle === 'violet_zigzag_waves';
     const backZ = config.auditoriumLength / 2;
     const topTierY = (config.seatingRows - 1) * config.rowElevationStep;
-    const portalZ = isBeach ? 12.2 : backZ + 0.08;
-    const gateZ = isBeach ? 16.0 : backZ + 6.4;
+    const portalZ = isBeach ? 12.2 : isVioletWave ? VIOLET_EXIT_DOOR_Z + 0.08 : backZ + 0.08;
+    const gateZ = isBeach ? 16.0 : isVioletWave ? VIOLET_EXIT_DOOR_Z + 6.4 : backZ + 6.4;
     const gateFloorY = isBeach
       ? beachHeightAt(0, gateZ, beachVariant) + 0.04
-      : topTierY;
+      : isVioletWave
+        ? 0
+        : topTierY;
     const portalFloorY = isBeach
       ? beachHeightAt(0, portalZ, beachVariant) + 0.04
-      : topTierY;
+      : isVioletWave
+        ? 0
+        : topTierY;
 
     const st = corridorStateRef.current;
 
@@ -466,10 +486,10 @@ export const FirstPersonCameraRig: React.FC<FirstPersonCameraRigProps> = ({
       proxy,
       {
         x: theme.portalX,
-        y: portalFloorY + 1.64,
+        y: portalFloorY + (isVioletWave ? 1.46 : 1.64),
         z: doorPrepZ,
-        lookX: theme.portalX * 0.6,
-        lookY: config.screenPosition[1] * 0.72,
+        lookX: isVioletWave ? theme.portalX : theme.portalX * 0.6,
+        lookY: isVioletWave ? 1.48 : config.screenPosition[1] * 0.72,
         lookZ: config.screenPosition[2],
         duration: 1.45,
         ease: 'power1.inOut',
@@ -488,7 +508,8 @@ export const FirstPersonCameraRig: React.FC<FirstPersonCameraRigProps> = ({
       1.68,
     );
 
-    // 5. Walk smoothly right through the open auditorium doorway into rear hall aisle
+    const aisleX = seat.nearestAisleX;
+    const targetRowPassageZ = seat.worldPosition[2] + 0.45;
     const lastRowZ = config.firstRowZ + Math.max(0, config.seatingRows - 1) * config.rowSpacing;
     const rearWalkZ = isBeach
       ? 11.15
@@ -499,61 +520,101 @@ export const FirstPersonCameraRig: React.FC<FirstPersonCameraRigProps> = ({
         );
     const hallEntryFloorY = isBeach
       ? beachHeightAt(theme.portalX, rearWalkZ, beachVariant)
-      : topTierY;
+      : isVioletWave
+        ? 0
+        : topTierY;
 
-    tl.to(proxy, {
-      x: theme.portalX,
-      y: hallEntryFloorY + 1.62,
-      z: rearWalkZ,
-      lookX: 0,
-      lookY: config.screenPosition[1] - 0.4,
-      lookZ: config.screenPosition[2],
-      duration: 0.75,
-      ease: 'power1.inOut',
-    });
-
-    const aisleX = seat.nearestAisleX;
-    const targetRowPassageZ = seat.worldPosition[2] + 0.45;
-
-    if (isBeach) {
-      // Curve smoothly around rear Beach Projector Booth housing at [0,0,8.6..9.0]
-      const bypassX = seat.worldPosition[0] < 0 ? -1.42 : 1.42;
+    if (isVioletWave) {
+      // Walk smoothly through the front-right ENTRANCE doors onto the flat promenade, then down to the front apron and up the right aisle
       tl.to(proxy, {
-        x: bypassX,
-        y: beachHeightAt(bypassX, 10.0, beachVariant) + 1.62,
-        z: 10.0,
-        duration: 0.55,
+        x: theme.portalX,
+        y: 1.46,
+        z: VIOLET_EXIT_DOOR_Z - 1.15,
+        lookX: 2.2,
+        lookY: 2.25,
+        lookZ: VIOLET_FIRST_ROW_Z - 1.7,
+        duration: 0.82,
         ease: 'power1.inOut',
       });
+      tl.to(
+        st,
+        {
+          doorOpen: 0,
+          duration: 0.85,
+          ease: 'power2.inOut',
+        },
+        '>-0.2',
+      );
       tl.to(proxy, {
-        x: bypassX,
-        y: beachHeightAt(bypassX, 7.2, beachVariant) + 1.62,
-        z: 7.2,
-        duration: 0.65,
-        ease: 'none',
+        x: theme.portalX,
+        y: 1.58,
+        z: VIOLET_FIRST_ROW_Z - 1.8,
+        lookX: 0,
+        lookY: config.screenPosition[1] - 0.3,
+        lookZ: config.screenPosition[2],
+        duration: 1.15,
+        ease: 'power2.inOut',
       });
-    } else if (Math.abs(aisleX - theme.portalX) > 0.18) {
       tl.to(proxy, {
         x: aisleX,
-        y: topTierY + 1.64,
-        z: rearWalkZ,
-        duration: 0.72,
-        ease: 'power2.inOut',
+        y: Math.max(1.62, seat.worldPosition[1] * 0.45),
+        z: Math.min(VIOLET_FIRST_ROW_Z - 0.7, targetRowPassageZ),
+        duration: 0.78,
+        ease: 'power1.inOut',
       });
+    } else {
+      // 5. Walk smoothly right through the open auditorium doorway into rear hall aisle
+      tl.to(proxy, {
+        x: theme.portalX,
+        y: hallEntryFloorY + 1.62,
+        z: rearWalkZ,
+        lookX: 0,
+        lookY: config.screenPosition[1] - 0.4,
+        lookZ: config.screenPosition[2],
+        duration: 0.75,
+        ease: 'power1.inOut',
+      });
+
+      if (isBeach) {
+        // Curve smoothly around rear Beach Projector Booth housing at [0,0,8.6..9.0]
+        const bypassX = seat.worldPosition[0] < 0 ? -1.42 : 1.42;
+        tl.to(proxy, {
+          x: bypassX,
+          y: beachHeightAt(bypassX, 10.0, beachVariant) + 1.62,
+          z: 10.0,
+          duration: 0.55,
+          ease: 'power1.inOut',
+        });
+        tl.to(proxy, {
+          x: bypassX,
+          y: beachHeightAt(bypassX, 7.2, beachVariant) + 1.62,
+          z: 7.2,
+          duration: 0.65,
+          ease: 'none',
+        });
+      } else if (Math.abs(aisleX - theme.portalX) > 0.18) {
+        tl.to(proxy, {
+          x: aisleX,
+          y: topTierY + 1.64,
+          z: rearWalkZ,
+          duration: 0.72,
+          ease: 'power2.inOut',
+        });
+      }
+
+      // Gently close auditorium entrance doors behind guest as they head down toward their row
+      tl.to(
+        st,
+        {
+          doorOpen: 0,
+          duration: 0.85,
+          ease: 'power2.inOut',
+        },
+        '>-0.25',
+      );
     }
 
-    // Gently close auditorium entrance doors behind guest as they head down toward their row
-    tl.to(
-      st,
-      {
-        doorOpen: 0,
-        duration: 0.85,
-        ease: 'power2.inOut',
-      },
-      '>-0.25',
-    );
-
-    const startWalkZ = isBeach ? 7.2 : rearWalkZ;
+    const startWalkZ = isBeach ? 7.2 : isVioletWave ? VIOLET_FIRST_ROW_Z - 0.7 : rearWalkZ;
     const aisleDistance = Math.abs(startWalkZ - targetRowPassageZ);
     const walkDuration = Math.min(2.2, Math.max(0.95, aisleDistance * 0.14));
     tl.to(proxy, {
@@ -1101,9 +1162,9 @@ export const FirstPersonCameraRig: React.FC<FirstPersonCameraRigProps> = ({
       wp.z += wp.velZ * dt;
 
       const st = corridorStateRef.current;
-      const doorProx = resolveWalkCollision(wp, st.doorOpen, st.gateOpen, config, colliders);
+      const doorProx = resolveWalkCollision(wp, st.doorOpen, st.gateOpen, config, colliders, wp.groundY);
 
-      // Proximity-activated rear doors & entrance turnstile paddles in Walk Mode
+      // Proximity-activated doors & entrance turnstile paddles in Walk Mode
       st.doorOpen = THREE.MathUtils.damp(st.doorOpen, doorProx.nearPortal ? 1 : 0, 6.0, dt);
       st.gateOpen = THREE.MathUtils.damp(st.gateOpen, doorProx.nearGate ? 1 : 0, 7.5, dt);
       if (doorProx.nearGate) {
@@ -1130,7 +1191,7 @@ export const FirstPersonCameraRig: React.FC<FirstPersonCameraRigProps> = ({
         onWalkDoorStateChangeRef.current?.(lastDoorStateRef.current);
       }
 
-      const targetGroundY = getWalkFloorHeight(wp.x, wp.z, config);
+      const targetGroundY = getWalkFloorHeight(wp.x, wp.z, config, wp.groundY);
       wp.groundY = THREE.MathUtils.damp(wp.groundY, targetGroundY, 16, dt);
 
       const horizontalSpeed = Math.hypot(wp.velX, wp.velZ);

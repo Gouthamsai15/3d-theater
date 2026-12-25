@@ -5,6 +5,10 @@ import { StepProgressBar } from '../../components/common/StepProgressBar';
 import { SeatData } from '../../types/cinema';
 import { findBestSeatForTheater } from '../../config/seating/seatRecommendation';
 import { isFourSeatPodBreakAfter } from '../../config/seating/seatGenerator';
+import {
+  VIOLET_WAVE_ROWS,
+  VIOLET_WAVE_SECTIONS,
+} from '../../config/seating/violetWaveLayout';
 import { getPortalLayoutMetrics } from '../../three/models/corridorThemes';
 
 export const SeatSelectionPage: React.FC = () => {
@@ -226,6 +230,84 @@ export const SeatSelectionPage: React.FC = () => {
           {/* Interactive 2D Seating Map */}
           <div className="lg:col-span-8 rounded-lg sm:rounded-xl border border-white/[0.08] bg-[#0B0C10] p-2.5 sm:p-8 overflow-x-auto">
             {/* Seat Grid Rows — Unified Back-to-Front Multiplex Map for ALL Theaters (Screen at Bottom) */}
+            {config.theaterId === 'standard_2d_violet_wave' ? (
+              <div className="min-w-max mx-auto flex flex-col gap-5 sm:gap-7">
+
+                {VIOLET_WAVE_SECTIONS.map((section) => {
+                  const sectionRows = section.rowIndices
+                    .map((idx) => ({
+                      spec: VIOLET_WAVE_ROWS.find((r) => r.rowIndex === idx)!,
+                      seats: rowsGrouped.find(([rIdx]) => rIdx === idx)?.[1].seats ?? [],
+                    }))
+                    .filter((entry) => entry.spec && entry.seats.length > 0);
+                  const vwSize = 'h-[19px] w-[19px] sm:h-7 sm:w-7 text-[7.5px] sm:text-[9.5px]';
+                  return (
+                    <div key={section.id} className="flex flex-col gap-2 sm:gap-2.5">
+                      <div className="flex items-center justify-between border-b border-white/[0.1] pb-1.5 px-1">
+                        <span className="text-[11px] sm:text-xs font-semibold tracking-[0.14em] text-[#F4F1EA]/90">
+                          {section.label}
+                        </span>
+                        <span className="font-mono-tabular text-[10px] sm:text-[11px] text-neutral-400">
+                          {section.id === 'prime'
+                            ? 'Rows G–O · Includes 3-seat right wing (22–24)'
+                            : 'Rows A–F · Front-right ENTRANCE promenade'}
+                        </span>
+                      </div>
+                      <div className="flex flex-col gap-1.5 sm:gap-2">
+                        {sectionRows.map(({ spec, seats }) => {
+                          const leftSeats = seats.filter((s) => s.seatNumber <= 12);
+                          const centerRight = seats.filter((s) => s.seatNumber >= 13 && s.seatNumber <= 21);
+                          const rightWing = seats.filter((s) => s.seatNumber >= 22);
+                          return (
+                            <div key={spec.rowLabel} className="flex items-center gap-1.5 sm:gap-3">
+                              <span className="font-mono-tabular w-4 sm:w-6 text-right text-[10px] sm:text-xs font-medium text-neutral-400">
+                                {spec.rowLabel}
+                              </span>
+                              {/* Left Block (12 seats) */}
+                              <div className="flex items-center gap-1 sm:gap-1.5">
+                                {leftSeats.map((s) => renderSeatButton(s, vwSize))}
+                              </div>
+                              {/* Center Blue-Violet Stepped Aisle */}
+                              <div className="w-3 sm:w-7 flex items-center justify-center text-[8px] sm:text-[10px] text-violet-300/75 select-none">
+                                ·
+                              </div>
+                              {/* Center-Right Block (9 seats) */}
+                              <div className="flex items-center gap-1 sm:gap-1.5">
+                                {centerRight.map((s) => renderSeatButton(s, vwSize))}
+                              </div>
+                              {/* Wide Right Blue-Violet Main Stepped Aisle */}
+                              <div className="w-4 sm:w-10 flex items-center justify-center text-[8px] sm:text-[10px] text-violet-300/85 select-none">
+                                {spec.rowIndex === 9 ? '↑↓' : '·'}
+                              </div>
+                              {/* Upper-Right 3-Seat Wing (G-O) or Front-Right ENTRANCE Alcove Marker (F) */}
+                              <div className="flex items-center gap-1 sm:gap-1.5 w-[65px] sm:w-[96px] justify-center">
+                                {rightWing.length > 0 ? (
+                                  rightWing.map((s) => renderSeatButton(s, vwSize))
+                                ) : spec.rowIndex === 5 ? (
+                                  <span className="text-[7px] sm:text-[9px] font-bold tracking-wider text-amber-300 bg-amber-950/80 border border-amber-500/50 rounded px-1.5 py-0.5 whitespace-nowrap">
+                                    ENTRANCE ↓
+                                  </span>
+                                ) : null}
+                              </div>
+                              <span className="font-mono-tabular w-4 sm:w-6 text-left text-[10px] sm:text-xs font-medium text-neutral-400">
+                                {spec.rowLabel}
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
+
+                <div className="mx-auto mt-3 sm:mt-5 max-w-lg w-full text-center">
+                  <div className="mx-auto h-2.5 sm:h-3.5 w-full rounded-b-sm border border-[#c4b5fd]/45 bg-gradient-to-t from-[#8b5cf6]/30 to-transparent" />
+                  <p className="mt-1.5 text-[11px] sm:text-xs font-medium text-neutral-400">
+                    All eyes this way please — Screen
+                  </p>
+                </div>
+              </div>
+            ) : (
             <div className="min-w-max mx-auto flex flex-col gap-5 sm:gap-7">
                 {/* Entrance Position Indicator Aligned to Real Auditorium Door */}
                 <div
@@ -328,6 +410,7 @@ export const SeatSelectionPage: React.FC = () => {
                   </p>
                 </div>
               </div>
+            )}
 
             {config.seatsPerRow >= 20 && (
               <p className="sm:hidden mt-2.5 text-center text-[10px] text-neutral-500">

@@ -116,6 +116,17 @@ export function getPortalLayoutMetrics(config: TheaterConfiguration): PortalLayo
     };
   }
 
+  if (style === 'violet_zigzag_waves') {
+    return {
+      portalX: 10.6,
+      portalW: 1.72,
+      portalH: 1.76,
+      isSingleDoor: false,
+      hingeSide: 1,
+      doorMode: 'swing',
+    };
+  }
+
   const isIce = config.environmentProfile.architectureStyle === 'ice';
   const isBeach = config.environmentProfile.architectureStyle === 'beach';
 
@@ -339,6 +350,33 @@ export function getCorridorThemeConfig(config: TheaterConfiguration): CorridorTh
         ticketAccent: '#f5c25b',
         gateBodyColor: '#161114',
         gateTrimColor: '#d4af37',
+      };
+
+    case 'violet_zigzag_waves':
+      return {
+        ...base,
+        corridorWidth: 2.74,
+        corridorHeight: 2.95,
+        corridorLength: 11.12,
+        wallPattern: 'imax_slanted',
+        primaryWallColor: '#1b141c',
+        secondaryWallColor: '#6f2968',
+        trimColor: '#120f14',
+        metalColor: '#9ca3af',
+        accentColor: '#957aff',
+        secondaryAccentColor: '#22c55e',
+        ceilingColor: '#1a1518',
+        floorColor: '#6e6272',
+        runnerColor: '#8d8190',
+        runnerBorderColor: '#7c6ff7',
+        doorPrimaryColor: '#1a151c',
+        doorSecondaryColor: '#84337c',
+        doorHandleColor: '#cbd5e1',
+        ticketBgPrimary: '#241326',
+        ticketBgSecondary: '#6f2968',
+        ticketAccent: '#c4b5fd',
+        gateBodyColor: '#18131a',
+        gateTrimColor: '#957aff',
       };
 
     case 'imax_cobalt_wave':

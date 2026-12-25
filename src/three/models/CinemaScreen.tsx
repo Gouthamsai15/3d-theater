@@ -1728,13 +1728,14 @@ export const CinemaScreen: React.FC<CinemaScreenProps> = ({
   const isParametricObsidian = sideLightStyle === 'parametric_obsidian_waves';
   const isBiophilicMoss = sideLightStyle === 'biophilic_crystalline_moss';
   const isSovereign2d = sideLightStyle === 'sovereign_wave_mandap';
+  const isVioletWave = sideLightStyle === 'violet_zigzag_waves';
   const stageFootlightIntensity = lightFactor * 0.95;
 
   return (
     <group>
       <group position={screenPosition}>
-        {/* Sleek Matte/Satin Black Acoustic Outer Frame (omitted for seamless frameless floating Dolby, ScreenX 270, Mandap, Obsidian Wave, Sylva Moss, Sovereign Grand, 4DX Exo-Skeleton & Beach truss screens) */}
-        {!isBeach && !isDolbyFloating && !isScreenX && !isMandap2d && !isParametricObsidian && !isBiophilicMoss && !isSovereign2d && !isExoskeleton4dx && (
+        {/* Sleek Matte/Satin Black Acoustic Outer Frame (omitted for seamless frameless floating Dolby, ScreenX 270, Mandap, Obsidian Wave, Sylva Moss, Sovereign Grand, Violet Wave, 4DX Exo-Skeleton & Beach truss screens) */}
+        {!isBeach && !isDolbyFloating && !isScreenX && !isMandap2d && !isParametricObsidian && !isBiophilicMoss && !isSovereign2d && !isVioletWave && !isExoskeleton4dx && (
           <mesh geometry={outerFrameGeo} position={[0, 0, -0.05]}>
             <meshStandardMaterial
               color={
@@ -1873,6 +1874,7 @@ export const CinemaScreen: React.FC<CinemaScreenProps> = ({
           !isParametricObsidian &&
           !isBiophilicMoss &&
           !isSovereign2d &&
+          !isVioletWave &&
           !isPrivateVolcanic &&
           !isPrivateChampagne && (
             <mesh position={[0, -screenHeight / 2 - 0.14, 0.06]}>

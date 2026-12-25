@@ -641,6 +641,38 @@ export function createCarpetTexture(
         ctx.fill();
       }
     }
+  } else if (sideLightStyle === 'violet_zigzag_waves') {
+    // Soft mauve-grey / cool lavender-taupe woven multiplex swirl broadloom matching reference photograph
+    ctx.fillStyle = '#8b7f8e';
+    ctx.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 11000; i++) {
+      const px = (i * 73 + (i % 23) * 13) % 512;
+      const py = (i * 127 + (i % 19) * 17) % 512;
+      ctx.fillStyle =
+        i % 7 === 0
+          ? 'rgba(176, 162, 182, 0.34)'
+          : i % 4 === 0
+            ? 'rgba(92, 80, 96, 0.36)'
+            : i % 2 === 0
+              ? 'rgba(128, 114, 134, 0.3)'
+              : 'rgba(64, 54, 68, 0.28)';
+      ctx.fillRect(px, py, 2, 2);
+    }
+    // Subtle concentric organic loop-pile swirl motifs
+    ctx.strokeStyle = 'rgba(72, 60, 78, 0.22)';
+    ctx.lineWidth = 1.6;
+    for (let y = 32; y < 512; y += 64) {
+      for (let x = 32; x < 512; x += 64) {
+        const jx = ((x * 13 + y * 7) % 14) - 7;
+        const jy = ((x * 11 + y * 17) % 14) - 7;
+        ctx.beginPath();
+        ctx.arc(x + jx, y + jy, 18, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(x + jx, y + jy, 9, 0, Math.PI * 1.65);
+        ctx.stroke();
+      }
+    }
   } else if (sideLightStyle === 'parametric_obsidian_waves') {
     // Deep matte carbon-obsidian commercial broadloom with crisp charcoal woven micro-texture
     ctx.fillStyle = '#0c0d12';

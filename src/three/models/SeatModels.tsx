@@ -1250,6 +1250,7 @@ const IndoorSeatModels: React.FC<SeatModelsProps> = ({
   const isMandapSeat = seatModel === 'mandap_royal_stadium';
   const isParametricPurpleSeat = seatModel === 'charcoal_purple_stadium';
   const isBiophilicMossSeat = seatModel === 'charcoal_moss_rocker';
+  const isVioletWaveSeat = config.theaterId === 'standard_2d_violet_wave';
   const isVolcanicCopperSeat = isMultiplexStadium && config.theaterId === 'standard_2d';
   const isImaxRocker = seatModel === 'imax_rocker';
   const isTreeOfLifeSeat = seatModel === 'imax_tree_walnut';
@@ -1427,46 +1428,51 @@ const IndoorSeatModels: React.FC<SeatModelsProps> = ({
       isTreeOfLifeSeat ||
       isDolbyVeilSeat;
 
-    const primaryMat = applyScreenBounceToMaterial(
-      new THREE.MeshPhysicalMaterial({
-        color: '#ffffff',
-        map: upholsteryTex.map,
-        normalMap: upholsteryTex.normalMap,
-        normalScale: new THREE.Vector2(
-          isFabricSheenSeat ? 0.52 : 0.68,
-          isFabricSheenSeat ? 0.52 : 0.68,
-        ),
-        roughnessMap: upholsteryTex.roughnessMap,
-        roughness: isFabricSheenSeat
-          ? Math.min(1.0, basePrimaryRoughness * 1.06)
-          : Math.min(0.95, basePrimaryRoughness * 1.24),
-        metalness: isFabricSheenSeat
-          ? 0.01
-          : isImaxRocker || isExoskeleton4dxPod || isKinetic4dxPod
-            ? 0.05
-            : 0.07,
-        sheen: isFabricSheenSeat ? 0.74 : 0.0,
-        sheenRoughness: isFabricSheenSeat ? 0.68 : 1.0,
-        sheenColor: new THREE.Color(
-          isTreeOfLifeSeat
-            ? '#7fa891'
-            : isWalnutLoveseat || isChampagneDaybed
-              ? '#e6d8c3'
-              : '#cbd5e1',
-        ),
-        clearcoat: isFabricSheenSeat
-          ? 0.0
-          : isExoskeleton4dxPod || isKinetic4dxPod
-            ? 0.36
-            : 0.28,
-        clearcoatRoughness: isFabricSheenSeat
-          ? 0.5
-          : isDolbyObsidianSeat || isDolbyCobaltSeat || isDolbyKakatiyaSeat || isDolbyDeccanSeat
-            ? 0.36
-            : 0.42,
-      }),
-      screenBounceUniforms,
-    );
+    const primaryMat = isVioletWaveSeat
+      ? new THREE.MeshLambertMaterial({
+          color: '#ffffff',
+          map: upholsteryTex.map,
+        })
+      : applyScreenBounceToMaterial(
+          new THREE.MeshPhysicalMaterial({
+            color: '#ffffff',
+            map: upholsteryTex.map,
+            normalMap: upholsteryTex.normalMap,
+            normalScale: new THREE.Vector2(
+              isFabricSheenSeat ? 0.52 : 0.68,
+              isFabricSheenSeat ? 0.52 : 0.68,
+            ),
+            roughnessMap: upholsteryTex.roughnessMap,
+            roughness: isFabricSheenSeat
+              ? Math.min(1.0, basePrimaryRoughness * 1.06)
+              : Math.min(0.95, basePrimaryRoughness * 1.24),
+            metalness: isFabricSheenSeat
+              ? 0.01
+              : isImaxRocker || isExoskeleton4dxPod || isKinetic4dxPod
+                ? 0.05
+                : 0.07,
+            sheen: isFabricSheenSeat ? 0.74 : 0.0,
+            sheenRoughness: isFabricSheenSeat ? 0.68 : 1.0,
+            sheenColor: new THREE.Color(
+              isTreeOfLifeSeat
+                ? '#7fa891'
+                : isWalnutLoveseat || isChampagneDaybed
+                  ? '#e6d8c3'
+                  : '#cbd5e1',
+            ),
+            clearcoat: isFabricSheenSeat
+              ? 0.0
+              : isExoskeleton4dxPod || isKinetic4dxPod
+                ? 0.36
+                : 0.28,
+            clearcoatRoughness: isFabricSheenSeat
+              ? 0.5
+              : isDolbyObsidianSeat || isDolbyCobaltSeat || isDolbyKakatiyaSeat || isDolbyDeccanSeat
+                ? 0.36
+                : 0.42,
+          }),
+          screenBounceUniforms,
+        );
     const trimMat = applyScreenBounceToMaterial(
       new THREE.MeshPhysicalMaterial({
         map: isChampagneDaybed ? upholsteryTex.map : undefined,
@@ -1617,12 +1623,13 @@ const IndoorSeatModels: React.FC<SeatModelsProps> = ({
                       : isBiophilicMossSeat
                         ? '#272c30'
                         : '#272a31',
-        roughness: isDolbyVeilSeat ? 0.42 : isDolbyKakatiyaSeat || isDolbyDeccanSeat ? 0.44 : isIceObsidianRecliner || isMultiplexScreenXRocker || isMandapSeat || isParametricPurpleSeat || isBiophilicMossSeat ? 0.92 : isIceRecliner || isIceCobaltArmchair ? 0.52 : 0.85,
-        metalness: isDolbyVeilSeat || isDolbyKakatiyaSeat || isDolbyDeccanSeat ? 0.04 : 0.02,
-        sheen: isDolbyVeilSeat || isDolbyKakatiyaSeat || isDolbyDeccanSeat ? 0.0 : 0.55,
-        sheenRoughness: 0.74,
-        clearcoat: isDolbyVeilSeat || isDolbyKakatiyaSeat || isDolbyDeccanSeat || isIceRecliner ? 0.24 : 0.0,
-        clearcoatRoughness: 0.4,
+        roughness: isVioletWaveSeat ? 1.0 : isDolbyVeilSeat ? 0.42 : isDolbyKakatiyaSeat || isDolbyDeccanSeat ? 0.44 : isIceObsidianRecliner || isMultiplexScreenXRocker || isMandapSeat || isParametricPurpleSeat || isBiophilicMossSeat ? 0.92 : isIceRecliner || isIceCobaltArmchair ? 0.52 : 0.85,
+        metalness: isVioletWaveSeat ? 0.0 : isDolbyVeilSeat || isDolbyKakatiyaSeat || isDolbyDeccanSeat ? 0.04 : 0.02,
+        sheen: isVioletWaveSeat || isDolbyVeilSeat || isDolbyKakatiyaSeat || isDolbyDeccanSeat ? 0.0 : 0.55,
+        sheenRoughness: isVioletWaveSeat ? 1.0 : 0.74,
+        clearcoat: isVioletWaveSeat ? 0.0 : isDolbyVeilSeat || isDolbyKakatiyaSeat || isDolbyDeccanSeat || isIceRecliner ? 0.24 : 0.0,
+        clearcoatRoughness: isVioletWaveSeat ? 1.0 : 0.4,
+        envMapIntensity: isVioletWaveSeat ? 0 : 1,
       }),
       screenBounceUniforms,
     );
@@ -1643,8 +1650,9 @@ const IndoorSeatModels: React.FC<SeatModelsProps> = ({
                     : isAny4dxPod
                       ? '#1a1d24'
                       : '#121318',
-        roughness: isThunder4dxPod ? 0.26 : isScreenXPit ? 0.32 : isWalnutLoveseat || isChampagneDaybed ? 0.28 : isMultiplexStadium || isParametricPurpleSeat || isBiophilicMossSeat || isImaxRocker || isTreeOfLifeSeat ? 0.8 : 0.36,
-        metalness: isThunder4dxPod ? 0.88 : isScreenXPit ? 0.82 : isWalnutLoveseat || isChampagneDaybed ? 0.85 : isMultiplexStadium || isParametricPurpleSeat || isBiophilicMossSeat || isImaxRocker || isTreeOfLifeSeat ? 0.15 : 0.78,
+        roughness: isVioletWaveSeat ? 1.0 : isThunder4dxPod ? 0.26 : isScreenXPit ? 0.32 : isWalnutLoveseat || isChampagneDaybed ? 0.28 : isMultiplexStadium || isParametricPurpleSeat || isBiophilicMossSeat || isImaxRocker || isTreeOfLifeSeat ? 0.8 : 0.36,
+        metalness: isVioletWaveSeat ? 0.0 : isThunder4dxPod ? 0.88 : isScreenXPit ? 0.82 : isWalnutLoveseat || isChampagneDaybed ? 0.85 : isMultiplexStadium || isParametricPurpleSeat || isBiophilicMossSeat || isImaxRocker || isTreeOfLifeSeat ? 0.15 : 0.78,
+        envMapIntensity: isVioletWaveSeat ? 0 : 1,
       }),
       screenBounceUniforms,
     );

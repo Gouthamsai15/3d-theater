@@ -21,10 +21,16 @@ import { CinemaSpeakers } from './CinemaSpeakers';
 import { buildDeccanJaggedRockGeo, DeccanRockLobe, SideWallLighting } from './SideWallLighting';
 import { BeachEnvironment } from './BeachEnvironment';
 import { ScreenBounceSample } from './CinemaScreen';
-import { getPortalLayoutMetrics } from './corridorThemes';
+import { CorridorAnimationState, getPortalLayoutMetrics } from './corridorThemes';
 import { FourDxLiveTelemetry } from './fourDxTelemetry';
 import { TreeOfLifeImaxCeilingAndStage } from './TreeOfLifeImaxArchitecture';
 import { SovereignGrandCeiling } from './SovereignGrandArchitecture';
+import { VioletWaveCeiling } from './VioletWaveArchitecture';
+import {
+  getVioletTierMetrics,
+  VIOLET_PARAPET_X,
+  VIOLET_RIGHT_WING_START_ROW,
+} from '../../config/seating/violetWaveLayout';
 import { PlanarFloorReflector } from './PlanarFloorReflector';
 import {
   AisleAndTierSafetyRailings,
@@ -45,6 +51,7 @@ interface AuditoriumShellProps {
   fourDxTelemetryRef?: React.MutableRefObject<FourDxLiveTelemetry>;
   screenBounceUniforms?: ScreenBounceUniforms;
   screenBounceRef?: React.MutableRefObject<ScreenBounceSample>;
+  corridorStateRef?: React.MutableRefObject<CorridorAnimationState>;
   isSoftwareGl?: boolean;
 }
 
@@ -408,6 +415,7 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
   fourDxTelemetryRef,
   screenBounceUniforms,
   screenBounceRef,
+  corridorStateRef,
   isSoftwareGl = false,
 }) => {
   const {
@@ -441,6 +449,7 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
   const isMandap2d = sideLightStyle === 'indian_mandap_jali';
   const isParametricObsidian = sideLightStyle === 'parametric_obsidian_waves';
   const isSovereign2d = sideLightStyle === 'sovereign_wave_mandap';
+  const isVioletWave = sideLightStyle === 'violet_zigzag_waves';
   const isCobaltHorizonImax = sideLightStyle === 'imax_cobalt_wave';
   const isReference400Imax = sideLightStyle === 'imax_wood_qrd_400';
   const isZeroStageImax =
@@ -616,7 +625,8 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
   }, [auroraHexCeilingGeo]);
 
   const materials = useMemo(() => {
-    const carpetMat = isSovereign2d
+    const isZeroShineMatte = isSovereign2d || isVioletWave;
+    const carpetMat = isZeroShineMatte
       ? new THREE.MeshLambertMaterial({
           map: textures.carpetMap,
           color: '#ffffff',
@@ -632,28 +642,37 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
           }),
           screenBounceUniforms,
         );
-    const wallMat = applyScreenBounceToMaterial(
-      new THREE.MeshStandardMaterial({
-        map: textures.wallMap,
-        normalMap: textures.wallNormalMap,
-        normalScale: new THREE.Vector2(0.92, 0.92),
-        roughnessMap: textures.wallRoughnessMap,
-        roughness: environmentProfile.architectureStyle === 'private' ? 0.56 : 0.88,
-        metalness: 0.04,
-      }),
-      screenBounceUniforms,
-    );
-    const acousticPanelMat = applyScreenBounceToMaterial(
-      new THREE.MeshStandardMaterial({
-        color: environmentProfile.wallMaterialColor,
-        normalMap: textures.wallNormalMap,
-        normalScale: new THREE.Vector2(0.82, 0.82),
-        roughnessMap: textures.wallRoughnessMap,
-        roughness: 0.94,
-        metalness: 0.02,
-      }),
-      screenBounceUniforms,
-    );
+    const wallMat = isVioletWave
+      ? new THREE.MeshLambertMaterial({
+          map: textures.wallMap,
+          color: '#ffffff',
+        })
+      : applyScreenBounceToMaterial(
+          new THREE.MeshStandardMaterial({
+            map: textures.wallMap,
+            normalMap: textures.wallNormalMap,
+            normalScale: new THREE.Vector2(0.92, 0.92),
+            roughnessMap: textures.wallRoughnessMap,
+            roughness: environmentProfile.architectureStyle === 'private' ? 0.56 : 0.88,
+            metalness: 0.04,
+          }),
+          screenBounceUniforms,
+        );
+    const acousticPanelMat = isVioletWave
+      ? new THREE.MeshLambertMaterial({
+          color: environmentProfile.wallMaterialColor,
+        })
+      : applyScreenBounceToMaterial(
+          new THREE.MeshStandardMaterial({
+            color: environmentProfile.wallMaterialColor,
+            normalMap: textures.wallNormalMap,
+            normalScale: new THREE.Vector2(0.82, 0.82),
+            roughnessMap: textures.wallRoughnessMap,
+            roughness: 0.94,
+            metalness: 0.02,
+          }),
+          screenBounceUniforms,
+        );
     const ceilingMat = applyScreenBounceToMaterial(
       new THREE.MeshStandardMaterial({
         map: tBarCeilingGridMap || espressoTileCeilingMap || imaxTileCeilingMap || undefined,
@@ -702,53 +721,56 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
       new THREE.MeshStandardMaterial({
         color: isSovereign2d
           ? '#5e4c2e'
-          : isReference400Imax
-            ? '#111419'
-            : isModernMultiplex
-              ? '#242832'
-              : isBiophilicMoss
-                ? '#231b16'
-                : environmentProfile.architectureStyle === 'private' ||
-                    sideLightStyle === 'brass_torchieres' ||
-                    sideLightStyle === 'art_deco_stepped_fins' ||
-                    sideLightStyle === 'art_deco_navy_sunburst'
-                  ? '#b89446'
-                  : '#323744',
-        normalMap: isSovereign2d ? undefined : brushedMetalTex.normalMap,
+          : isVioletWave
+            ? '#242026'
+            : isReference400Imax
+              ? '#111419'
+              : isModernMultiplex
+                ? '#242832'
+                : isBiophilicMoss
+                  ? '#231b16'
+                  : environmentProfile.architectureStyle === 'private' ||
+                      sideLightStyle === 'brass_torchieres' ||
+                      sideLightStyle === 'art_deco_stepped_fins' ||
+                      sideLightStyle === 'art_deco_navy_sunburst'
+                    ? '#b89446'
+                    : '#323744',
+        normalMap: isZeroShineMatte ? undefined : brushedMetalTex.normalMap,
         normalScale: new THREE.Vector2(0.35, 0.35),
-        roughnessMap: isSovereign2d ? undefined : brushedMetalTex.roughnessMap,
-        roughness: isSovereign2d ? 0.92 : isReference400Imax ? 0.3 : isModernMultiplex || isBiophilicMoss ? 0.52 : 0.28,
-        metalness: isSovereign2d ? 0.08 : isReference400Imax ? 0.88 : isModernMultiplex ? 0.65 : isBiophilicMoss ? 0.35 : 0.88,
+        roughnessMap: isZeroShineMatte ? undefined : brushedMetalTex.roughnessMap,
+        roughness: isZeroShineMatte ? 1.0 : isReference400Imax ? 0.3 : isModernMultiplex || isBiophilicMoss ? 0.52 : 0.28,
+        metalness: isZeroShineMatte ? 0.0 : isReference400Imax ? 0.88 : isModernMultiplex ? 0.65 : isBiophilicMoss ? 0.35 : 0.88,
+        envMapIntensity: isZeroShineMatte ? 0 : 1,
       }),
       screenBounceUniforms,
     );
     const nosingMat = applyScreenBounceToMaterial(
       new THREE.MeshStandardMaterial({
-        color: isSovereign2d ? '#181a1f' : isReference400Imax ? '#101318' : '#1b1d24',
-        normalMap: isSovereign2d ? undefined : brushedMetalTex.normalMap,
+        color: isZeroShineMatte ? '#181a1f' : isReference400Imax ? '#101318' : '#1b1d24',
+        normalMap: isZeroShineMatte ? undefined : brushedMetalTex.normalMap,
         normalScale: new THREE.Vector2(0.28, 0.28),
-        roughnessMap: isSovereign2d ? undefined : brushedMetalTex.roughnessMap,
-        roughness: isSovereign2d ? 1.0 : isReference400Imax ? 0.32 : 0.38,
-        metalness: isSovereign2d ? 0.0 : isReference400Imax ? 0.84 : 0.74,
-        envMapIntensity: isSovereign2d ? 0 : 1,
+        roughnessMap: isZeroShineMatte ? undefined : brushedMetalTex.roughnessMap,
+        roughness: isZeroShineMatte ? 1.0 : isReference400Imax ? 0.32 : 0.38,
+        metalness: isZeroShineMatte ? 0.0 : isReference400Imax ? 0.84 : 0.74,
+        envMapIntensity: isZeroShineMatte ? 0 : 1,
       }),
       screenBounceUniforms,
     );
     const stageMat = applyScreenBounceToMaterial(
       new THREE.MeshStandardMaterial({
         color: isDolbyFloating ? '#030305' : '#090a0d',
-        roughness: isSovereign2d ? 1.0 : isDolbyFloating ? 0.96 : 0.86,
-        metalness: isDolbyFloating || isSovereign2d ? 0.0 : 0.06,
-        envMapIntensity: isSovereign2d ? 0 : 1,
+        roughness: isZeroShineMatte ? 1.0 : isDolbyFloating ? 0.96 : 0.86,
+        metalness: isDolbyFloating || isZeroShineMatte ? 0.0 : 0.06,
+        envMapIntensity: isZeroShineMatte ? 0 : 1,
       }),
       screenBounceUniforms,
     );
     const darkStoneMat = applyScreenBounceToMaterial(
       new THREE.MeshStandardMaterial({
         color: '#15171c',
-        roughness: isSovereign2d ? 1.0 : 0.86,
-        metalness: isSovereign2d ? 0.0 : 0.06,
-        envMapIntensity: isSovereign2d ? 0 : 1,
+        roughness: isZeroShineMatte ? 1.0 : 0.86,
+        metalness: isZeroShineMatte ? 0.0 : 0.06,
+        envMapIntensity: isZeroShineMatte ? 0 : 1,
       }),
       screenBounceUniforms,
     );
@@ -839,12 +861,13 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
     );
     const brushedAluminumMat = applyScreenBounceToMaterial(
       new THREE.MeshStandardMaterial({
-        color: '#9aa4b2',
-        normalMap: brushedMetalTex.normalMap,
+        color: isZeroShineMatte ? '#3c3e45' : '#9aa4b2',
+        normalMap: isZeroShineMatte ? undefined : brushedMetalTex.normalMap,
         normalScale: new THREE.Vector2(0.34, 0.34),
-        roughnessMap: brushedMetalTex.roughnessMap,
-        roughness: 0.26,
-        metalness: 0.9,
+        roughnessMap: isZeroShineMatte ? undefined : brushedMetalTex.roughnessMap,
+        roughness: isZeroShineMatte ? 1.0 : 0.26,
+        metalness: isZeroShineMatte ? 0.0 : 0.9,
+        envMapIntensity: isZeroShineMatte ? 0 : 1,
       }),
       screenBounceUniforms,
     );
@@ -852,32 +875,36 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
       color: '#d8eefc',
       transparent: true,
       opacity: 0.26,
-      roughness: 0.08,
-      metalness: 0.1,
-      reflectivity: 0.85,
+      roughness: isVioletWave ? 0.9 : 0.08,
+      metalness: isVioletWave ? 0.0 : 0.1,
+      reflectivity: isVioletWave ? 0.0 : 0.85,
+      envMapIntensity: isVioletWave ? 0 : 1,
       depthWrite: false,
     });
     // Dedicated Projection Booth Materials
     const boothInteriorWallMat = new THREE.MeshStandardMaterial({
       color: '#14161d',
-      roughness: 0.85,
-      metalness: 0.12,
+      roughness: isVioletWave ? 1.0 : 0.85,
+      metalness: isVioletWave ? 0.0 : 0.12,
+      envMapIntensity: isVioletWave ? 0 : 1,
     });
     const boothFloorMat = new THREE.MeshStandardMaterial({
       color: '#0e1015',
-      roughness: 0.75,
-      metalness: 0.2,
+      roughness: isVioletWave ? 1.0 : 0.75,
+      metalness: isVioletWave ? 0.0 : 0.2,
+      envMapIntensity: isVioletWave ? 0 : 1,
     });
     const boothGlassMat = new THREE.MeshPhysicalMaterial({
       color: '#1b2638',
       transparent: true,
       opacity: 0.18,
-      roughness: 0.04,
-      metalness: 0.05,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.03,
+      roughness: isVioletWave ? 0.95 : 0.04,
+      metalness: isVioletWave ? 0.0 : 0.05,
+      clearcoat: isVioletWave ? 0.0 : 1.0,
+      clearcoatRoughness: isVioletWave ? 1.0 : 0.03,
       ior: 1.52,
-      reflectivity: 0.92,
+      reflectivity: isVioletWave ? 0.0 : 0.92,
+      envMapIntensity: isVioletWave ? 0 : 1,
       depthWrite: false,
     });
     const projectorBodyMat = new THREE.MeshStandardMaterial({
@@ -1364,6 +1391,9 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
   const topTierY = (seatingRows - 1) * rowElevationStep;
 
   const tiers = useMemo(() => {
+    if (isVioletWave) {
+      return getVioletTierMetrics(backZ);
+    }
     const arr: { row: number; y: number; z: number; depth: number; height: number }[] = [];
     for (let r = 0; r < seatingRows; r++) {
       const y = r * rowElevationStep;
@@ -1379,7 +1409,7 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
       });
     }
     return arr;
-  }, [seatingRows, rowElevationStep, firstRowZ, rowSpacing, backZ]);
+  }, [isVioletWave, seatingRows, rowElevationStep, firstRowZ, rowSpacing, backZ]);
 
   const wallBayZs = useMemo(() => {
     const count = Math.max(3, wallBayCount);
@@ -1977,14 +2007,61 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
       {/* Stepped Seating Tiers + Aluminum Stair Nosing + Micro Step LEDs + Row Badges */}
       {tiers.map((tier) => (
         <group key={`tier-${tier.row}`}>
-          <mesh
-            position={[0, tier.y - tier.height / 2, tier.z]}
-            receiveShadow
-            castShadow
-            material={materials.carpetMat}
-          >
-            <boxGeometry args={[W - 0.1, tier.height, tier.depth]} />
-          </mesh>
+          {isVioletWave && tier.row < VIOLET_RIGHT_WING_START_ROW ? (
+            (() => {
+              // Stop lower rows A–F cleanly at the solid parapet wall so the front-right ENTRANCE promenade walkway stays completely open
+              const leftEdge = -W / 2 + 0.05;
+              const width = VIOLET_PARAPET_X - leftEdge;
+              return (
+                <mesh
+                  position={[leftEdge + width * 0.5, tier.y - tier.height / 2, tier.z]}
+                  receiveShadow
+                  castShadow
+                  material={materials.carpetMat}
+                >
+                  <boxGeometry args={[width, tier.height, tier.depth]} />
+                </mesh>
+              );
+            })()
+          ) : isVioletWave && tier.row >= VIOLET_RIGHT_WING_START_ROW ? (
+            (() => {
+              // Hollow out the ground-floor ENTRANCE corridor tunnel beneath upper-right wing rows G–O (x > VIOLET_PARAPET_X)
+              const leftEdge = -W / 2 + 0.05;
+              const rightEdge = W / 2 - 0.05;
+              const mainW = VIOLET_PARAPET_X - leftEdge;
+              const wingW = rightEdge - VIOLET_PARAPET_X;
+              const deckThickness = 0.1;
+              return (
+                <group>
+                  <mesh
+                    position={[leftEdge + mainW * 0.5, tier.y - tier.height / 2, tier.z]}
+                    receiveShadow
+                    castShadow
+                    material={materials.carpetMat}
+                  >
+                    <boxGeometry args={[mainW, tier.height, tier.depth]} />
+                  </mesh>
+                  <mesh
+                    position={[VIOLET_PARAPET_X + wingW * 0.5, tier.y - deckThickness * 0.5, tier.z]}
+                    receiveShadow
+                    castShadow
+                    material={materials.carpetMat}
+                  >
+                    <boxGeometry args={[wingW, deckThickness, tier.depth]} />
+                  </mesh>
+                </group>
+              );
+            })()
+          ) : (
+            <mesh
+              position={[0, tier.y - tier.height / 2, tier.z]}
+              receiveShadow
+              castShadow
+              material={materials.carpetMat}
+            >
+              <boxGeometry args={[W - 0.1, tier.height, tier.depth]} />
+            </mesh>
+          )}
 
           {/* Curved Tier Riser Arc Rim & Warm-Gold Curved Step Accents (ICE Immersive Cobalt Grand) */}
           {isIceCobalt &&
@@ -3423,42 +3500,50 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
         })()}
 
       {/* Rear Wall Built Around Real Recessed Projection Room Window Opening */}
-      {/* Bottom rear wall carved around corridor portal */}
-      {leftBottomWallW > 0.04 && (
-        <mesh
-          position={[(-W / 2 + portalLeft) / 2, winBot / 2, backZ]}
-          receiveShadow
-          material={materials.wallMat}
-        >
-          <boxGeometry args={[leftBottomWallW, winBot, 0.4]} />
+      {isVioletWave ? (
+        <mesh position={[0, winBot / 2, backZ]} receiveShadow material={materials.wallMat}>
+          <boxGeometry args={[W, winBot, 0.4]} />
         </mesh>
-      )}
-      {rightBottomWallW > 0.04 && (
-        <mesh
-          position={[(portalRight + W / 2) / 2, winBot / 2, backZ]}
-          receiveShadow
-          material={materials.wallMat}
-        >
-          <boxGeometry args={[rightBottomWallW, winBot, 0.4]} />
-        </mesh>
-      )}
-      {topTierY > 0.04 && (
-        <mesh
-          position={[(portalLeft + portalRight) / 2, topTierY / 2, backZ]}
-          receiveShadow
-          material={materials.wallMat}
-        >
-          <boxGeometry args={[portalSpanW, topTierY, 0.4]} />
-        </mesh>
-      )}
-      {winBot - portalTopY > 0.04 && (
-        <mesh
-          position={[(portalLeft + portalRight) / 2, (portalTopY + winBot) / 2, backZ]}
-          receiveShadow
-          material={materials.wallMat}
-        >
-          <boxGeometry args={[portalSpanW, winBot - portalTopY, 0.4]} />
-        </mesh>
+      ) : (
+        <>
+          {/* Bottom rear wall carved around corridor portal */}
+          {leftBottomWallW > 0.04 && (
+            <mesh
+              position={[(-W / 2 + portalLeft) / 2, winBot / 2, backZ]}
+              receiveShadow
+              material={materials.wallMat}
+            >
+              <boxGeometry args={[leftBottomWallW, winBot, 0.4]} />
+            </mesh>
+          )}
+          {rightBottomWallW > 0.04 && (
+            <mesh
+              position={[(portalRight + W / 2) / 2, winBot / 2, backZ]}
+              receiveShadow
+              material={materials.wallMat}
+            >
+              <boxGeometry args={[rightBottomWallW, winBot, 0.4]} />
+            </mesh>
+          )}
+          {topTierY > 0.04 && (
+            <mesh
+              position={[(portalLeft + portalRight) / 2, topTierY / 2, backZ]}
+              receiveShadow
+              material={materials.wallMat}
+            >
+              <boxGeometry args={[portalSpanW, topTierY, 0.4]} />
+            </mesh>
+          )}
+          {winBot - portalTopY > 0.04 && (
+            <mesh
+              position={[(portalLeft + portalRight) / 2, (portalTopY + winBot) / 2, backZ]}
+              receiveShadow
+              material={materials.wallMat}
+            >
+              <boxGeometry args={[portalSpanW, winBot - portalTopY, 0.4]} />
+            </mesh>
+          )}
+        </>
       )}
       {/* Top rear wall above booth window */}
       {H - winTop > 0.05 && (
@@ -3534,7 +3619,7 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
         )}
 
       {/* ICE Light-Trap Vomitory Hood + Rear Wall Flanking Posters (animated doors handled by EntranceCorridor3D) */}
-      {!isPrivateVolcanic && !isPrivateChampagne && !isObsidianScreenX && (
+      {!isPrivateVolcanic && !isPrivateChampagne && !isObsidianScreenX && !isVioletWave && (
         <group position={[0, Math.min(winBot - 1.35, topTierY + 1.15), backZ - 0.24]}>
           {/* Light-Trap Dark Acoustic Vomitory Vestibule Hood & Side Baffles for ICE Theater */}
           {isIce && (
@@ -3591,7 +3676,7 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
       )}
 
       {/* Acoustic Certification Wall Plaques Beside Auditorium Entrance Doors */}
-      {(() => {
+      {!isVioletWave && (() => {
         const plaqueY = Math.min(winBot - 0.92, topTierY + 1.48);
         const minClearOffset = portal.portalW * 0.5 + 0.44;
         const candidateSides = portal.portalX >= 0 ? [-1, 1] : [1, -1];
@@ -4394,6 +4479,7 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
         acousticPanelMat={materials.acousticPanelMat}
         wallMat={materials.wallMat}
         screenBounceUniforms={screenBounceUniforms}
+        corridorStateRef={corridorStateRef}
       />
 
       {/* ===================================================================== */}
@@ -7263,6 +7349,14 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
 
       {isSovereign2d && (
         <SovereignGrandCeiling
+          config={config}
+          lightFactor={lightFactor}
+          screenBounceUniforms={screenBounceUniforms}
+        />
+      )}
+
+      {isVioletWave && (
+        <VioletWaveCeiling
           config={config}
           lightFactor={lightFactor}
           screenBounceUniforms={screenBounceUniforms}

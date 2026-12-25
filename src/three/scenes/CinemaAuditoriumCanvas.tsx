@@ -312,6 +312,7 @@ export const CinemaAuditoriumCanvas: React.FC<CinemaAuditoriumCanvasProps> = Rea
             fourDxTelemetryRef={fourDxTelemetryRef}
             screenBounceUniforms={screenBounceUniforms}
             screenBounceRef={screenBounceRef}
+            corridorStateRef={corridorStateRef}
             isSoftwareGl={webglInfo.isSoftwareGl || graphicsQuality === 'low'}
           />
 

@@ -20,6 +20,13 @@ import {
   beachShorelineZ,
 } from '../models/beachTerrain';
 import { getCorridorThemeConfig } from '../models/corridorThemes';
+import {
+  VIOLET_EXIT_DOOR_CENTER_X,
+  VIOLET_EXIT_DOOR_Z,
+  VIOLET_PARAPET_X,
+  VIOLET_PARAPET_Z_BACK,
+  VIOLET_PARAPET_Z_FRONT,
+} from '../../config/seating/violetWaveLayout';
 
 export const PLAYER_RADIUS = 0.24;
 
@@ -147,6 +154,8 @@ export function getSideWallClearanceX(config: TheaterConfiguration): number {
       return 0.74;
     case 'sovereign_wave_mandap':
       return 0.88;
+    case 'violet_zigzag_waves':
+      return 0.86;
     default:
       return 0.68;
   }
@@ -163,13 +172,12 @@ export function buildTheaterColliders(
   const W = config.auditoriumWidth;
   const style = config.sideLightStyle;
 
+  const isVioletWaveStyle = style === 'violet_zigzag_waves';
   const portalX = theme.portalX;
   const portalW = theme.portalW;
-  const portalZ = isBeach ? 12.2 : backZ;
-  const gateZ = isBeach ? 16.0 : backZ + 6.4;
-  const corridorEndZ = isBeach
-    ? portalZ + theme.corridorLength
-    : backZ + theme.corridorLength;
+  const portalZ = isBeach ? 12.2 : isVioletWaveStyle ? VIOLET_EXIT_DOOR_Z : backZ;
+  const gateZ = isBeach ? 16.0 : portalZ + 6.4;
+  const corridorEndZ = portalZ + theme.corridorLength;
   const corridorHalfW = Math.max(0.65, theme.corridorWidth * 0.5 - PLAYER_RADIUS - 0.08);
   const sideClearanceX = getSideWallClearanceX(config);
 
@@ -693,6 +701,50 @@ export function buildTheaterColliders(
     });
   }
 
+  // Violet Wave 342 front-right ENTRANCE promenade parapet & full 11.12m under-balcony corridor walls
+  if (style === 'violet_zigzag_waves') {
+    // Solid matte-black sloped parapet separating the wide right stepped aisle from the flat ENTRANCE promenade
+    solidBoxes.push({
+      cx: VIOLET_PARAPET_X,
+      cz: (VIOLET_PARAPET_Z_FRONT + VIOLET_PARAPET_Z_BACK) * 0.5,
+      halfW: 0.12 + PLAYER_RADIUS,
+      halfD: (VIOLET_PARAPET_Z_BACK - VIOLET_PARAPET_Z_FRONT) * 0.5 + PLAYER_RADIUS * 0.35,
+    });
+    // Left doorway jamb flanking the open 1.72m ENTRANCE opening (x ∈ [9.74, 11.46])
+    solidBoxes.push({
+      cx: 9.4,
+      cz: VIOLET_EXIT_DOOR_Z + 0.08,
+      halfW: 0.34 + PLAYER_RADIUS,
+      halfD: 0.12 + PLAYER_RADIUS,
+    });
+    // Right doorway jamb flanking the open 1.72m ENTRANCE opening
+    solidBoxes.push({
+      cx: 11.83,
+      cz: VIOLET_EXIT_DOOR_Z + 0.08,
+      halfW: 0.37 + PLAYER_RADIUS,
+      halfD: 0.12 + PLAYER_RADIUS,
+    });
+    // Full under-balcony corridor back end wall & enclosing side walls (z = 2.92 .. 14.04)
+    solidBoxes.push({
+      cx: VIOLET_EXIT_DOOR_CENTER_X,
+      cz: corridorEndZ + 0.08,
+      halfW: 1.55 + PLAYER_RADIUS,
+      halfD: 0.12 + PLAYER_RADIUS,
+    });
+    solidBoxes.push({
+      cx: VIOLET_EXIT_DOOR_CENTER_X - (theme.corridorWidth * 0.5 + 0.08),
+      cz: (VIOLET_EXIT_DOOR_Z + corridorEndZ) * 0.5,
+      halfW: 0.1 + PLAYER_RADIUS,
+      halfD: (corridorEndZ - VIOLET_EXIT_DOOR_Z) * 0.5,
+    });
+    solidBoxes.push({
+      cx: VIOLET_EXIT_DOOR_CENTER_X + (theme.corridorWidth * 0.5 + 0.08),
+      cz: (VIOLET_EXIT_DOOR_Z + corridorEndZ) * 0.5,
+      halfW: 0.1 + PLAYER_RADIUS,
+      halfD: (corridorEndZ - VIOLET_EXIT_DOOR_Z) * 0.5,
+    });
+  }
+
   return {
     seatBlocks,
     seatGazeBoxes,
@@ -715,6 +767,7 @@ export function getWalkFloorHeight(
   x: number,
   z: number,
   config: TheaterConfiguration,
+  currentGroundY = 0,
 ): number {
   const isBeach = config.environmentProfile.architectureStyle === 'beach';
   if (isBeach) {
@@ -723,6 +776,17 @@ export function getWalkFloorHeight(
     const terrainY = beachHeightAt(x, z, variant);
     const onPier = Math.abs(x) <= 1.65 && z >= 12.2;
     return Math.max(BEACH_WATER_Y + 0.14, terrainY + (onPier ? 0.05 : 0));
+  }
+
+  // In Violet Wave 342, the front-right ENTRANCE promenade (beside rows A–F)
+  // and full ground-floor entrance corridor (under rows G–O) stay completely flat at y = 0.
+  if (
+    config.sideLightStyle === 'violet_zigzag_waves' &&
+    currentGroundY < 1.1 &&
+    x >= VIOLET_PARAPET_X - 0.12 &&
+    z <= VIOLET_EXIT_DOOR_Z + 11.4
+  ) {
+    return 0;
   }
 
   const rows = Math.max(1, config.seatingRows);
@@ -826,7 +890,9 @@ export function resolveWalkCollision(
   gateOpen: number,
   config: TheaterConfiguration,
   colliders: TheaterColliderSet,
+  currentGroundY = 0,
 ): WalkDoorProximity {
+  const isVioletWave = config.sideLightStyle === 'violet_zigzag_waves';
   const W = config.auditoriumWidth;
   const L = config.auditoriumLength;
   const backZ = L / 2;
@@ -865,7 +931,12 @@ export function resolveWalkCollision(
       return;
     }
 
-    const inCorridor = pos.z > backZ - 0.35;
+    const inVioletCorridor =
+      isVioletWave &&
+      currentGroundY < 1.1 &&
+      pos.x >= VIOLET_PARAPET_X - 0.12 &&
+      pos.z > VIOLET_EXIT_DOOR_Z + 0.18;
+    const inCorridor = inVioletCorridor || (!isVioletWave && pos.z > backZ - 0.35);
     const minFrontZ =
       config.screenPosition[2] + getCurvedScreenSurfaceZ(pos.x, config) + 0.62;
 
@@ -875,22 +946,34 @@ export function resolveWalkCollision(
         colliders.portalX - colliders.corridorHalfW,
         colliders.portalX + colliders.corridorHalfW,
       );
-      if (pos.z < backZ + 0.32) {
-        // Inside portal doorway thickness: keep within portal opening jambs
-        pos.x = THREE.MathUtils.clamp(
-          pos.x,
-          colliders.portalX - portalHalfClearance,
-          colliders.portalX + portalHalfClearance,
-        );
+      if (inVioletCorridor) {
+        if (pos.z < VIOLET_EXIT_DOOR_Z + 0.42) {
+          pos.x = THREE.MathUtils.clamp(
+            pos.x,
+            colliders.portalX - portalHalfClearance,
+            colliders.portalX + portalHalfClearance,
+          );
+        }
+        const minCorrZ = doorOpen > 0.3 ? minFrontZ : VIOLET_EXIT_DOOR_Z + 0.38;
+        pos.z = THREE.MathUtils.clamp(pos.z, minCorrZ, colliders.corridorEndZ - 0.56);
+      } else {
+        if (pos.z < backZ + 0.32) {
+          // Inside portal doorway thickness: keep within portal opening jambs
+          pos.x = THREE.MathUtils.clamp(
+            pos.x,
+            colliders.portalX - portalHalfClearance,
+            colliders.portalX + portalHalfClearance,
+          );
+        }
+        const minCorrZ = doorOpen > 0.3 ? minFrontZ : backZ + 0.38;
+        pos.z = THREE.MathUtils.clamp(pos.z, minCorrZ, colliders.corridorEndZ - 0.56);
       }
-      const minCorrZ = doorOpen > 0.3 ? minFrontZ : backZ + 0.38;
-      pos.z = THREE.MathUtils.clamp(pos.z, minCorrZ, colliders.corridorEndZ - 0.56);
     } else {
       const maxHalfX = Math.max(1.2, W / 2 - colliders.sideClearanceX);
       pos.x = THREE.MathUtils.clamp(pos.x, -maxHalfX, maxHalfX);
-      const alignedWithPortal = Math.abs(pos.x - colliders.portalX) <= portalHalfClearance;
+      const alignedWithPortal = !isVioletWave && Math.abs(pos.x - colliders.portalX) <= portalHalfClearance;
       const maxHallZ =
-        doorOpen > 0.48 && alignedWithPortal
+        !isVioletWave && doorOpen > 0.48 && alignedWithPortal
           ? colliders.corridorEndZ - 0.56
           : backZ - 0.62;
       pos.z = THREE.MathUtils.clamp(pos.z, minFrontZ, maxHallZ);
@@ -901,11 +984,27 @@ export function resolveWalkCollision(
   for (let pass = 0; pass < 3; pass++) {
     clampBoundary();
 
+    const inVioletGroundZone =
+      isVioletWave &&
+      currentGroundY < 1.1 &&
+      pos.x >= VIOLET_PARAPET_X - 0.12 &&
+      pos.z <= colliders.corridorEndZ + 0.25;
+
     for (let i = 0; i < colliders.seatBlocks.length; i++) {
-      pushOutOrientedBox(pos, colliders.seatBlocks[i]);
+      const sb = colliders.seatBlocks[i];
+      // Skip overhead upper-right balcony seats (Rows G–O at y >= 1.86m) when inside the ground-floor entrance corridor
+      if (inVioletGroundZone && sb.cx > VIOLET_PARAPET_X && sb.cz >= VIOLET_EXIT_DOOR_Z - 0.2) {
+        continue;
+      }
+      pushOutOrientedBox(pos, sb);
     }
     for (let i = 0; i < colliders.solidBoxes.length; i++) {
-      pushOutAxisBox(pos, colliders.solidBoxes[i]);
+      // Allow walking freely on upper balcony rows G–O without colliding with the ground-floor corridor walls below
+      const sb = colliders.solidBoxes[i];
+      if (isVioletWave && currentGroundY >= 1.1 && sb.cx > VIOLET_PARAPET_X && sb.cz > VIOLET_EXIT_DOOR_Z + 0.25) {
+        continue;
+      }
+      pushOutAxisBox(pos, sb);
     }
     for (let i = 0; i < colliders.solidOrientedBoxes.length; i++) {
       pushOutOrientedBox(pos, colliders.solidOrientedBoxes[i]);
@@ -915,8 +1014,21 @@ export function resolveWalkCollision(
       pushOutCircle(pos, c.cx, c.cz, c.radius);
     }
 
+    // Closed front-right ENTRANCE double doors block passage until swung open in Violet Wave 342
+    if (isVioletWave && currentGroundY < 1.1 && doorOpen < 0.45) {
+      pushOutAxisBox(pos, {
+        cx: VIOLET_EXIT_DOOR_CENTER_X,
+        cz: VIOLET_EXIT_DOOR_Z + 0.18,
+        halfW: 0.92,
+        halfD: 0.06 + PLAYER_RADIUS,
+      });
+    }
+
     // Turnstile pedestals + closed barrier glass paddles
-    if (pos.z > colliders.portalZ - 0.5) {
+    const checkTurnstile = isVioletWave
+      ? inVioletGroundZone && pos.z > colliders.portalZ + 1.0
+      : pos.z > colliders.portalZ - 0.5;
+    if (checkTurnstile) {
       for (let i = 0; i < colliders.turnstileBoxes.length; i++) {
         pushOutAxisBox(pos, colliders.turnstileBoxes[i]);
       }
@@ -933,23 +1045,39 @@ export function resolveWalkCollision(
   clampBoundary();
 
   const distPortalX = Math.abs(pos.x - colliders.portalX);
-  const nearPortal = colliders.isBeach
-    ? distPortalX <= 1.8 && pos.z >= colliders.portalZ - 2.4 && pos.z <= colliders.portalZ + 2.4
-    : distPortalX <= colliders.portalW * 0.72 &&
-      pos.z >= backZ - 2.35 &&
-      pos.z <= backZ + 2.55;
+  const nearPortal = isVioletWave
+    ? currentGroundY < 1.1 &&
+      Math.abs(pos.x - VIOLET_EXIT_DOOR_CENTER_X) <= 1.45 &&
+      pos.z >= VIOLET_EXIT_DOOR_Z - 2.35 &&
+      pos.z <= VIOLET_EXIT_DOOR_Z + 2.35
+    : colliders.isBeach
+      ? distPortalX <= 1.8 && pos.z >= colliders.portalZ - 2.4 && pos.z <= colliders.portalZ + 2.4
+      : distPortalX <= colliders.portalW * 0.72 &&
+        pos.z >= backZ - 2.35 &&
+        pos.z <= backZ + 2.55;
 
-  const nearGate =
-    Math.abs(pos.x - colliders.portalX) <= 1.5 &&
-    pos.z >= colliders.gateZ - 2.2 &&
-    pos.z <= colliders.gateZ + 2.6;
+  const nearGate = isVioletWave
+    ? currentGroundY < 1.1 &&
+      Math.abs(pos.x - colliders.portalX) <= 1.4 &&
+      pos.z >= colliders.gateZ - 2.2 &&
+      pos.z <= colliders.gateZ + 2.6
+    : Math.abs(pos.x - colliders.portalX) <= 1.5 &&
+      pos.z >= colliders.gateZ - 2.2 &&
+      pos.z <= colliders.gateZ + 2.6;
+
+  const inCorridor = isVioletWave
+    ? currentGroundY < 1.1 &&
+      pos.x >= VIOLET_PARAPET_X &&
+      pos.z > VIOLET_EXIT_DOOR_Z + 0.18 &&
+      pos.z <= colliders.corridorEndZ + 0.25
+    : pos.z > colliders.portalZ + 0.15;
 
   return {
     nearPortal,
     nearGate,
-    inCorridor: pos.z > colliders.portalZ + 0.15,
-    portalX: colliders.portalX,
-    portalZ: colliders.portalZ,
+    inCorridor,
+    portalX: isVioletWave ? VIOLET_EXIT_DOOR_CENTER_X : colliders.portalX,
+    portalZ: isVioletWave ? VIOLET_EXIT_DOOR_Z : colliders.portalZ,
     gateZ: colliders.gateZ,
   };
 }

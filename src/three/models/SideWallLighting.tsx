@@ -27,6 +27,8 @@ import { getIceTheaterLayout } from './iceLayoutUtils';
 import { FourDxLiveTelemetry } from './fourDxTelemetry';
 import { TreeOfLifeImaxWalls } from './TreeOfLifeImaxArchitecture';
 import { SovereignGrandWalls } from './SovereignGrandArchitecture';
+import { VioletWaveWalls } from './VioletWaveArchitecture';
+import { CorridorAnimationState } from './corridorThemes';
 import {
   ImaxAuroraSideWalls,
   ImaxCobaltSideWalls,
@@ -379,6 +381,7 @@ interface SideWallLightingProps {
   acousticPanelMat: THREE.Material;
   wallMat?: THREE.Material;
   screenBounceUniforms?: ScreenBounceUniforms;
+  corridorStateRef?: React.MutableRefObject<CorridorAnimationState>;
 }
 
 interface DiagonalSegmentProps {
@@ -628,6 +631,7 @@ export const SideWallLighting: React.FC<SideWallLightingProps> = ({
   acousticPanelMat,
   wallMat,
   screenBounceUniforms,
+  corridorStateRef,
 }) => {
   const {
     auditoriumWidth: W,
@@ -5667,6 +5671,7 @@ export const SideWallLighting: React.FC<SideWallLightingProps> = ({
         sideLightStyle !== 'parametric_obsidian_waves' &&
         sideLightStyle !== 'biophilic_crystalline_moss' &&
         sideLightStyle !== 'sovereign_wave_mandap' &&
+        sideLightStyle !== 'violet_zigzag_waves' &&
         sideLightStyle !== 'imax_tree_of_life' &&
         wallBayZs.map((bz, idx) => {
           const nextBz = wallBayZs[idx + 1];
@@ -8382,6 +8387,7 @@ export const SideWallLighting: React.FC<SideWallLightingProps> = ({
         sideLightStyle !== 'parametric_obsidian_waves' &&
         sideLightStyle !== 'biophilic_crystalline_moss' &&
         sideLightStyle !== 'sovereign_wave_mandap' &&
+        sideLightStyle !== 'violet_zigzag_waves' &&
         sideLightStyle !== 'private_volcanic_copper_ribbons' &&
         sideLightStyle !== 'champagne_fluted_oak_alcoves' &&
         sideLightStyle !== 'imax_cobalt_wave' &&
@@ -8707,6 +8713,15 @@ export const SideWallLighting: React.FC<SideWallLightingProps> = ({
           config={config}
           lightFactor={lightFactor}
           screenBounceUniforms={screenBounceUniforms}
+        />
+      )}
+
+      {sideLightStyle === 'violet_zigzag_waves' && (
+        <VioletWaveWalls
+          config={config}
+          lightFactor={lightFactor}
+          screenBounceUniforms={screenBounceUniforms}
+          corridorStateRef={corridorStateRef}
         />
       )}
 

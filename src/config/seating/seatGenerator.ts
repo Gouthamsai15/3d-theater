@@ -1,5 +1,9 @@
 import { SeatData, SeatStatus, TheaterConfiguration } from '../../types/cinema';
 import { beachHeightAt } from '../../three/models/beachTerrain';
+import {
+  generateVioletWaveSeats,
+  getVioletWaveAisleXs,
+} from './violetWaveLayout';
 
 const ROW_LABELS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
@@ -90,6 +94,9 @@ function computeBaseRowXs(config: TheaterConfiguration): {
 }
 
 export function generateSeatsForTheater(config: TheaterConfiguration): SeatData[] {
+  if (config.theaterId === 'standard_2d_violet_wave') {
+    return generateVioletWaveSeats(config);
+  }
   const seats: SeatData[] = [];
   const {
     theaterId,
@@ -202,5 +209,8 @@ export function generateSeatsForTheater(config: TheaterConfiguration): SeatData[
 }
 
 export function getAisleWorldXs(config: TheaterConfiguration): number[] {
+  if (config.theaterId === 'standard_2d_violet_wave') {
+    return getVioletWaveAisleXs();
+  }
   return computeBaseRowXs(config).aisleXs;
 }
