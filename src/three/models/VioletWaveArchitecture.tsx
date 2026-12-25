@@ -236,6 +236,69 @@ function buildZigZagLedGeometries(side: -1 | 1, wallX: number) {
   };
 }
 
+/**
+ * Builds the single crisp horizontal straight LED line matching the reference photo:
+ * runs continuously from each rear corner at y = 6.82 (meeting the side-wall zig-zag end),
+ * passes right beneath the rear surround speakers, and stops cleanly on either side of the
+ * projection booth window with a dark gap across the window.
+ */
+function buildRearWaveLedGeometries(
+  wallInnerX: number,
+  rearInnerZ: number,
+  boothWinW: number,
+) {
+  const zFace = rearInnerZ - 0.04;
+  const xOuter = wallInnerX + 0.02;
+  const xInner = boothWinW * 0.5 + 0.14;
+  const segW = Math.max(0.5, xOuter - xInner);
+  const segCenter = xInner + segW * 0.5;
+  const lineY = 6.82; // matches ZIGZAG_WAYPOINTS end height [14.1, 6.82]
+
+  const coreGeos: THREE.BufferGeometry[] = [];
+  const haloGeos: THREE.BufferGeometry[] = [];
+
+  ([-1, 1] as const).forEach((side) => {
+    const cx = side * segCenter;
+
+    const segCore = new THREE.BoxGeometry(segW, 0.058, 0.06);
+    segCore.translate(cx, lineY, zFace);
+    coreGeos.push(segCore);
+
+    const segHalo = new THREE.BoxGeometry(segW + 0.1, 0.25, 0.032);
+    segHalo.translate(cx, lineY, zFace + 0.02);
+    haloGeos.push(segHalo);
+  });
+
+  const mergeBoxes = (list: THREE.BufferGeometry[]) => {
+    let totalVerts = 0;
+    for (const g of list) totalVerts += g.attributes.position.count;
+    const pos = new Float32Array(totalVerts * 3);
+    const norm = new Float32Array(totalVerts * 3);
+    const indices: number[] = [];
+    let vOff = 0;
+    for (const g of list) {
+      pos.set(g.attributes.position.array as Float32Array, vOff * 3);
+      norm.set(g.attributes.normal.array as Float32Array, vOff * 3);
+      if (g.index) {
+        const idxArr = g.index.array;
+        for (let k = 0; k < idxArr.length; k++) indices.push(idxArr[k] + vOff);
+      }
+      vOff += g.attributes.position.count;
+      g.dispose();
+    }
+    const merged = new THREE.BufferGeometry();
+    merged.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    merged.setAttribute('normal', new THREE.BufferAttribute(norm, 3));
+    merged.setIndex(indices);
+    return merged;
+  };
+
+  return {
+    coreGeo: mergeBoxes(coreGeos),
+    haloGeo: mergeBoxes(haloGeos),
+  };
+}
+
 function buildSlopedDadoGeo(wallX: number, side: -1 | 1, backZ: number): THREE.BufferGeometry {
   const shape = new THREE.Shape();
   shape.moveTo(-12.6, 0);
@@ -383,8 +446,12 @@ export const VioletWaveWalls: React.FC<VioletWaveArchProps> = ({
     const leftDado = buildSlopedDadoGeo(-wallInnerX, -1, backZ);
     const rightDado = buildSlopedDadoGeo(wallInnerX, 1, backZ);
     const parapet = buildSolidParapetGeo();
-    return { leftPleated, rightPleated, leftLed, rightLed, leftDado, rightDado, parapet };
-  }, [wallInnerX, H, backZ]);
+
+    const boothWinW = Math.min(4.8, W * 0.42);
+    const rearLed = buildRearWaveLedGeometries(wallInnerX, backZ - 0.3, boothWinW);
+
+    return { leftPleated, rightPleated, leftLed, rightLed, leftDado, rightDado, parapet, rearLed };
+  }, [wallInnerX, H, backZ, W]);
 
   const isCrimson = config.theaterId === 'dolby_crimson_wave';
   const entranceSignTex = useMemo(() => createEntranceSignTexture(isCrimson), [isCrimson]);
@@ -456,6 +523,8 @@ export const VioletWaveWalls: React.FC<VioletWaveArchProps> = ({
       geos.leftDado.dispose();
       geos.rightDado.dispose();
       geos.parapet.dispose();
+      geos.rearLed.coreGeo.dispose();
+      geos.rearLed.haloGeo.dispose();
       entranceSignTex.dispose();
       localCarpetTex?.dispose();
       Object.values(mats).forEach((m) => m.dispose());
@@ -586,7 +655,7 @@ export const VioletWaveWalls: React.FC<VioletWaveArchProps> = ({
         />
       </mesh>
 
-      {/* Rear Wall Plum-Violet Upper Section (Carved Cleanly Around Projection Booth Window) & Matte-Black Lower Dado */}
+      {/* Rear Wall Plum-Violet / Dark-Crimson Upper Section (Carved Cleanly Around Projection Booth Window), Matte Dado & Horizontal Straight Line Lights */}
       {(() => {
         const topTierY = (config.seatingRows - 1) * config.rowElevationStep;
         const boothY = Math.min(H - 1.4, topTierY + 3.25);
@@ -596,13 +665,14 @@ export const VioletWaveWalls: React.FC<VioletWaveArchProps> = ({
         const winBot = Math.max(0.25, boothY - boothWinH / 2);
         const dadoH = 6.2;
         const sideW = (W - 0.2 - boothWinW) * 0.5;
+        const rearInnerZ = backZ - 0.3;
         return (
           <group>
             {/* Solid matte-black lower dado below projection window */}
             <mesh position={[0, dadoH * 0.5, backZ - 0.22]} material={mats.dadoBlackMat} receiveShadow>
               <boxGeometry args={[W - 0.2, dadoH, 0.16]} />
             </mesh>
-            {/* Plum-violet band between dado top & booth window bottom */}
+            {/* Plum-violet / dark-crimson band between dado top & booth window bottom */}
             {winBot > dadoH + 0.04 && (
               <mesh
                 position={[0, (dadoH + winBot) * 0.5, backZ - 0.22]}
@@ -612,7 +682,7 @@ export const VioletWaveWalls: React.FC<VioletWaveArchProps> = ({
                 <boxGeometry args={[W - 0.2, winBot - dadoH, 0.16]} />
               </mesh>
             )}
-            {/* Plum-violet band above booth window up to ceiling */}
+            {/* Plum-violet / dark-crimson band above booth window up to ceiling */}
             {H > winTop + 0.04 && (
               <mesh
                 position={[0, (winTop + H) * 0.5, backZ - 0.22]}
@@ -622,7 +692,7 @@ export const VioletWaveWalls: React.FC<VioletWaveArchProps> = ({
                 <boxGeometry args={[W - 0.2, H - winTop, 0.16]} />
               </mesh>
             )}
-            {/* Left & Right plum-violet piers flanking booth window */}
+            {/* Left & Right piers flanking booth window */}
             {sideW > 0.04 && (
               <>
                 <mesh
@@ -641,6 +711,54 @@ export const VioletWaveWalls: React.FC<VioletWaveArchProps> = ({
                 </mesh>
               </>
             )}
+
+            {/* Rear-Wall Split Horizontal Straight LED Line (Matches Reference Photo, OFF when show starts) */}
+            <group>
+              <mesh geometry={geos.rearLed.coreGeo}>
+                <meshStandardMaterial
+                  color={
+                    sideLightsOff
+                      ? isCrimson
+                        ? '#221216'
+                        : '#1d1724'
+                      : isCrimson
+                        ? '#ffe8ec'
+                        : '#f2eeff'
+                  }
+                  emissive={sideLightsOff ? '#000000' : isCrimson ? '#ff4560' : '#d8cbff'}
+                  emissiveIntensity={zigZagCoreIntensity}
+                  toneMapped={false}
+                  roughness={1.0}
+                  metalness={0.0}
+                  envMapIntensity={0}
+                />
+              </mesh>
+              {!sideLightsOff && (
+                <mesh geometry={geos.rearLed.haloGeo}>
+                  <meshBasicMaterial
+                    color={isCrimson ? '#c81e3a' : '#957aff'}
+                    transparent
+                    opacity={zigZagHaloOpacity}
+                    blending={THREE.AdditiveBlending}
+                    depthWrite={false}
+                    toneMapped={false}
+                  />
+                </mesh>
+              )}
+            </group>
+
+            {/* Soft Architectural Wash Lights Along Left & Right Rear Straight Lines (OFF when show starts) */}
+            {!sideLightsOff &&
+              ([-7.2, 7.2] as const).map((lx) => (
+                <pointLight
+                  key={`rear-wall-wash-${lx}`}
+                  position={[lx, 6.95, rearInnerZ - 0.72]}
+                  color={isCrimson ? '#ff5a75' : '#b49cff'}
+                  intensity={lightFactor * 0.42}
+                  distance={7.5}
+                  decay={2}
+                />
+              ))}
           </group>
         );
       })()}
