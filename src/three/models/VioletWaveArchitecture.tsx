@@ -831,20 +831,26 @@ export const VioletWaveCeiling: React.FC<VioletWaveArchProps> = ({
         <planeGeometry args={[W - 0.1, L - 0.1]} />
       </mesh>
 
-      {/* Two Recessed Longitudinal Dark Structural Ceiling Beams / Soffits */}
-      {[-5.45, 5.45].map((bx, bi) => (
-        <group key={`violet-ceiling-beam-${bi}`} position={[bx, H - 0.28, 0]}>
-          <mesh material={mats.beamMat}>
-            <boxGeometry args={[0.92, 0.36, L - 0.2]} />
-          </mesh>
-          <mesh position={[-0.46, -0.17, 0]} material={mats.beamTrimMat}>
-            <boxGeometry args={[0.06, 0.04, L - 0.2]} />
-          </mesh>
-          <mesh position={[0.46, -0.17, 0]} material={mats.beamTrimMat}>
-            <boxGeometry args={[0.06, 0.04, L - 0.2]} />
-          </mesh>
-        </group>
-      ))}
+      {/* Two Recessed Longitudinal Dark Structural Ceiling Beams / Soffits (stopped cleanly aft of screen) */}
+      {(() => {
+        const beamStartZ = config.screenPosition[2] + 0.35;
+        const beamEndZ = L / 2 - 0.1;
+        const beamLen = Math.max(4, beamEndZ - beamStartZ);
+        const beamCenterZ = (beamStartZ + beamEndZ) * 0.5;
+        return [-5.45, 5.45].map((bx, bi) => (
+          <group key={`violet-ceiling-beam-${bi}`} position={[bx, H - 0.28, beamCenterZ]}>
+            <mesh material={mats.beamMat}>
+              <boxGeometry args={[0.92, 0.36, beamLen]} />
+            </mesh>
+            <mesh position={[-0.46, -0.17, 0]} material={mats.beamTrimMat}>
+              <boxGeometry args={[0.06, 0.04, beamLen]} />
+            </mesh>
+            <mesh position={[0.46, -0.17, 0]} material={mats.beamTrimMat}>
+              <boxGeometry args={[0.06, 0.04, beamLen]} />
+            </mesh>
+          </group>
+        ));
+      })()}
 
       {/* Warm Golden-White Recessed Circular Ceiling Downlights (Auto-Off During Playback) */}
       {downlightXs.map((lx) =>
