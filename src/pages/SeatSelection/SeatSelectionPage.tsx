@@ -9,6 +9,11 @@ import {
   VIOLET_WAVE_ROWS,
   VIOLET_WAVE_SECTIONS,
 } from '../../config/seating/violetWaveLayout';
+import {
+  getTriadRowSpecs,
+  getTriadSections,
+  isMultiplexTriadId,
+} from '../../config/seating/multiplexTriadLayout';
 import { getPortalLayoutMetrics } from '../../three/models/corridorThemes';
 
 export const SeatSelectionPage: React.FC = () => {
@@ -307,6 +312,155 @@ export const SeatSelectionPage: React.FC = () => {
                   </p>
                 </div>
               </div>
+            ) : isMultiplexTriadId(config.theaterId) ? (
+              (() => {
+                const triadSpecs = getTriadRowSpecs(config.theaterId);
+                const triadSections = getTriadSections(config.theaterId);
+                const isAmber = config.theaterId === 'standard_2d_amber_702';
+                const isAzure = config.theaterId === 'standard_2d_azure_702';
+                const seatSizeClass = isAmber || isAzure
+                  ? 'h-[16px] w-[16px] sm:h-[22px] sm:w-[22px] text-[6.5px] sm:text-[8px]'
+                  : 'h-[19px] w-[19px] sm:h-7 sm:w-7 text-[7.5px] sm:text-[9.5px]';
+                const screenBorderClass = isAmber
+                  ? 'border-amber-300/45 from-amber-500/25'
+                  : isAzure
+                    ? 'border-cyan-300/45 from-cyan-400/25'
+                    : 'border-emerald-300/45 from-emerald-500/25';
+                const aisleDotClass = isAmber
+                  ? 'text-amber-300/60'
+                  : isAzure
+                    ? 'text-cyan-300/65'
+                    : 'text-emerald-300/60';
+                const screenLabel = isAzure
+                  ? 'All eyes this way please — 2.39:1 Scope Screen (Infinity Vision Passive 3D)'
+                  : 'All eyes this way please — 2.39:1 Scope Screen';
+
+                return (
+                  <div className="min-w-max mx-auto flex flex-col gap-5 sm:gap-7">
+                    {triadSections.map((section) => {
+                      const sectionRows = section.rowIndices
+                        .map((idx) => ({
+                          spec: triadSpecs.find((r) => r.rowIndex === idx)!,
+                          seats: rowsGrouped.find(([rIdx]) => rIdx === idx)?.[1].seats ?? [],
+                        }))
+                        .filter((entry) => entry.spec && entry.seats.length > 0);
+
+                      return (
+                        <React.Fragment key={section.id}>
+                          <div className="flex flex-col gap-2 sm:gap-2.5">
+                            <div className="flex items-center justify-between gap-4 border-b border-white/[0.1] pb-1.5 px-1">
+                              <div className="flex items-center gap-2">
+                                <span
+                                  className="inline-block h-2.5 w-2.5 rounded-xs border border-white/25 shrink-0"
+                                  style={{ backgroundColor: section.colorHex }}
+                                />
+                                <span className="text-[11px] sm:text-xs font-semibold tracking-[0.14em] text-[#F4F1EA]/90">
+                                  {section.label}
+                                </span>
+                                <span className="font-mono-tabular text-[10px] sm:text-[11px] text-neutral-400">
+                                  ({section.count})
+                                </span>
+                              </div>
+                              <span className="font-mono-tabular text-[10px] sm:text-[11px] text-neutral-400">
+                                {section.subtitle}
+                              </span>
+                            </div>
+
+                            <div className="flex flex-col items-center gap-1.5 sm:gap-2">
+                              {sectionRows.map(({ spec, seats }) => {
+                                const blocks: SeatData[][] = [];
+                                let offset = 0;
+                                for (const count of spec.blocks) {
+                                  blocks.push(seats.slice(offset, offset + count));
+                                  offset += count;
+                                }
+
+                                return (
+                                  <div
+                                    key={spec.rowLabel}
+                                    className="flex items-center gap-1.5 sm:gap-3"
+                                  >
+                                    <span className="font-mono-tabular w-4 sm:w-6 text-right text-[10px] sm:text-xs font-medium text-neutral-400">
+                                      {spec.rowLabel}
+                                    </span>
+
+                                    <div className="flex items-center gap-1 sm:gap-1.5">
+                                      {blocks.map((blockSeats, bIdx) => (
+                                        <React.Fragment key={`${spec.rowLabel}-b${bIdx}`}>
+                                          <div className="flex items-center gap-0.5 sm:gap-1">
+                                            {blockSeats.map((s) => renderSeatButton(s, seatSizeClass))}
+                                          </div>
+                                          {bIdx < blocks.length - 1 && (
+                                            <div
+                                              className={`w-2.5 sm:w-6 flex items-center justify-center text-[8px] sm:text-[10px] select-none ${aisleDotClass}`}
+                                              aria-hidden="true"
+                                            >
+                                              ·
+                                            </div>
+                                          )}
+                                        </React.Fragment>
+                                      ))}
+                                    </div>
+
+                                    <span className="font-mono-tabular w-4 sm:w-6 text-left text-[10px] sm:text-xs font-medium text-neutral-400">
+                                      {spec.rowLabel}
+                                    </span>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+
+                          {/* Cross-aisle concourse banners matching physical 3D risers & entrances */}
+                          {isAmber && section.id === 'exec_plus' && (
+                            <div className="flex items-center justify-between border-y border-dashed border-amber-400/40 bg-amber-950/20 py-2 px-3 rounded-sm text-[9px] sm:text-[11px] font-semibold tracking-wider text-amber-200">
+                              <span>← LEFT ENTRANCE</span>
+                              <span className="text-amber-300/80 font-mono-tabular">
+                                WIDE CROSS-AISLE CONCOURSE (BETWEEN N &amp; O)
+                              </span>
+                              <span>RIGHT ENTRANCE →</span>
+                            </div>
+                          )}
+
+                          {isAzure && section.id === 'exec_plus' && (
+                            <div className="flex items-center justify-center border-y border-dashed border-cyan-400/40 bg-cyan-950/20 py-2 px-3 rounded-sm text-[9px] sm:text-[11px] font-semibold tracking-wider text-cyan-200">
+                              <span className="font-mono-tabular">
+                                SWEEPING CENTRAL CONCOURSE (BETWEEN L &amp; M)
+                              </span>
+                            </div>
+                          )}
+                        </React.Fragment>
+                      );
+                    })}
+
+                    {/* Front entrance placement callout matching physical 3D portals */}
+                    {isAzure && (
+                      <div className="flex items-center justify-start px-2 pt-1">
+                        <span className="text-[8px] sm:text-[10px] font-bold tracking-wider text-cyan-200 bg-cyan-950/75 border border-cyan-400/45 rounded px-2 py-0.5 whitespace-nowrap">
+                          ← Front-Left ENTRANCE Promenade
+                        </span>
+                      </div>
+                    )}
+
+                    {!isAmber && !isAzure && (
+                      <div className="flex items-center justify-start px-2 pt-1">
+                        <span className="text-[8px] sm:text-[10px] font-bold tracking-wider text-emerald-200 bg-emerald-950/75 border border-emerald-400/45 rounded px-2 py-0.5 whitespace-nowrap">
+                          ← Front-Left ENTRANCE Alcove
+                        </span>
+                      </div>
+                    )}
+
+                    <div className="mx-auto mt-2 sm:mt-4 max-w-xl w-full text-center">
+                      <div
+                        className={`mx-auto h-2.5 sm:h-3.5 w-full rounded-b-sm border bg-gradient-to-t to-transparent ${screenBorderClass}`}
+                      />
+                      <p className="mt-1.5 text-[11px] sm:text-xs font-medium text-neutral-400">
+                        {screenLabel}
+                      </p>
+                    </div>
+                  </div>
+                );
+              })()
             ) : (
             <div className="min-w-max mx-auto flex flex-col gap-5 sm:gap-7">
                 {/* Entrance Position Indicator Aligned to Real Auditorium Door */}

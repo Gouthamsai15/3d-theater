@@ -1729,7 +1729,11 @@ export const CinemaScreen: React.FC<CinemaScreenProps> = ({
   const isBiophilicMoss = sideLightStyle === 'biophilic_crystalline_moss';
   const isSovereign2d = sideLightStyle === 'sovereign_wave_mandap';
   const isVioletWave = sideLightStyle === 'violet_zigzag_waves';
-  const isInfinityVision = sideLightStyle === 'infinity_vision_horizon';
+  const isInfinityVision =
+    sideLightStyle === 'infinity_vision_horizon' ||
+    sideLightStyle === 'amber_atrium_ribs' ||
+    sideLightStyle === 'azure_prism_facets' ||
+    sideLightStyle === 'emerald_loft_louvers';
   const stageFootlightIntensity = lightFactor * 0.95;
 
   return (

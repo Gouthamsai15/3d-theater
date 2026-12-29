@@ -17,6 +17,8 @@ import {
 import { AuditoriumShell } from '../models/AuditoriumShell';
 import { BeachPositionalAudioRig } from '../models/BeachEnvironment';
 import { InfinityVisionPositionalAudioRig } from '../models/InfinityVisionArchitecture';
+import { MultiplexTriadPositionalAudioRig } from '../models/MultiplexTriadArchitecture';
+import { isMultiplexTriadId } from '../../config/seating/multiplexTriadLayout';
 import { SeatModels } from '../models/SeatModels';
 import { CinemaScreen, ScreenBounceSample } from '../models/CinemaScreen';
 import { FourDxEffectsRig } from '../models/FourDxEffectsRig';
@@ -419,6 +421,15 @@ export const CinemaAuditoriumCanvas: React.FC<CinemaAuditoriumCanvasProps> = Rea
 
         {config.categoryId === 'infinity_vision' && (
           <InfinityVisionPositionalAudioRig
+            config={config}
+            audioSettings={audioSettings}
+            showState={showState}
+            isPaused={isPaused}
+          />
+        )}
+
+        {isMultiplexTriadId(config.theaterId) && (
+          <MultiplexTriadPositionalAudioRig
             config={config}
             audioSettings={audioSettings}
             showState={showState}

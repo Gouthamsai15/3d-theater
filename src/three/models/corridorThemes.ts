@@ -407,6 +407,84 @@ export function getCorridorThemeConfig(config: TheaterConfiguration): CorridorTh
         gateTrimColor: '#8c7556',
       };
 
+    case 'amber_atrium_ribs':
+      return {
+        ...base,
+        corridorWidth: 3.9,
+        corridorHeight: 3.9,
+        wallPattern: 'imax_slanted',
+        primaryWallColor: '#181513',
+        secondaryWallColor: '#5c3923',
+        trimColor: '#11100f',
+        metalColor: '#4c3828',
+        accentColor: '#f5a638',
+        secondaryAccentColor: '#ffecd0',
+        ceilingColor: '#11100f',
+        floorColor: '#1b1815',
+        runnerColor: '#7d4638',
+        runnerBorderColor: '#f5a638',
+        doorPrimaryColor: '#181513',
+        doorSecondaryColor: '#5c3923',
+        doorHandleColor: '#c9a677',
+        ticketBgPrimary: '#16110e',
+        ticketBgSecondary: '#4c2f1c',
+        ticketAccent: '#f5a638',
+        gateBodyColor: '#181513',
+        gateTrimColor: '#8a6134',
+      };
+
+    case 'azure_prism_facets':
+      return {
+        ...base,
+        corridorWidth: 4.0,
+        corridorHeight: 3.9,
+        wallPattern: 'imax_slanted',
+        primaryWallColor: '#0f1622',
+        secondaryWallColor: '#1b3356',
+        trimColor: '#0c121c',
+        metalColor: '#2a4160',
+        accentColor: '#38bdf8',
+        secondaryAccentColor: '#e8f9ff',
+        ceilingColor: '#0c121c',
+        floorColor: '#121822',
+        runnerColor: '#1e5c6b',
+        runnerBorderColor: '#66d9ff',
+        doorPrimaryColor: '#0f1622',
+        doorSecondaryColor: '#1b3356',
+        doorHandleColor: '#9ed4ff',
+        ticketBgPrimary: '#0c121c',
+        ticketBgSecondary: '#163554',
+        ticketAccent: '#66d9ff',
+        gateBodyColor: '#101826',
+        gateTrimColor: '#38bdf8',
+      };
+
+    case 'emerald_loft_louvers':
+      return {
+        ...base,
+        corridorWidth: 3.5,
+        corridorHeight: 3.6,
+        wallPattern: 'imax_slanted',
+        primaryWallColor: '#142a22',
+        secondaryWallColor: '#6a5d4f',
+        trimColor: '#0f1613',
+        metalColor: '#404a42',
+        accentColor: '#9be0b5',
+        secondaryAccentColor: '#e6dfc5',
+        ceilingColor: '#0f1613',
+        floorColor: '#131a16',
+        runnerColor: '#1f5946',
+        runnerBorderColor: '#9be0b5',
+        doorPrimaryColor: '#142a22',
+        doorSecondaryColor: '#6a5d4f',
+        doorHandleColor: '#b5cab9',
+        ticketBgPrimary: '#0f1613',
+        ticketBgSecondary: '#1c4033',
+        ticketAccent: '#9be0b5',
+        gateBodyColor: '#121d18',
+        gateTrimColor: '#5da67e',
+      };
+
     case 'imax_cobalt_wave':
       return {
         ...base,

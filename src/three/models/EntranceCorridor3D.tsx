@@ -284,7 +284,12 @@ export const EntranceCorridor3D: React.FC<EntranceCorridor3DProps> = ({
   const theme = useMemo(() => getCorridorThemeConfig(config), [config]);
   const isReference400Imax = config.sideLightStyle === 'imax_wood_qrd_400';
   const isVioletWave = config.sideLightStyle === 'violet_zigzag_waves';
-  const isMatteCorridor = isVioletWave || config.sideLightStyle === 'infinity_vision_horizon';
+  const isMatteCorridor =
+    isVioletWave ||
+    config.sideLightStyle === 'infinity_vision_horizon' ||
+    config.sideLightStyle === 'amber_atrium_ribs' ||
+    config.sideLightStyle === 'azure_prism_facets' ||
+    config.sideLightStyle === 'emerald_loft_louvers';
   const isBeach = theme.isBeach;
   const beachVariant =
     config.theaterId === 'beach_bioluminescent' ? 'bioluminescent' : 'sunset';

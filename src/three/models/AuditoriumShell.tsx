@@ -27,6 +27,12 @@ import { TreeOfLifeImaxCeilingAndStage } from './TreeOfLifeImaxArchitecture';
 import { SovereignGrandCeiling } from './SovereignGrandArchitecture';
 import { VioletWaveCeiling } from './VioletWaveArchitecture';
 import { InfinityVisionCeiling } from './InfinityVisionArchitecture';
+import { MultiplexTriadCeiling } from './MultiplexTriadArchitecture';
+import {
+  getTriadTierMetrics,
+  getTriadTopTierY,
+  isMultiplexTriadStyle,
+} from '../../config/seating/multiplexTriadLayout';
 import {
   getVioletTierMetrics,
   VIOLET_PARAPET_X,
@@ -452,6 +458,8 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
   const isSovereign2d = sideLightStyle === 'sovereign_wave_mandap';
   const isVioletWave = sideLightStyle === 'violet_zigzag_waves';
   const isInfinityVision = sideLightStyle === 'infinity_vision_horizon';
+  const isMultiplexTriad = isMultiplexTriadStyle(sideLightStyle);
+  const isZeroShineHall = isVioletWave || isInfinityVision || isMultiplexTriad;
   const isCobaltHorizonImax = sideLightStyle === 'imax_cobalt_wave';
   const isReference400Imax = sideLightStyle === 'imax_wood_qrd_400';
   const isZeroStageImax =
@@ -627,7 +635,7 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
   }, [auroraHexCeilingGeo]);
 
   const materials = useMemo(() => {
-    const isZeroShineMatte = isSovereign2d || isVioletWave || isInfinityVision;
+    const isZeroShineMatte = isSovereign2d || isZeroShineHall;
     const carpetMat = isZeroShineMatte
       ? new THREE.MeshLambertMaterial({
           map: textures.carpetMap,
@@ -644,7 +652,7 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
           }),
           screenBounceUniforms,
         );
-    const wallMat = isVioletWave || isInfinityVision
+    const wallMat = isZeroShineHall
       ? applyScreenBounceToMaterial(
           new THREE.MeshStandardMaterial({
             map: textures.wallMap,
@@ -666,7 +674,7 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
           }),
           screenBounceUniforms,
         );
-    const acousticPanelMat = isVioletWave || isInfinityVision
+    const acousticPanelMat = isZeroShineHall
       ? applyScreenBounceToMaterial(
           new THREE.MeshStandardMaterial({
             color: environmentProfile.wallMaterialColor,
@@ -892,49 +900,49 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
       color: '#d8eefc',
       transparent: true,
       opacity: 0.26,
-      roughness: isVioletWave || isInfinityVision ? 1.0 : 0.08,
-      metalness: isVioletWave || isInfinityVision ? 0.0 : 0.1,
-      reflectivity: isVioletWave || isInfinityVision ? 0.0 : 0.85,
-      envMapIntensity: isVioletWave || isInfinityVision ? 0 : 1,
+      roughness: isZeroShineHall ? 1.0 : 0.08,
+      metalness: isZeroShineHall ? 0.0 : 0.1,
+      reflectivity: isZeroShineHall ? 0.0 : 0.85,
+      envMapIntensity: isZeroShineHall ? 0 : 1,
       depthWrite: false,
     });
     // Dedicated Projection Booth Materials
     const boothInteriorWallMat = new THREE.MeshStandardMaterial({
       color: '#14161d',
-      roughness: isVioletWave || isInfinityVision ? 1.0 : 0.85,
-      metalness: isVioletWave || isInfinityVision ? 0.0 : 0.12,
-      envMapIntensity: isVioletWave || isInfinityVision ? 0 : 1,
+      roughness: isZeroShineHall ? 1.0 : 0.85,
+      metalness: isZeroShineHall ? 0.0 : 0.12,
+      envMapIntensity: isZeroShineHall ? 0 : 1,
     });
     const boothFloorMat = new THREE.MeshStandardMaterial({
       color: '#0e1015',
-      roughness: isVioletWave || isInfinityVision ? 1.0 : 0.75,
-      metalness: isVioletWave || isInfinityVision ? 0.0 : 0.2,
-      envMapIntensity: isVioletWave || isInfinityVision ? 0 : 1,
+      roughness: isZeroShineHall ? 1.0 : 0.75,
+      metalness: isZeroShineHall ? 0.0 : 0.2,
+      envMapIntensity: isZeroShineHall ? 0 : 1,
     });
     const boothGlassMat = new THREE.MeshPhysicalMaterial({
       color: '#1b2638',
       transparent: true,
       opacity: 0.18,
-      roughness: isVioletWave || isInfinityVision ? 1.0 : 0.04,
-      metalness: isVioletWave || isInfinityVision ? 0.0 : 0.05,
-      clearcoat: isVioletWave || isInfinityVision ? 0.0 : 1.0,
-      clearcoatRoughness: isVioletWave || isInfinityVision ? 1.0 : 0.03,
+      roughness: isZeroShineHall ? 1.0 : 0.04,
+      metalness: isZeroShineHall ? 0.0 : 0.05,
+      clearcoat: isZeroShineHall ? 0.0 : 1.0,
+      clearcoatRoughness: isZeroShineHall ? 1.0 : 0.03,
       ior: 1.52,
-      reflectivity: isVioletWave || isInfinityVision ? 0.0 : 0.92,
-      envMapIntensity: isVioletWave || isInfinityVision ? 0 : 1,
+      reflectivity: isZeroShineHall ? 0.0 : 0.92,
+      envMapIntensity: isZeroShineHall ? 0 : 1,
       depthWrite: false,
     });
     const projectorBodyMat = new THREE.MeshStandardMaterial({
       color: '#1b1e27',
-      roughness: isInfinityVision ? 1.0 : 0.34,
-      metalness: isInfinityVision ? 0.0 : 0.72,
-      envMapIntensity: isInfinityVision ? 0 : 1,
+      roughness: isInfinityVision || isMultiplexTriad ? 1.0 : 0.34,
+      metalness: isInfinityVision || isMultiplexTriad ? 0.0 : 0.72,
+      envMapIntensity: isInfinityVision || isMultiplexTriad ? 0 : 1,
     });
     const projectorChromeMat = new THREE.MeshStandardMaterial({
-      color: isInfinityVision ? '#2a2e38' : '#5a6375',
-      roughness: isInfinityVision ? 1.0 : 0.2,
-      metalness: isInfinityVision ? 0.0 : 0.9,
-      envMapIntensity: isInfinityVision ? 0 : 1,
+      color: isInfinityVision || isMultiplexTriad ? '#2a2e38' : '#5a6375',
+      roughness: isInfinityVision || isMultiplexTriad ? 1.0 : 0.2,
+      metalness: isInfinityVision || isMultiplexTriad ? 0.0 : 0.9,
+      envMapIntensity: isInfinityVision || isMultiplexTriad ? 0 : 1,
     });
     const projectorAnodizedMat = new THREE.MeshStandardMaterial({
       color: '#0d0f14',
@@ -1407,11 +1415,16 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
 
   const frontZ = -L / 2;
   const backZ = L / 2;
-  const topTierY = (seatingRows - 1) * rowElevationStep;
+  const topTierY = isMultiplexTriad
+    ? getTriadTopTierY(config)
+    : (seatingRows - 1) * rowElevationStep;
 
   const tiers = useMemo(() => {
     if (isVioletWave) {
       return getVioletTierMetrics(backZ);
+    }
+    if (isMultiplexTriad) {
+      return getTriadTierMetrics(config);
     }
     const arr: { row: number; y: number; z: number; depth: number; height: number }[] = [];
     for (let r = 0; r < seatingRows; r++) {
@@ -1428,7 +1441,7 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
       });
     }
     return arr;
-  }, [isVioletWave, seatingRows, rowElevationStep, firstRowZ, rowSpacing, backZ]);
+  }, [isVioletWave, isMultiplexTriad, config, seatingRows, rowElevationStep, firstRowZ, rowSpacing, backZ]);
 
   const wallBayZs = useMemo(() => {
     const count = Math.max(3, wallBayCount);
@@ -7384,6 +7397,14 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
 
       {isInfinityVision && (
         <InfinityVisionCeiling
+          config={config}
+          lightFactor={lightFactor}
+          screenBounceUniforms={screenBounceUniforms}
+        />
+      )}
+
+      {isMultiplexTriad && (
+        <MultiplexTriadCeiling
           config={config}
           lightFactor={lightFactor}
           screenBounceUniforms={screenBounceUniforms}

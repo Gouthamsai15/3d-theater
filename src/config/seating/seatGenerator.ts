@@ -4,6 +4,11 @@ import {
   generateVioletWaveSeats,
   getVioletWaveAisleXs,
 } from './violetWaveLayout';
+import {
+  generateMultiplexTriadSeats,
+  getTriadAisleXs,
+  isMultiplexTriadId,
+} from './multiplexTriadLayout';
 
 const ROW_LABELS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
@@ -99,6 +104,9 @@ export function generateSeatsForTheater(config: TheaterConfiguration): SeatData[
     config.theaterId === 'dolby_crimson_wave'
   ) {
     return generateVioletWaveSeats(config);
+  }
+  if (isMultiplexTriadId(config.theaterId)) {
+    return generateMultiplexTriadSeats(config);
   }
   const seats: SeatData[] = [];
   const {
@@ -217,6 +225,9 @@ export function getAisleWorldXs(config: TheaterConfiguration): number[] {
     config.theaterId === 'dolby_crimson_wave'
   ) {
     return getVioletWaveAisleXs();
+  }
+  if (isMultiplexTriadId(config.theaterId)) {
+    return getTriadAisleXs(config);
   }
   return computeBaseRowXs(config).aisleXs;
 }

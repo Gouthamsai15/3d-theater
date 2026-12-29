@@ -27,6 +27,10 @@ import {
   VIOLET_PARAPET_Z_BACK,
   VIOLET_PARAPET_Z_FRONT,
 } from '../../config/seating/violetWaveLayout';
+import {
+  getTriadTierMetrics,
+  isMultiplexTriadId,
+} from '../../config/seating/multiplexTriadLayout';
 
 export const PLAYER_RADIUS = 0.24;
 
@@ -787,6 +791,32 @@ export function getWalkFloorHeight(
     z <= VIOLET_EXIT_DOOR_Z + 11.4
   ) {
     return 0;
+  }
+
+  // Exact stepped riser heights (including wide cross-aisle concourses & VIP Gold Y deck)
+  if (isMultiplexTriadId(config.theaterId)) {
+    const tiers = getTriadTierMetrics(config);
+    if (tiers.length > 0) {
+      const firstStart = tiers[0].z - tiers[0].depth * 0.5;
+      if (z <= firstStart) return 0;
+      for (let i = 0; i < tiers.length; i++) {
+        const t = tiers[i];
+        const tStart = t.z - t.depth * 0.5;
+        const tEnd = t.z + t.depth * 0.5;
+        if (z >= tStart && z <= tEnd) {
+          return t.y;
+        }
+        if (i < tiers.length - 1) {
+          const next = tiers[i + 1];
+          const nextStart = next.z - next.depth * 0.5;
+          if (z > tEnd && z < nextStart) {
+            const blend = THREE.MathUtils.smoothstep(z, tEnd, nextStart);
+            return THREE.MathUtils.lerp(t.y, next.y, blend);
+          }
+        }
+      }
+      return tiers[tiers.length - 1].y;
+    }
   }
 
   const rows = Math.max(1, config.seatingRows);

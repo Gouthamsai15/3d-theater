@@ -53,6 +53,11 @@ export const CinemaLightingRig: React.FC<CinemaLightingRigProps> = ({
   const isSovereign2d = config.sideLightStyle === 'sovereign_wave_mandap';
   const isVioletWave = config.sideLightStyle === 'violet_zigzag_waves';
   const isInfinityVision = config.sideLightStyle === 'infinity_vision_horizon';
+  const isAmberTriad = config.sideLightStyle === 'amber_atrium_ribs';
+  const isAzureTriad = config.sideLightStyle === 'azure_prism_facets';
+  const isEmeraldTriad = config.sideLightStyle === 'emerald_loft_louvers';
+  const isMultiplexTriad = isAmberTriad || isAzureTriad || isEmeraldTriad;
+  const isZeroShineHall = isVioletWave || isInfinityVision || isMultiplexTriad;
   const isKinetic4dx = config.sideLightStyle === 'kinetic_slate_baffles_4dx';
   const isBeach = config.environmentProfile.architectureStyle === 'beach';
   const isBioluminescentBeach = config.theaterId === 'beach_bioluminescent';
@@ -79,10 +84,10 @@ export const CinemaLightingRig: React.FC<CinemaLightingRigProps> = ({
     const { envScene, dispose } = buildCinemaEnvironmentScene(config);
     const rt = pmrem.fromScene(envScene, 0.035);
     scene.environment = rt.texture;
-    scene.environmentIntensity = isVioletWave || isInfinityVision ? 0 : isBeach ? 0.32 : 0.48;
-    // Calibrate Infinity Vision laser projection tone-mapping toward ~48 cd/m² (14 fL 2D SDR white)
+    scene.environmentIntensity = isZeroShineHall ? 0 : isBeach ? 0.32 : 0.48;
+    // Calibrate Infinity Vision laser / Passive 3D projection tone-mapping
     const prevExposure = gl.toneMappingExposure;
-    if (isInfinityVision) {
+    if (isInfinityVision || isAzureTriad) {
       gl.toneMappingExposure = 0.96;
     } else {
       gl.toneMappingExposure = 1.05;
@@ -94,7 +99,7 @@ export const CinemaLightingRig: React.FC<CinemaLightingRigProps> = ({
       dispose();
       pmrem.dispose();
     };
-  }, [gl, scene, config, isBeach, isVioletWave, isInfinityVision]);
+  }, [gl, scene, config, isBeach, isZeroShineHall, isInfinityVision, isAzureTriad]);
 
   useEffect(() => {
     if (houseSpotRef.current) {
@@ -134,9 +139,9 @@ export const CinemaLightingRig: React.FC<CinemaLightingRigProps> = ({
 
     // Keep subtle live screen-luminance IBL floor during playback so brass, leather & glass retain real movie glints
     // (disabled completely in zero-shine matte Violet Wave 342)
-    const baseEnv = isVioletWave ? 0 : isBeach ? 0.32 : 0.48;
+    const baseEnv = isZeroShineHall ? 0 : isBeach ? 0.32 : 0.48;
     const screenIblFloor =
-      !isVioletWave && showState === 'SHOW_PLAYING' && !isPaused
+      !isZeroShineHall && showState === 'SHOW_PLAYING' && !isPaused
         ? THREE.MathUtils.clamp(bounce.luminance * screenReflectionBrightness * (isBeach ? 0.07 : 0.14), 0, isBeach ? 0.09 : 0.16)
         : 0;
     scene.environmentIntensity = Math.min(0.65, f * baseEnv + screenIblFloor);
@@ -215,6 +220,15 @@ export const CinemaLightingRig: React.FC<CinemaLightingRigProps> = ({
       } else if (isInfinityVision) {
         wallFillLeftRef.current.intensity = f * 0.56;
         wallFillLeftRef.current.color.set('#efe2cb');
+      } else if (isAmberTriad) {
+        wallFillLeftRef.current.intensity = f * 0.82;
+        wallFillLeftRef.current.color.set('#ffe0b5');
+      } else if (isAzureTriad) {
+        wallFillLeftRef.current.intensity = f * 0.78;
+        wallFillLeftRef.current.color.set('#e2f0ff');
+      } else if (isEmeraldTriad) {
+        wallFillLeftRef.current.intensity = f * 0.78;
+        wallFillLeftRef.current.color.set('#f2ead8');
       } else if (isKinetic4dx) {
         wallFillLeftRef.current.intensity = f * 0.72 * fxScale;
         wallFillLeftRef.current.color.set(kineticWallColor).lerp(NEUTRAL_WALL_FILL_TINT, 0.35);
@@ -252,6 +266,15 @@ export const CinemaLightingRig: React.FC<CinemaLightingRigProps> = ({
       } else if (isInfinityVision) {
         wallFillRightRef.current.intensity = f * 0.54;
         wallFillRightRef.current.color.set('#e5d5bc');
+      } else if (isAmberTriad) {
+        wallFillRightRef.current.intensity = f * 0.8;
+        wallFillRightRef.current.color.set('#ffd8a3');
+      } else if (isAzureTriad) {
+        wallFillRightRef.current.intensity = f * 0.76;
+        wallFillRightRef.current.color.set('#d5e9ff');
+      } else if (isEmeraldTriad) {
+        wallFillRightRef.current.intensity = f * 0.76;
+        wallFillRightRef.current.color.set('#e8dfc8');
       } else if (isKinetic4dx) {
         wallFillRightRef.current.intensity = f * 0.7 * fxScale;
         wallFillRightRef.current.color.set(kineticWallColor).lerp(NEUTRAL_WALL_FILL_TINT, 0.35);

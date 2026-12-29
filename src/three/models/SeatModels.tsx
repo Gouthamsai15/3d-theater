@@ -4,6 +4,10 @@ import { ThreeEvent, useFrame } from '@react-three/fiber';
 import { CameraViewMode, FourDxWallLedTheme, SeatData, SeatModelType, TheaterConfiguration } from '../../types/cinema';
 import { getFourSeatPodGroupKey } from '../../config/seating/seatGenerator';
 import {
+  getTriadSeatTierColor,
+  isMultiplexTriadId,
+} from '../../config/seating/multiplexTriadLayout';
+import {
   createBrushedMetalTextures,
   createMarbleTrayTexture,
   createPedestalContactShadowTexture,
@@ -1253,7 +1257,10 @@ const IndoorSeatModels: React.FC<SeatModelsProps> = ({
   const isVioletWaveSeat =
     config.theaterId === 'standard_2d_violet_wave' ||
     config.theaterId === 'dolby_crimson_wave' ||
-    config.theaterId === 'infinity_vision_lumiere';
+    config.theaterId === 'infinity_vision_lumiere' ||
+    config.theaterId === 'standard_2d_amber_702' ||
+    config.theaterId === 'standard_2d_azure_702' ||
+    config.theaterId === 'standard_2d_emerald_296';
   const isVolcanicCopperSeat = isMultiplexStadium && config.theaterId === 'standard_2d';
   const isImaxRocker = seatModel === 'imax_rocker';
   const isTreeOfLifeSeat = seatModel === 'imax_tree_walnut';
@@ -2220,6 +2227,8 @@ const IndoorSeatModels: React.FC<SeatModelsProps> = ({
     const deccanForestGreenSeat = new THREE.Color('#10281e');
     const deccanMidnightBlackSeat = new THREE.Color('#0b0d10');
     const deccanMutedBronzeSeat = new THREE.Color('#342a1c');
+    const triadColorCache = new Map<string, THREE.Color>();
+    const isTriadHall = isMultiplexTriadId(config.theaterId);
 
     const setSeatPart = (
       sx: number,
@@ -2259,6 +2268,20 @@ const IndoorSeatModels: React.FC<SeatModelsProps> = ({
             ? deccanMidnightBlackSeat
             : deccanMutedBronzeSeat;
 
+      const getTriadColor = () => {
+        const hex = getTriadSeatTierColor(
+          config.theaterId,
+          seat.rowIndex,
+          environmentProfile.seatPrimaryColor,
+        );
+        let c = triadColorCache.get(hex);
+        if (!c) {
+          c = new THREE.Color(hex);
+          triadColorCache.set(hex, c);
+        }
+        return c;
+      };
+
       const instanceColor = isSelected
         ? selectedColor
         : isHovered
@@ -2267,7 +2290,9 @@ const IndoorSeatModels: React.FC<SeatModelsProps> = ({
             ? unavailableColor
             : isDolbyDeccanSeat
               ? deccanNormalColor
-              : normalColor;
+              : isTriadHall
+                ? getTriadColor()
+                : normalColor;
 
       const cushionColor =
         isChampagneDaybed && !isSelected && !isHovered && !isUnavailable

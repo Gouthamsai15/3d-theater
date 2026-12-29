@@ -29,6 +29,7 @@ import { TreeOfLifeImaxWalls } from './TreeOfLifeImaxArchitecture';
 import { SovereignGrandWalls } from './SovereignGrandArchitecture';
 import { VioletWaveWalls } from './VioletWaveArchitecture';
 import { InfinityVisionWalls } from './InfinityVisionArchitecture';
+import { MultiplexTriadWalls } from './MultiplexTriadArchitecture';
 import { CorridorAnimationState } from './corridorThemes';
 import {
   ImaxAuroraSideWalls,
@@ -5673,6 +5674,10 @@ export const SideWallLighting: React.FC<SideWallLightingProps> = ({
         sideLightStyle !== 'biophilic_crystalline_moss' &&
         sideLightStyle !== 'sovereign_wave_mandap' &&
         sideLightStyle !== 'violet_zigzag_waves' &&
+        sideLightStyle !== 'infinity_vision_horizon' &&
+        sideLightStyle !== 'amber_atrium_ribs' &&
+        sideLightStyle !== 'azure_prism_facets' &&
+        sideLightStyle !== 'emerald_loft_louvers' &&
         sideLightStyle !== 'imax_tree_of_life' &&
         wallBayZs.map((bz, idx) => {
           const nextBz = wallBayZs[idx + 1];
@@ -8405,6 +8410,10 @@ export const SideWallLighting: React.FC<SideWallLightingProps> = ({
         sideLightStyle !== 'crisscross_geometric' &&
         sideLightStyle !== 'screenx_panoramic_walls' &&
         sideLightStyle !== 'screenx_silver_baffles' &&
+        sideLightStyle !== 'infinity_vision_horizon' &&
+        sideLightStyle !== 'amber_atrium_ribs' &&
+        sideLightStyle !== 'azure_prism_facets' &&
+        sideLightStyle !== 'emerald_loft_louvers' &&
         sideLightStyle !== 'imax_tree_of_life' &&
         wallBayZs.map((bz, idx) => {
           return [-1, 1].map((side) => {
@@ -8728,6 +8737,16 @@ export const SideWallLighting: React.FC<SideWallLightingProps> = ({
 
       {sideLightStyle === 'infinity_vision_horizon' && (
         <InfinityVisionWalls
+          config={config}
+          lightFactor={lightFactor}
+          screenBounceUniforms={screenBounceUniforms}
+        />
+      )}
+
+      {(sideLightStyle === 'amber_atrium_ribs' ||
+        sideLightStyle === 'azure_prism_facets' ||
+        sideLightStyle === 'emerald_loft_louvers') && (
+        <MultiplexTriadWalls
           config={config}
           lightFactor={lightFactor}
           screenBounceUniforms={screenBounceUniforms}
