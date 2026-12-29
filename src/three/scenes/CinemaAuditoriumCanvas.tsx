@@ -16,6 +16,7 @@ import {
 } from '../../types/cinema';
 import { AuditoriumShell } from '../models/AuditoriumShell';
 import { BeachPositionalAudioRig } from '../models/BeachEnvironment';
+import { InfinityVisionPositionalAudioRig } from '../models/InfinityVisionArchitecture';
 import { SeatModels } from '../models/SeatModels';
 import { CinemaScreen, ScreenBounceSample } from '../models/CinemaScreen';
 import { FourDxEffectsRig } from '../models/FourDxEffectsRig';
@@ -413,6 +414,15 @@ export const CinemaAuditoriumCanvas: React.FC<CinemaAuditoriumCanvasProps> = Rea
             isPaused={isPaused}
             hasCampfire={config.theaterId === 'beach'}
             isBioluminescent={config.theaterId === 'beach_bioluminescent'}
+          />
+        )}
+
+        {config.categoryId === 'infinity_vision' && (
+          <InfinityVisionPositionalAudioRig
+            config={config}
+            audioSettings={audioSettings}
+            showState={showState}
+            isPaused={isPaused}
           />
         )}
 

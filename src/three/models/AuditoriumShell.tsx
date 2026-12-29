@@ -26,6 +26,7 @@ import { FourDxLiveTelemetry } from './fourDxTelemetry';
 import { TreeOfLifeImaxCeilingAndStage } from './TreeOfLifeImaxArchitecture';
 import { SovereignGrandCeiling } from './SovereignGrandArchitecture';
 import { VioletWaveCeiling } from './VioletWaveArchitecture';
+import { InfinityVisionCeiling } from './InfinityVisionArchitecture';
 import {
   getVioletTierMetrics,
   VIOLET_PARAPET_X,
@@ -450,6 +451,7 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
   const isParametricObsidian = sideLightStyle === 'parametric_obsidian_waves';
   const isSovereign2d = sideLightStyle === 'sovereign_wave_mandap';
   const isVioletWave = sideLightStyle === 'violet_zigzag_waves';
+  const isInfinityVision = sideLightStyle === 'infinity_vision_horizon';
   const isCobaltHorizonImax = sideLightStyle === 'imax_cobalt_wave';
   const isReference400Imax = sideLightStyle === 'imax_wood_qrd_400';
   const isZeroStageImax =
@@ -625,7 +627,7 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
   }, [auroraHexCeilingGeo]);
 
   const materials = useMemo(() => {
-    const isZeroShineMatte = isSovereign2d || isVioletWave;
+    const isZeroShineMatte = isSovereign2d || isVioletWave || isInfinityVision;
     const carpetMat = isZeroShineMatte
       ? new THREE.MeshLambertMaterial({
           map: textures.carpetMap,
@@ -642,12 +644,12 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
           }),
           screenBounceUniforms,
         );
-    const wallMat = isVioletWave
+    const wallMat = isVioletWave || isInfinityVision
       ? applyScreenBounceToMaterial(
           new THREE.MeshStandardMaterial({
             map: textures.wallMap,
             color: '#ffffff',
-            roughness: 0.9,
+            roughness: 1.0,
             metalness: 0.0,
             envMapIntensity: 0,
           }),
@@ -664,11 +666,11 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
           }),
           screenBounceUniforms,
         );
-    const acousticPanelMat = isVioletWave
+    const acousticPanelMat = isVioletWave || isInfinityVision
       ? applyScreenBounceToMaterial(
           new THREE.MeshStandardMaterial({
             color: environmentProfile.wallMaterialColor,
-            roughness: 0.9,
+            roughness: 1.0,
             metalness: 0.0,
             envMapIntensity: 0,
           }),
@@ -709,15 +711,17 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
                       ? '#06090b'
                       : environmentProfile.ceilingColor,
         roughness:
+          isZeroShineMatte ||
           ceilingLightStyle === 'monolithic_acoustic_plaster' ||
           ceilingLightStyle === 'imax_acoustic_clouds'
-            ? 0.99
+            ? 1.0
             : ceilingLightStyle === 'kakatiya_starlight_gold' || ceilingLightStyle === 'deccan_monsoon_canopy'
               ? 0.96
               : ceilingLightStyle === 'espresso_tray_atmos'
                 ? 0.94
                 : 0.9,
         metalness:
+          isZeroShineMatte ||
           ceilingLightStyle === 'monolithic_acoustic_plaster' ||
           ceilingLightStyle === 'imax_acoustic_clouds' ||
           ceilingLightStyle === 'kakatiya_starlight_gold' ||
@@ -726,6 +730,7 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
             : ceilingLightStyle === 'espresso_tray_atmos'
               ? 0.02
               : 0.06,
+        envMapIntensity: isZeroShineMatte ? 0 : 1,
       }),
       screenBounceUniforms,
     );
@@ -887,47 +892,49 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
       color: '#d8eefc',
       transparent: true,
       opacity: 0.26,
-      roughness: isVioletWave ? 0.9 : 0.08,
-      metalness: isVioletWave ? 0.0 : 0.1,
-      reflectivity: isVioletWave ? 0.0 : 0.85,
-      envMapIntensity: isVioletWave ? 0 : 1,
+      roughness: isVioletWave || isInfinityVision ? 1.0 : 0.08,
+      metalness: isVioletWave || isInfinityVision ? 0.0 : 0.1,
+      reflectivity: isVioletWave || isInfinityVision ? 0.0 : 0.85,
+      envMapIntensity: isVioletWave || isInfinityVision ? 0 : 1,
       depthWrite: false,
     });
     // Dedicated Projection Booth Materials
     const boothInteriorWallMat = new THREE.MeshStandardMaterial({
       color: '#14161d',
-      roughness: isVioletWave ? 1.0 : 0.85,
-      metalness: isVioletWave ? 0.0 : 0.12,
-      envMapIntensity: isVioletWave ? 0 : 1,
+      roughness: isVioletWave || isInfinityVision ? 1.0 : 0.85,
+      metalness: isVioletWave || isInfinityVision ? 0.0 : 0.12,
+      envMapIntensity: isVioletWave || isInfinityVision ? 0 : 1,
     });
     const boothFloorMat = new THREE.MeshStandardMaterial({
       color: '#0e1015',
-      roughness: isVioletWave ? 1.0 : 0.75,
-      metalness: isVioletWave ? 0.0 : 0.2,
-      envMapIntensity: isVioletWave ? 0 : 1,
+      roughness: isVioletWave || isInfinityVision ? 1.0 : 0.75,
+      metalness: isVioletWave || isInfinityVision ? 0.0 : 0.2,
+      envMapIntensity: isVioletWave || isInfinityVision ? 0 : 1,
     });
     const boothGlassMat = new THREE.MeshPhysicalMaterial({
       color: '#1b2638',
       transparent: true,
       opacity: 0.18,
-      roughness: isVioletWave ? 0.95 : 0.04,
-      metalness: isVioletWave ? 0.0 : 0.05,
-      clearcoat: isVioletWave ? 0.0 : 1.0,
-      clearcoatRoughness: isVioletWave ? 1.0 : 0.03,
+      roughness: isVioletWave || isInfinityVision ? 1.0 : 0.04,
+      metalness: isVioletWave || isInfinityVision ? 0.0 : 0.05,
+      clearcoat: isVioletWave || isInfinityVision ? 0.0 : 1.0,
+      clearcoatRoughness: isVioletWave || isInfinityVision ? 1.0 : 0.03,
       ior: 1.52,
-      reflectivity: isVioletWave ? 0.0 : 0.92,
-      envMapIntensity: isVioletWave ? 0 : 1,
+      reflectivity: isVioletWave || isInfinityVision ? 0.0 : 0.92,
+      envMapIntensity: isVioletWave || isInfinityVision ? 0 : 1,
       depthWrite: false,
     });
     const projectorBodyMat = new THREE.MeshStandardMaterial({
       color: '#1b1e27',
-      roughness: 0.34,
-      metalness: 0.72,
+      roughness: isInfinityVision ? 1.0 : 0.34,
+      metalness: isInfinityVision ? 0.0 : 0.72,
+      envMapIntensity: isInfinityVision ? 0 : 1,
     });
     const projectorChromeMat = new THREE.MeshStandardMaterial({
-      color: '#5a6375',
-      roughness: 0.2,
-      metalness: 0.9,
+      color: isInfinityVision ? '#2a2e38' : '#5a6375',
+      roughness: isInfinityVision ? 1.0 : 0.2,
+      metalness: isInfinityVision ? 0.0 : 0.9,
+      envMapIntensity: isInfinityVision ? 0 : 1,
     });
     const projectorAnodizedMat = new THREE.MeshStandardMaterial({
       color: '#0d0f14',
@@ -7369,6 +7376,14 @@ const IndoorAuditoriumShell: React.FC<AuditoriumShellProps> = ({
 
       {isVioletWave && (
         <VioletWaveCeiling
+          config={config}
+          lightFactor={lightFactor}
+          screenBounceUniforms={screenBounceUniforms}
+        />
+      )}
+
+      {isInfinityVision && (
+        <InfinityVisionCeiling
           config={config}
           lightFactor={lightFactor}
           screenBounceUniforms={screenBounceUniforms}

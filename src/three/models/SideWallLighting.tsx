@@ -28,6 +28,7 @@ import { FourDxLiveTelemetry } from './fourDxTelemetry';
 import { TreeOfLifeImaxWalls } from './TreeOfLifeImaxArchitecture';
 import { SovereignGrandWalls } from './SovereignGrandArchitecture';
 import { VioletWaveWalls } from './VioletWaveArchitecture';
+import { InfinityVisionWalls } from './InfinityVisionArchitecture';
 import { CorridorAnimationState } from './corridorThemes';
 import {
   ImaxAuroraSideWalls,
@@ -8722,6 +8723,14 @@ export const SideWallLighting: React.FC<SideWallLightingProps> = ({
           lightFactor={lightFactor}
           screenBounceUniforms={screenBounceUniforms}
           corridorStateRef={corridorStateRef}
+        />
+      )}
+
+      {sideLightStyle === 'infinity_vision_horizon' && (
+        <InfinityVisionWalls
+          config={config}
+          lightFactor={lightFactor}
+          screenBounceUniforms={screenBounceUniforms}
         />
       )}
 

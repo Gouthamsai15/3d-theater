@@ -30,6 +30,7 @@ import fourDxKinetic250Img from '../../assets/images/theater_4dx_kinetic_250_179
 import beachSunsetCoveImg from '../../assets/images/beach_sunset_cove_1795061587414.jpg';
 import beachBioluminescentImg from '../../assets/images/beach_bioluminescent_cove_1795084434649.jpg';
 import dolbyTeluguHeritageImg from '../../assets/images/dolby_telugu_heritage_1795278373335.jpg';
+import infinityVisionLumiereImg from '../../assets/images/infinity_vision_lumiere_1798519034287.jpg';
 import {
   TheaterCategoryId,
   TheaterCategoryInfo,
@@ -95,6 +96,13 @@ export const THEATER_CATEGORIES: TheaterCategoryInfo[] = [
     subtitle: 'Open-Air Coastal Cinema',
     description:
       'Two atmospheric open-air coastal amphitheaters beside animated ocean surf and sculpted sand dunes: Sunset Cove (tiki torches, twilight sky, deck loungers, bean bags & campfire) and Bioluminescent Cove (glowing cyan surf, twinkling stars, helical neon palms, sunken lounge pits & HDR bloom).',
+  },
+  {
+    categoryId: 'infinity_vision',
+    name: 'Infinity Vision',
+    subtitle: 'Certified Large-Format Laser',
+    description:
+      'Disney-certified premium large-format auditoriums meeting three minimums: ≥13.7 m (45 ft) screen width, laser projection calibrated at 14 fL (≈48 cd/m²) in 2D or 6 fL (≈20.6 cd/m²) in 3D, and spatial Atmos / 7.1 surround audio around and above the viewer with pure zero-shine matte acoustics.',
   },
 ];
 
@@ -2907,6 +2915,88 @@ export const THEATER_CONFIGS: Record<TheaterId, TheaterConfiguration> = {
       'Two carved sunken sand & slate conversation pits for front rows, matte quilted teal/plum leather pods, frosted-acrylic cube tables & rope hammocks',
       'Helical neon palm wraps, slate pathway bollards & under-seat glows that smoothly fade off when playback begins',
       'J-curved line-array PA towers and 4 central subwoofers with live audio-reactive LED level meters & selective HDR UnrealBloomPass',
+    ],
+  },
+
+  // =========================================================================
+  // CATEGORY 9: INFINITY VISION (Disney-Certified PLF Zero-Shine Auditorium)
+  // =========================================================================
+  infinity_vision_lumiere: {
+    theaterId: 'infinity_vision_lumiere',
+    categoryId: 'infinity_vision',
+    theaterName: 'Infinity Vision Lumiere',
+    shortName: 'Infinity Lumiere',
+    ambienceName: 'Midnight Slate, Champagne Ivory & Ice Starlight',
+    ambienceSwatches: ['#151a24', '#f2ce90', '#9ed4ff'],
+    category: 'Infinity Vision · Certified PLF Laser Hall',
+    tagline: '154-seat zero-shine matte hall with a 13.7 m (45 ft) 48-nit laser plane, backlit Optical-Aperture blade walls & 13 spatial PositionalAudio emitters.',
+    description:
+      'Built to Disney Infinity Vision certification minimums: a flat 13.7 m × 7.21 m (≈45 ft wide) laser cinema screen tone-mapped toward ~48 cd/m² (14 fL) 2D reference white (20.6 cd/m² / 6 fL 3D spec), surrounded by 13 live Three.js PositionalAudio emitters mounted behind the screen, along the side and rear walls, and overhead in the stepped matte acoustic ceiling canopy. Sculpted floating Optical-Aperture acoustic blades with matte smoked-walnut inlays wash soft champagne-ivory and whisper ice-starlight indirect gradient halos across the recessed walls—all strictly turning off when the show starts, with zero shine anywhere in the room.',
+    previewImage: infinityVisionLumiereImg,
+    auditoriumWidth: 17.8,
+    auditoriumLength: 23.6,
+    auditoriumHeight: 9.8,
+    screenWidth: 13.7,
+    screenHeight: 7.21,
+    screenCurvature: 0,
+    screenPosition: [0, 4.75, -10.8],
+    seatingRows: 11,
+    seatsPerRow: 14,
+    seatSpacing: 0.9,
+    rowSpacing: 1.32,
+    rowElevationStep: 0.34,
+    firstRowZ: -3.8,
+    seatEyeOffsetY: 1.24,
+    aisleAfterSeats: [3, 11],
+    aisleGapWidth: 1.05,
+    premiumRows: [5, 6, 7],
+    accessibleSeatIds: ['A1', 'A2', 'A13', 'A14'],
+    unavailableSeatIds: [],
+    seatModel: 'multiplex_stadium',
+    seatPattern: 'straight',
+    seatWidthScale: 1.02,
+    sideLightStyle: 'infinity_vision_horizon',
+    ceilingLightStyle: 'infinity_vision_canopy',
+    wallBayCount: 5,
+    lightingProfile: {
+      wallColor: '#f2ce90',
+      accentColor: '#9ed4ff',
+      ceilingColor: '#efe2cb',
+      stepLightColor: '#dfc69d',
+      ambientOpenIntensity: 0.44,
+      mainOpenIntensity: 1.08,
+      wallOpenIntensity: 0.92,
+      stepOpenIntensity: 0.92,
+      screenGlowStrength: 1.55,
+    },
+    audioProfile: {
+      roomSizeLabel: 'Infinity Vision Spatial Atmos / 7.1 Hall',
+      reverbDecay: 1.08,
+      lowShelfGainDb: 2.2,
+      highShelfGainDb: 1.0,
+      ambienceLevel: 0.08,
+      spatialSpread: 0.95,
+    },
+    environmentProfile: {
+      carpetColor: '#1b1d23',
+      carpetAccentColor: '#2c2f38',
+      wallMaterialColor: '#171b24',
+      ceilingColor: '#0e1117',
+      seatPrimaryColor: '#232836',
+      seatTrimColor: '#2d2119',
+      curtainColor: '#0b0d12',
+      seatMaterialType: 'fabric',
+      architectureStyle: 'infinity_vision',
+    },
+    screenSpecText: '13.7m × 7.21m (≈45 ft, 1.90:1) Flat Laser · 14 fL (≈48 cd/m²) 2D / 6 fL (≈20.6 cd/m²) 3D',
+    seatingArrangementText: '11 Straight Stadium Rows · 14 Matte Midnight-Slate Seats · 3-8-3 Dual Aisles (154 Seats)',
+    audioExperienceText: '13 Live Three.js PositionalAudio Emitters (3 Behind-Screen LCR, 4 Side Surrounds, 2 Rear Surrounds & 4 Overhead Height Pods)',
+    lightingStyleText: 'Backlit Stepped Optical-Aperture Blade Walls in Dual-Spectrum Champagne Ivory & Ice Starlight (Zero Shine, Auto-Off During Playback)',
+    features: [
+      'Meets Infinity Vision ≥45 ft (13.7 m) flat screen minimum with calibrated ACES tone-mapping toward ~48 cd/m² (14 fL) 2D white',
+      '13 live Three.js PositionalAudio emitters spatializing audio behind the screen, inside recessed speaker portals, on the rear wall, and overhead',
+      'Stepped Optical-Aperture floating matte blades with walnut signature inlays, dual-spectrum champagne & ice-starlight backlit gradient halos, and matching rear horizon echo',
+      'Pure zero-shine matte finish across every wall, blade, ceiling baffle, seat, speaker housing, and carpet floor with full Walk Mode collision physics',
     ],
   },
 };

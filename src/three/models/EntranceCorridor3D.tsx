@@ -284,6 +284,7 @@ export const EntranceCorridor3D: React.FC<EntranceCorridor3DProps> = ({
   const theme = useMemo(() => getCorridorThemeConfig(config), [config]);
   const isReference400Imax = config.sideLightStyle === 'imax_wood_qrd_400';
   const isVioletWave = config.sideLightStyle === 'violet_zigzag_waves';
+  const isMatteCorridor = isVioletWave || config.sideLightStyle === 'infinity_vision_horizon';
   const isBeach = theme.isBeach;
   const beachVariant =
     config.theaterId === 'beach_bioluminescent' ? 'bioluminescent' : 'sunset';
@@ -395,99 +396,99 @@ export const EntranceCorridor3D: React.FC<EntranceCorridor3DProps> = ({
   const materials = useMemo(() => {
     const primaryWallMat = new THREE.MeshStandardMaterial({
       color: theme.primaryWallColor,
-      roughness: isVioletWave ? 1.0 : 0.72,
-      metalness: isVioletWave ? 0.0 : 0.12,
-      envMapIntensity: isVioletWave ? 0 : 1,
+      roughness: isMatteCorridor ? 1.0 : 0.72,
+      metalness: isMatteCorridor ? 0.0 : 0.12,
+      envMapIntensity: isMatteCorridor ? 0 : 1,
     });
     const secondaryWallMat = new THREE.MeshStandardMaterial({
       color: theme.secondaryWallColor,
-      roughness: isVioletWave ? 1.0 : 0.56,
-      metalness: isVioletWave ? 0.0 : 0.24,
-      envMapIntensity: isVioletWave ? 0 : 1,
+      roughness: isMatteCorridor ? 1.0 : 0.56,
+      metalness: isMatteCorridor ? 0.0 : 0.24,
+      envMapIntensity: isMatteCorridor ? 0 : 1,
     });
     const metalMat = new THREE.MeshStandardMaterial({
       color: theme.metalColor,
-      roughness: isVioletWave ? 1.0 : 0.26,
-      metalness: isVioletWave ? 0.0 : 0.86,
-      envMapIntensity: isVioletWave ? 0 : 1,
+      roughness: isMatteCorridor ? 1.0 : 0.26,
+      metalness: isMatteCorridor ? 0.0 : 0.86,
+      envMapIntensity: isMatteCorridor ? 0 : 1,
     });
     const trimMat = new THREE.MeshStandardMaterial({
       color: theme.trimColor,
-      roughness: isVioletWave ? 1.0 : 0.42,
-      metalness: isVioletWave ? 0.0 : 0.52,
-      envMapIntensity: isVioletWave ? 0 : 1,
+      roughness: isMatteCorridor ? 1.0 : 0.42,
+      metalness: isMatteCorridor ? 0.0 : 0.52,
+      envMapIntensity: isMatteCorridor ? 0 : 1,
     });
     const ceilingMat = new THREE.MeshStandardMaterial({
       color: theme.ceilingColor,
-      roughness: isVioletWave ? 1.0 : 0.85,
-      metalness: isVioletWave ? 0.0 : 0.08,
-      envMapIntensity: isVioletWave ? 0 : 1,
+      roughness: isMatteCorridor ? 1.0 : 0.85,
+      metalness: isMatteCorridor ? 0.0 : 0.08,
+      envMapIntensity: isMatteCorridor ? 0 : 1,
     });
     const floorMat = new THREE.MeshStandardMaterial({
       color: theme.floorColor,
-      roughness: isVioletWave ? 1.0 : 0.82,
-      metalness: isVioletWave ? 0.0 : 0.06,
-      envMapIntensity: isVioletWave ? 0 : 1,
+      roughness: isMatteCorridor ? 1.0 : 0.82,
+      metalness: isMatteCorridor ? 0.0 : 0.06,
+      envMapIntensity: isMatteCorridor ? 0 : 1,
     });
     const runnerMat = new THREE.MeshStandardMaterial({
       map: runnerTexture,
-      roughness: isVioletWave ? 1.0 : 0.78,
-      metalness: isVioletWave ? 0.0 : 0.05,
-      envMapIntensity: isVioletWave ? 0 : 1,
+      roughness: isMatteCorridor ? 1.0 : 0.78,
+      metalness: isMatteCorridor ? 0.0 : 0.05,
+      envMapIntensity: isMatteCorridor ? 0 : 1,
     });
     const accentGlowMat = new THREE.MeshStandardMaterial({
       color: theme.accentColor,
       emissive: theme.accentColor,
       emissiveIntensity: 1.15,
-      roughness: isVioletWave ? 1.0 : 0.25,
-      envMapIntensity: isVioletWave ? 0 : 1,
+      roughness: isMatteCorridor ? 1.0 : 0.25,
+      envMapIntensity: isMatteCorridor ? 0 : 1,
     });
     const secondaryGlowMat = new THREE.MeshStandardMaterial({
       color: theme.secondaryAccentColor,
       emissive: theme.secondaryAccentColor,
       emissiveIntensity: 0.85,
-      roughness: isVioletWave ? 1.0 : 0.28,
-      envMapIntensity: isVioletWave ? 0 : 1,
+      roughness: isMatteCorridor ? 1.0 : 0.28,
+      envMapIntensity: isMatteCorridor ? 0 : 1,
     });
     const doorPrimaryMat = new THREE.MeshStandardMaterial({
       color: theme.doorPrimaryColor,
-      roughness: isVioletWave ? 1.0 : 0.48,
-      metalness: isVioletWave ? 0.0 : 0.22,
-      envMapIntensity: isVioletWave ? 0 : 1,
+      roughness: isMatteCorridor ? 1.0 : 0.48,
+      metalness: isMatteCorridor ? 0.0 : 0.22,
+      envMapIntensity: isMatteCorridor ? 0 : 1,
     });
     const doorSecondaryMat = new THREE.MeshStandardMaterial({
       color: theme.doorSecondaryColor,
-      roughness: isVioletWave ? 1.0 : 0.44,
-      metalness: isVioletWave ? 0.0 : 0.34,
-      envMapIntensity: isVioletWave ? 0 : 1,
+      roughness: isMatteCorridor ? 1.0 : 0.44,
+      metalness: isMatteCorridor ? 0.0 : 0.34,
+      envMapIntensity: isMatteCorridor ? 0 : 1,
     });
     const doorHandleMat = new THREE.MeshStandardMaterial({
       color: theme.doorHandleColor,
-      roughness: isVioletWave ? 1.0 : 0.22,
-      metalness: isVioletWave ? 0.0 : 0.9,
-      envMapIntensity: isVioletWave ? 0 : 1,
+      roughness: isMatteCorridor ? 1.0 : 0.22,
+      metalness: isMatteCorridor ? 0.0 : 0.9,
+      envMapIntensity: isMatteCorridor ? 0 : 1,
     });
     const gateBodyMat = new THREE.MeshStandardMaterial({
       color: theme.gateBodyColor,
-      roughness: isVioletWave ? 1.0 : 0.34,
-      metalness: isVioletWave ? 0.0 : 0.68,
-      envMapIntensity: isVioletWave ? 0 : 1,
+      roughness: isMatteCorridor ? 1.0 : 0.34,
+      metalness: isMatteCorridor ? 0.0 : 0.68,
+      envMapIntensity: isMatteCorridor ? 0 : 1,
     });
     const gateTrimMat = new THREE.MeshStandardMaterial({
       color: theme.gateTrimColor,
-      roughness: isVioletWave ? 1.0 : 0.25,
-      metalness: isVioletWave ? 0.0 : 0.88,
-      envMapIntensity: isVioletWave ? 0 : 1,
+      roughness: isMatteCorridor ? 1.0 : 0.25,
+      metalness: isMatteCorridor ? 0.0 : 0.88,
+      envMapIntensity: isMatteCorridor ? 0 : 1,
     });
     const smokedGlassMat = new THREE.MeshPhysicalMaterial({
       color: '#1e293b',
-      roughness: isVioletWave ? 0.9 : 0.08,
-      metalness: isVioletWave ? 0.0 : 0.12,
-      transmission: isVioletWave ? 0.0 : 0.65,
+      roughness: isMatteCorridor ? 0.95 : 0.08,
+      metalness: isMatteCorridor ? 0.0 : 0.12,
+      transmission: isMatteCorridor ? 0.0 : 0.65,
       transparent: true,
-      opacity: isVioletWave ? 0.48 : 0.62,
+      opacity: isMatteCorridor ? 0.48 : 0.62,
       ior: 1.48,
-      envMapIntensity: isVioletWave ? 0 : 1,
+      envMapIntensity: isMatteCorridor ? 0 : 1,
     });
     const plaqueMat = new THREE.MeshStandardMaterial({
       map: plaqueTexture,
@@ -558,7 +559,7 @@ export const EntranceCorridor3D: React.FC<EntranceCorridor3DProps> = ({
       oledScanMat,
       oledOkMat,
     };
-  }, [theme, isVioletWave, plaqueTexture, runnerTexture, jaliTexture, reticleTexture, oledIdleTex, oledScanTex, oledOkTex]);
+  }, [theme, isMatteCorridor, plaqueTexture, runnerTexture, jaliTexture, reticleTexture, oledIdleTex, oledScanTex, oledOkTex]);
 
   useEffect(() => {
     return () => {

@@ -52,6 +52,7 @@ export const CinemaLightingRig: React.FC<CinemaLightingRigProps> = ({
   const isTreeOfLifeImax = config.sideLightStyle === 'imax_tree_of_life';
   const isSovereign2d = config.sideLightStyle === 'sovereign_wave_mandap';
   const isVioletWave = config.sideLightStyle === 'violet_zigzag_waves';
+  const isInfinityVision = config.sideLightStyle === 'infinity_vision_horizon';
   const isKinetic4dx = config.sideLightStyle === 'kinetic_slate_baffles_4dx';
   const isBeach = config.environmentProfile.architectureStyle === 'beach';
   const isBioluminescentBeach = config.theaterId === 'beach_bioluminescent';
@@ -78,14 +79,22 @@ export const CinemaLightingRig: React.FC<CinemaLightingRigProps> = ({
     const { envScene, dispose } = buildCinemaEnvironmentScene(config);
     const rt = pmrem.fromScene(envScene, 0.035);
     scene.environment = rt.texture;
-    scene.environmentIntensity = isVioletWave ? 0 : isBeach ? 0.32 : 0.48;
+    scene.environmentIntensity = isVioletWave || isInfinityVision ? 0 : isBeach ? 0.32 : 0.48;
+    // Calibrate Infinity Vision laser projection tone-mapping toward ~48 cd/m² (14 fL 2D SDR white)
+    const prevExposure = gl.toneMappingExposure;
+    if (isInfinityVision) {
+      gl.toneMappingExposure = 0.96;
+    } else {
+      gl.toneMappingExposure = 1.05;
+    }
     return () => {
+      gl.toneMappingExposure = prevExposure;
       scene.environment = null;
       rt.dispose();
       dispose();
       pmrem.dispose();
     };
-  }, [gl, scene, config, isBeach, isVioletWave]);
+  }, [gl, scene, config, isBeach, isVioletWave, isInfinityVision]);
 
   useEffect(() => {
     if (houseSpotRef.current) {
@@ -203,6 +212,9 @@ export const CinemaLightingRig: React.FC<CinemaLightingRigProps> = ({
         wallFillLeftRef.current.color.set(
           config.theaterId === 'dolby_crimson_wave' ? '#fecdd3' : '#f5d0fe',
         );
+      } else if (isInfinityVision) {
+        wallFillLeftRef.current.intensity = f * 0.56;
+        wallFillLeftRef.current.color.set('#efe2cb');
       } else if (isKinetic4dx) {
         wallFillLeftRef.current.intensity = f * 0.72 * fxScale;
         wallFillLeftRef.current.color.set(kineticWallColor).lerp(NEUTRAL_WALL_FILL_TINT, 0.35);
@@ -237,6 +249,9 @@ export const CinemaLightingRig: React.FC<CinemaLightingRigProps> = ({
         wallFillRightRef.current.color.set(
           config.theaterId === 'dolby_crimson_wave' ? '#fda4af' : '#e9d5ff',
         );
+      } else if (isInfinityVision) {
+        wallFillRightRef.current.intensity = f * 0.54;
+        wallFillRightRef.current.color.set('#e5d5bc');
       } else if (isKinetic4dx) {
         wallFillRightRef.current.intensity = f * 0.7 * fxScale;
         wallFillRightRef.current.color.set(kineticWallColor).lerp(NEUTRAL_WALL_FILL_TINT, 0.35);

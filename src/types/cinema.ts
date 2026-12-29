@@ -6,7 +6,8 @@ export type TheaterCategoryId =
   | 'ice'
   | 'private_luxury'
   | 'screenx'
-  | 'beach';
+  | 'beach'
+  | 'infinity_vision';
 
 export type TheaterId =
   | 'standard_2d'
@@ -43,7 +44,8 @@ export type TheaterId =
   | 'screenx'
   | 'screenx_multiplex_400'
   | 'beach'
-  | 'beach_bioluminescent';
+  | 'beach_bioluminescent'
+  | 'infinity_vision_lumiere';
 
 export type SeatModelType =
   | 'standard'
@@ -117,7 +119,8 @@ export type SideLightStyle =
   | 'screenx_panoramic_walls'
   | 'screenx_silver_baffles'
   | 'beach_torches_fairy'
-  | 'beach_neon_palm_bollards';
+  | 'beach_neon_palm_bollards'
+  | 'infinity_vision_horizon';
 
 export type CeilingLightStyle =
   | 'puck_grid'
@@ -157,7 +160,8 @@ export type CeilingLightStyle =
   | 'screenx_cyan_grid'
   | 'screenx_stepped_tray_pods'
   | 'open_twilight_sky'
-  | 'open_starry_midnight';
+  | 'open_starry_midnight'
+  | 'infinity_vision_canopy';
 
 export type SeatStatus = 'available' | 'premium' | 'unavailable' | 'accessible';
 
@@ -191,7 +195,7 @@ export interface EnvironmentProfile {
   seatTrimColor: string;
   curtainColor?: string;
   seatMaterialType: 'fabric' | 'leather' | 'sport_leather';
-  architectureStyle: 'classic' | 'imax' | '4dx' | 'dolby' | 'ice' | 'private' | 'screenx' | 'beach';
+  architectureStyle: 'classic' | 'imax' | '4dx' | 'dolby' | 'ice' | 'private' | 'screenx' | 'beach' | 'infinity_vision';
 }
 
 export interface TheaterCategoryInfo {

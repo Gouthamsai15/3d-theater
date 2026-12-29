@@ -381,6 +381,32 @@ export function getCorridorThemeConfig(config: TheaterConfiguration): CorridorTh
       };
     }
 
+    case 'infinity_vision_horizon':
+      return {
+        ...base,
+        corridorWidth: 3.6,
+        corridorHeight: 3.7,
+        wallPattern: 'imax_slanted',
+        primaryWallColor: '#151a24',
+        secondaryWallColor: '#4c3424',
+        trimColor: '#0e1117',
+        metalColor: '#5c4b3a',
+        accentColor: '#e6d5b8',
+        secondaryAccentColor: '#d9c3a0',
+        ceilingColor: '#0e1117',
+        floorColor: '#1b1d23',
+        runnerColor: '#232836',
+        runnerBorderColor: '#dfc69d',
+        doorPrimaryColor: '#151a24',
+        doorSecondaryColor: '#4c3424',
+        doorHandleColor: '#c9b393',
+        ticketBgPrimary: '#11151d',
+        ticketBgSecondary: '#3b281c',
+        ticketAccent: '#e6d5b8',
+        gateBodyColor: '#141821',
+        gateTrimColor: '#8c7556',
+      };
+
     case 'imax_cobalt_wave':
       return {
         ...base,

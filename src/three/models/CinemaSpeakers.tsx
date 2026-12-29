@@ -2775,6 +2775,9 @@ const IndoorCinemaSpeakers: React.FC<CinemaSpeakersProps> = ({
 };
 
 export const CinemaSpeakers: React.FC<CinemaSpeakersProps> = (props) => {
+  if (props.config.sideLightStyle === 'infinity_vision_horizon') {
+    return null;
+  }
   if (props.config.environmentProfile.architectureStyle === 'beach') {
     return <BeachSpeakers {...props} />;
   }

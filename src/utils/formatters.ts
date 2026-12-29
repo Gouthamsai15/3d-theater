@@ -79,7 +79,9 @@ export function computeAdaptiveCinemaFov(
         ? 60
         : categoryId === 'beach'
           ? 58
-          : 54;
+          : categoryId === 'infinity_vision'
+            ? 56
+            : 54;
   if (viewportWidth <= 0 || viewportHeight <= 0) return baseFov;
   const aspect = viewportWidth / viewportHeight;
   if (aspect >= 1.15) return baseFov;
@@ -91,7 +93,9 @@ export function computeAdaptiveCinemaFov(
         ? 74
         : categoryId === 'beach'
           ? 72
-          : 68;
+          : categoryId === 'infinity_vision'
+            ? 70
+            : 68;
   const halfHTan = Math.tan((targetHFovDeg * Math.PI) / 360);
   const desiredVFovDeg = (2 * Math.atan(halfHTan / Math.max(0.35, aspect)) * 180) / Math.PI;
   return Math.max(baseFov, Math.min(95, desiredVFovDeg));

@@ -33,6 +33,7 @@ export const HomePage: React.FC<HomePageProps> = ({ aboutSectionRef }) => {
     private_luxury: 'private_luxury',
     screenx: 'screenx',
     beach: 'beach',
+    infinity_vision: 'infinity_vision_lumiere',
   });
 
   const scrollToTheaters = () => {
