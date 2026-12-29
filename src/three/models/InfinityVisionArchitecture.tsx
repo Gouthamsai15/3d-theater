@@ -23,34 +23,44 @@ export interface InfinitySpeakerPoint {
  */
 export function getInfinitySpeakerLayout(config: TheaterConfiguration): InfinitySpeakerPoint[] {
   const halfW = config.auditoriumWidth / 2;
-  const wallX = halfW - 0.36;
+  const wallX = halfW - 0.56;
   const backZ = config.auditoriumLength / 2;
   const screenZ = config.screenPosition[2];
   const screenMidY = config.screenPosition[1];
   const topTierY = (config.seatingRows - 1) * config.rowElevationStep;
-  const rearY = Math.min(config.auditoriumHeight - 1.7, topTierY + 2.85);
+  const boothY = Math.min(config.auditoriumHeight - 1.4, topTierY + 3.25);
+  const rearY = boothY + 0.08;
+  const rearZ = backZ - 0.62;
+  const trayFrontY = config.auditoriumHeight - 0.92;
+  const trayMidY = config.auditoriumHeight - 0.68;
+  const trayRearY = config.auditoriumHeight - 0.44;
+  const lcrX = Math.max(4.4, config.screenWidth * 0.32);
 
   return [
-    // Behind-screen LCR array (invisible behind 13.7 m acoustically transparent laser plane)
-    { id: 'fl', role: 'lcr_l', position: [-4.4, screenMidY, screenZ - 0.38], yaw: 0, pitch: 0, visible: false },
+    // Behind-screen LCR array (invisible behind acoustically transparent wide laser screen)
+    { id: 'fl', role: 'lcr_l', position: [-lcrX, screenMidY, screenZ - 0.38], yaw: 0, pitch: 0, visible: false },
     { id: 'fc', role: 'lcr_c', position: [0, screenMidY, screenZ - 0.38], yaw: 0, pitch: 0, visible: false },
-    { id: 'fr', role: 'lcr_r', position: [4.4, screenMidY, screenZ - 0.38], yaw: 0, pitch: 0, visible: false },
+    { id: 'fr', role: 'lcr_r', position: [lcrX, screenMidY, screenZ - 0.38], yaw: 0, pitch: 0, visible: false },
 
-    // Side surround array (2 pairs along matte acoustic walls)
-    { id: 'sl1', role: 'side_l', position: [-wallX, 3.85, -1.2], yaw: Math.PI / 2, pitch: -0.14, visible: true },
-    { id: 'sr1', role: 'side_r', position: [wallX, 3.85, -1.2], yaw: -Math.PI / 2, pitch: -0.14, visible: true },
-    { id: 'sl2', role: 'side_l', position: [-wallX, 4.75, 5.1], yaw: Math.PI / 2, pitch: -0.14, visible: true },
-    { id: 'sr2', role: 'side_r', position: [wallX, 4.75, 5.1], yaw: -Math.PI / 2, pitch: -0.14, visible: true },
+    // 4 Prominent Side Surround Speakers mounted inside dedicated backlit wall portals
+    { id: 'sl1', role: 'side_l', position: [-wallX, 4.15, -1.2], yaw: Math.PI / 2, pitch: 0.22, visible: true },
+    { id: 'sr1', role: 'side_r', position: [wallX, 4.15, -1.2], yaw: -Math.PI / 2, pitch: 0.22, visible: true },
+    { id: 'sl2', role: 'side_l', position: [-wallX, 4.95, 5.1], yaw: Math.PI / 2, pitch: 0.22, visible: true },
+    { id: 'sr2', role: 'side_r', position: [wallX, 4.95, 5.1], yaw: -Math.PI / 2, pitch: 0.22, visible: true },
 
-    // Rear surround pair flanking projection booth window
-    { id: 'rl', role: 'rear_l', position: [-4.8, rearY, backZ - 0.34], yaw: Math.PI, pitch: -0.1, visible: true },
-    { id: 'rr', role: 'rear_r', position: [4.8, rearY, backZ - 0.34], yaw: Math.PI, pitch: -0.1, visible: true },
+    // 4 Prominent Rear Surround Speakers flanking the projection booth window
+    { id: 'rl1', role: 'rear_l', position: [-3.85, rearY, rearZ], yaw: Math.PI, pitch: 0.16, visible: true },
+    { id: 'rr1', role: 'rear_r', position: [3.85, rearY, rearZ], yaw: Math.PI, pitch: 0.16, visible: true },
+    { id: 'rl2', role: 'rear_l', position: [-7.35, rearY, rearZ], yaw: Math.PI, pitch: 0.16, visible: true },
+    { id: 'rr2', role: 'rear_r', position: [7.35, rearY, rearZ], yaw: Math.PI, pitch: 0.16, visible: true },
 
-    // 4 Overhead Atmos height emitters mounted flush inside the stepped ceiling canopies
-    { id: 'hlf', role: 'top_l', position: [-3.4, config.auditoriumHeight - 0.92, -1.4], yaw: 0, pitch: Math.PI / 2, visible: true },
-    { id: 'hrf', role: 'top_r', position: [3.4, config.auditoriumHeight - 0.92, -1.4], yaw: 0, pitch: Math.PI / 2, visible: true },
-    { id: 'hlr', role: 'top_l', position: [-3.4, config.auditoriumHeight - 0.56, 4.8], yaw: 0, pitch: Math.PI / 2, visible: true },
-    { id: 'hrr', role: 'top_r', position: [3.4, config.auditoriumHeight - 0.56, 4.8], yaw: 0, pitch: Math.PI / 2, visible: true },
+    // 6 Suspended Overhead Atmos Ceiling Speaker Pods hanging cleanly BELOW the ceiling baffles
+    { id: 'hlf', role: 'top_l', position: [-4.2, trayFrontY - 0.34, -5.6], yaw: 0, pitch: Math.PI / 2, visible: true },
+    { id: 'hrf', role: 'top_r', position: [4.2, trayFrontY - 0.34, -5.6], yaw: 0, pitch: Math.PI / 2, visible: true },
+    { id: 'hlm', role: 'top_l', position: [-4.2, trayMidY - 0.34, 1.2], yaw: 0, pitch: Math.PI / 2, visible: true },
+    { id: 'hrm', role: 'top_r', position: [4.2, trayMidY - 0.34, 1.2], yaw: 0, pitch: Math.PI / 2, visible: true },
+    { id: 'hlr', role: 'top_l', position: [-4.2, trayRearY - 0.34, 7.4], yaw: 0, pitch: Math.PI / 2, visible: true },
+    { id: 'hrr', role: 'top_r', position: [4.2, trayRearY - 0.34, 7.4], yaw: 0, pitch: Math.PI / 2, visible: true },
   ];
 }
 
@@ -373,13 +383,31 @@ export const InfinityVisionWalls: React.FC<InfinityVisionArchProps> = ({
       screenBounceUniforms,
     );
     const speakerCabMat = new THREE.MeshStandardMaterial({
-      color: '#101216',
+      color: '#202530',
+      roughness: 1.0,
+      metalness: 0.0,
+      envMapIntensity: 0,
+    });
+    const speakerBezelMat = new THREE.MeshStandardMaterial({
+      color: '#343b49',
       roughness: 1.0,
       metalness: 0.0,
       envMapIntensity: 0,
     });
     const speakerGrilleMat = new THREE.MeshStandardMaterial({
-      color: '#171a21',
+      color: '#151820',
+      roughness: 1.0,
+      metalness: 0.0,
+      envMapIntensity: 0,
+    });
+    const speakerConeMat = new THREE.MeshStandardMaterial({
+      color: '#2e3440',
+      roughness: 1.0,
+      metalness: 0.0,
+      envMapIntensity: 0,
+    });
+    const speakerHornMat = new THREE.MeshStandardMaterial({
+      color: '#464e5e',
       roughness: 1.0,
       metalness: 0.0,
       envMapIntensity: 0,
@@ -392,7 +420,10 @@ export const InfinityVisionWalls: React.FC<InfinityVisionArchProps> = ({
       dadoMat,
       walnutMat,
       speakerCabMat,
+      speakerBezelMat,
       speakerGrilleMat,
+      speakerConeMat,
+      speakerHornMat,
     };
   }, [fabricTex, walnutTex, screenBounceUniforms]);
 
@@ -876,7 +907,7 @@ export const InfinityVisionWalls: React.FC<InfinityVisionArchProps> = ({
         );
       })}
 
-      {/* Sleek Matte Surround & Overhead Speaker Enclosures (Matched 1:1 to THREE.PositionalAudio Rig) */}
+      {/* Prominent Realistic Matte Two-Way Cinema Surround & Suspended Ceiling Atmos Speakers (1:1 w/ PositionalAudio) */}
       {speakers
         .filter((s) => s.visible)
         .map((sp) => {
@@ -885,27 +916,99 @@ export const InfinityVisionWalls: React.FC<InfinityVisionArchProps> = ({
             <group
               key={`iv-spk-${sp.id}`}
               position={sp.position}
-              rotation={[sp.pitch, sp.yaw, 0]}
+              rotation={[0, sp.yaw, 0]}
             >
+              <group rotation={[sp.pitch, 0, 0]}>
               {isOverhead ? (
                 <>
-                  <mesh material={mats.speakerCabMat}>
-                    <boxGeometry args={[0.78, 0.18, 0.48]} />
+                  {/* Dual Matte Ceiling Suspension Stems */}
+                  <mesh position={[-0.28, 0, -0.22]} material={mats.speakerBezelMat}>
+                    <boxGeometry args={[0.04, 0.04, 0.34]} />
                   </mesh>
-                  <mesh position={[0, -0.095, 0]} material={mats.speakerGrilleMat}>
-                    <boxGeometry args={[0.68, 0.02, 0.38]} />
+                  <mesh position={[0.28, 0, -0.22]} material={mats.speakerBezelMat}>
+                    <boxGeometry args={[0.04, 0.04, 0.34]} />
+                  </mesh>
+                  {/* Main Angled Matte Overhead Atmos Enclosure */}
+                  <mesh material={mats.speakerCabMat}>
+                    <boxGeometry args={[0.92, 0.62, 0.28]} />
+                  </mesh>
+                  {/* Perimeter Bezel Frame */}
+                  <mesh position={[0, 0, 0.145]} material={mats.speakerBezelMat}>
+                    <boxGeometry args={[0.88, 0.58, 0.025]} />
+                  </mesh>
+                  {/* Recessed Acoustic Baffle Cavity */}
+                  <mesh position={[0, 0, 0.155]} material={mats.speakerGrilleMat}>
+                    <boxGeometry args={[0.78, 0.48, 0.02]} />
+                  </mesh>
+                  {/* Visible Dual Matte Woofer + Horn Waveguide */}
+                  <mesh position={[-0.18, 0, 0.168]} rotation={[Math.PI / 2, 0, 0]} material={mats.speakerConeMat}>
+                    <cylinderGeometry args={[0.17, 0.13, 0.025, 20]} />
+                  </mesh>
+                  <mesh position={[-0.18, 0, 0.182]} rotation={[Math.PI / 2, 0, 0]} material={mats.speakerHornMat}>
+                    <cylinderGeometry args={[0.055, 0.055, 0.016, 14]} />
+                  </mesh>
+                  <mesh position={[0.2, 0, 0.172]} material={mats.speakerHornMat}>
+                    <boxGeometry args={[0.26, 0.22, 0.022]} />
+                  </mesh>
+                  <mesh position={[0.2, 0, 0.184]} material={mats.speakerGrilleMat}>
+                    <boxGeometry args={[0.17, 0.13, 0.012]} />
                   </mesh>
                 </>
               ) : (
                 <>
-                  <mesh material={mats.speakerCabMat} castShadow>
-                    <boxGeometry args={[0.42, 0.62, 0.3]} />
+                  {/* Sturdy Matte Wall-Mount U-Bracket Yoke */}
+                  <mesh position={[0, 0, -0.3]} material={mats.speakerBezelMat}>
+                    <boxGeometry args={[0.22, 0.56, 0.16]} />
                   </mesh>
-                  <mesh position={[0, 0, 0.155]} material={mats.speakerGrilleMat}>
-                    <boxGeometry args={[0.36, 0.56, 0.02]} />
+                  <mesh position={[0, 0.26, -0.18]} material={mats.speakerBezelMat}>
+                    <boxGeometry args={[0.26, 0.05, 0.28]} />
+                  </mesh>
+                  <mesh position={[0, -0.26, -0.18]} material={mats.speakerBezelMat}>
+                    <boxGeometry args={[0.26, 0.05, 0.28]} />
+                  </mesh>
+
+                  {/* Bold Pro Two-Way Matte Graphite Cinema Speaker Enclosure */}
+                  <mesh material={mats.speakerCabMat} castShadow>
+                    <boxGeometry args={[0.66, 0.98, 0.44]} />
+                  </mesh>
+                  {/* Raised Outer Matte Bezel Frame */}
+                  <mesh position={[0, 0, 0.222]} material={mats.speakerBezelMat}>
+                    <boxGeometry args={[0.62, 0.94, 0.032]} />
+                  </mesh>
+                  {/* Dark Recessed Acoustic Baffle */}
+                  <mesh position={[0, 0, 0.236]} material={mats.speakerGrilleMat}>
+                    <boxGeometry args={[0.54, 0.84, 0.02]} />
+                  </mesh>
+
+                  {/* Upper Constant-Directivity Compression Horn Waveguide */}
+                  <mesh position={[0, 0.23, 0.248]} material={mats.speakerHornMat}>
+                    <boxGeometry args={[0.4, 0.26, 0.024]} />
+                  </mesh>
+                  <mesh position={[0, 0.23, 0.26]} material={mats.speakerGrilleMat}>
+                    <boxGeometry args={[0.28, 0.16, 0.014]} />
+                  </mesh>
+
+                  {/* Lower 12-inch Matte Woofer Cone, Surround Ring & Center Dust Cap */}
+                  <mesh position={[0, -0.15, 0.246]} rotation={[Math.PI / 2, 0, 0]} material={mats.speakerHornMat}>
+                    <cylinderGeometry args={[0.23, 0.21, 0.018, 24]} />
+                  </mesh>
+                  <mesh position={[0, -0.15, 0.254]} rotation={[Math.PI / 2, 0, 0]} material={mats.speakerConeMat}>
+                    <cylinderGeometry args={[0.19, 0.11, 0.022, 24]} />
+                  </mesh>
+                  <mesh position={[0, -0.15, 0.266]} rotation={[Math.PI / 2, 0, 0]} material={mats.speakerGrilleMat}>
+                    <cylinderGeometry args={[0.068, 0.068, 0.016, 16]} />
+                  </mesh>
+
+                  {/* Dual Twin Bass-Reflex Ports Along Bottom Baffle */}
+                  <mesh position={[-0.17, -0.36, 0.248]} material={mats.speakerBezelMat}>
+                    <boxGeometry args={[0.11, 0.045, 0.018]} />
+                  </mesh>
+                  <mesh position={[0.17, -0.36, 0.248]} material={mats.speakerBezelMat}>
+                    <boxGeometry args={[0.11, 0.045, 0.018]} />
                   </mesh>
                 </>
               )}
+              </group>
             </group>
           );
         })}
@@ -971,15 +1074,15 @@ export const InfinityVisionCeiling: React.FC<InfinityVisionArchProps> = ({
     };
   }, [mats]);
 
-  // 3 stepped floating acoustic canopy trays starting aft of the 13.7 m screen (z = -10.8)
+  // 3 stepped floating acoustic canopy trays starting aft of the 19.6 m wide screen (z = -10.8)
   const trays = [
-    { zCenter: -6.2, depth: 6.4, yBottom: H - 1.12 },
-    { zCenter: 1.2, depth: 6.8, yBottom: H - 0.78 },
+    { zCenter: -6.2, depth: 6.4, yBottom: H - 0.92 },
+    { zCenter: 1.2, depth: 6.8, yBottom: H - 0.68 },
     { zCenter: 8.4, depth: 5.8, yBottom: H - 0.44 },
   ];
 
-  // Transverse acoustic slat baffles across each canopy tray
-  const baffleOffsetsX = [-5.4, -3.6, -1.8, 0, 1.8, 3.6, 5.4];
+  // Transverse acoustic slat baffles across each canopy tray (scaled for 20.6 m width)
+  const baffleOffsetsX = [-7.2, -4.8, -2.4, 0, 2.4, 4.8, 7.2];
 
   return (
     <group name="infinity-vision-ceiling">
