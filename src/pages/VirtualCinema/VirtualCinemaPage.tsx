@@ -189,6 +189,8 @@ export const VirtualCinemaPage: React.FC = () => {
   const lastProgressedTimeRef = useRef(-1);
   const frozenTicksRef = useRef(0);
   const lastUiTimeRef = useRef(-1);
+  const seekGraceUntilRef = useRef(0);
+  const lastDecodedAudioBytesRef = useRef(0);
 
   const showNativeFullVideo =
     viewMode === 'screen_full' &&
@@ -583,6 +585,8 @@ export const VirtualCinemaPage: React.FC = () => {
     frozenTicksRef.current = 0;
     lastProgressedTimeRef.current = -1;
     lastUiTimeRef.current = -1;
+    seekGraceUntilRef.current = 0;
+    lastDecodedAudioBytesRef.current = 0;
   }, [currentPlaybackIndex, showState]);
 
   // Load and play current playlist item cleanly using Dual-Deck (desktop) or Single-Blessed-Deck (mobile)
@@ -826,7 +830,34 @@ export const VirtualCinemaPage: React.FC = () => {
       }
     };
 
+    const onSeeking = () => {
+      silenceStreakRef.current = 0;
+      frozenTicksRef.current = 0;
+      seekGraceUntilRef.current = Date.now() + 3000;
+    };
+
+    const onSeeked = () => {
+      silenceStreakRef.current = 0;
+      frozenTicksRef.current = 0;
+      lastProgressedTimeRef.current = vid.currentTime;
+      seekGraceUntilRef.current = Date.now() + 2500;
+      vid.muted = audioSettingsRef.current.muted;
+      cinemaAudioEngine.resume().catch(() => {});
+      if (
+        cinemaAudioEngine.isRunning &&
+        !cinemaAudioEngine.isVideoHijackDisabled &&
+        !cinemaAudioEngine.isVideoAttached(vid)
+      ) {
+        cinemaAudioEngine.attachVideoElement(vid);
+      }
+      if (showState === 'SHOW_PLAYING' && !isPausedRef.current && vid.paused && !vid.ended) {
+        vid.play().catch(() => {});
+      }
+    };
+
     const onStallOrWait = () => {
+      silenceStreakRef.current = 0;
+      seekGraceUntilRef.current = Date.now() + 2500;
       if (
         showState === 'SHOW_PLAYING' &&
         !isPausedRef.current &&
@@ -861,6 +892,8 @@ export const VirtualCinemaPage: React.FC = () => {
     vid.addEventListener('canplay', onCanPlay);
     vid.addEventListener('play', onPlayEvent);
     vid.addEventListener('pause', onPauseEvent);
+    vid.addEventListener('seeking', onSeeking);
+    vid.addEventListener('seeked', onSeeked);
     vid.addEventListener('waiting', onStallOrWait);
     vid.addEventListener('stalled', onStallOrWait);
     vid.addEventListener('ended', onEnded);
@@ -883,7 +916,10 @@ export const VirtualCinemaPage: React.FC = () => {
 
       // Detect active playback stall/freeze (e.g., Chromium fullscreen compositor stall) and kick decoder gently
       const nowTime = vid.currentTime;
-      if (Math.abs(nowTime - lastProgressedTimeRef.current) < 0.004 && vid.readyState >= 3) {
+      const isSeekingOrBuffering =
+        vid.seeking || vid.readyState < 3 || Date.now() < seekGraceUntilRef.current;
+      const isAdvancing = Math.abs(nowTime - lastProgressedTimeRef.current) >= 0.01;
+      if (Math.abs(nowTime - lastProgressedTimeRef.current) < 0.004 && vid.readyState >= 3 && !vid.seeking) {
         frozenTicksRef.current += 1;
         if (frozenTicksRef.current === 3) {
           cinemaAudioEngine.resume().catch(() => {});
@@ -892,6 +928,7 @@ export const VirtualCinemaPage: React.FC = () => {
           try {
             const dur = Number.isFinite(vid.duration) ? vid.duration : 0;
             if (dur === 0 || nowTime + 0.04 < dur) {
+              seekGraceUntilRef.current = Date.now() + 2000;
               vid.currentTime = nowTime + 0.02;
             }
             vid.play().catch(() => {});
@@ -908,34 +945,49 @@ export const VirtualCinemaPage: React.FC = () => {
       const audioCfg = audioSettingsRef.current;
       vid.muted = audioCfg.muted;
       if (!cinemaAudioEngine.isVideoAttached(vid)) {
-        vid.volume = audioCfg.muted ? 0 : audioCfg.masterVolume * audioCfg.videoVolume;
+        if (cinemaAudioEngine.isRunning && !cinemaAudioEngine.isVideoHijackDisabled && vid.readyState >= 2) {
+          cinemaAudioEngine.attachVideoElement(vid);
+        } else {
+          vid.volume = audioCfg.muted ? 0 : audioCfg.masterVolume * audioCfg.videoVolume;
+        }
         silenceStreakRef.current = 0;
         return;
       }
 
-      // If Web Audio hijacked <video> yet produces dead silence while decoded audio exists (mobile quirk), recover cleanly to native audio
-      if (!audioCfg.muted && audioCfg.masterVolume > 0.05 && audioCfg.videoVolume > 0.05 && !vid.paused) {
-        if (!cinemaAudioEngine.isRunning) {
-          silenceStreakRef.current += 1;
-        } else {
-          const decodedAudioBytes =
-            (vid as HTMLVideoElement & { webkitAudioDecodedByteCount?: number })
-              .webkitAudioDecodedByteCount ?? 0;
-          const mobileDevice = isMobileDevice();
-          if (
-            !cinemaAudioEngine.hasActiveVideoSignal() &&
-            vid.currentTime > 0.7 &&
-            (decodedAudioBytes > 0 || mobileDevice)
-          ) {
-            silenceStreakRef.current += 1;
-          } else {
-            silenceStreakRef.current = 0;
-          }
-        }
+      // Guard Web Audio hijack strictly against the mobile WebKit dead-audio quirk:
+      // never trip during seeks, buffering, quiet movie scenes, or on desktop browsers.
+      const decodedAudioBytes =
+        (vid as HTMLVideoElement & { webkitAudioDecodedByteCount?: number })
+          .webkitAudioDecodedByteCount ?? 0;
+      const deltaBytes = decodedAudioBytes - lastDecodedAudioBytesRef.current;
+      lastDecodedAudioBytesRef.current = decodedAudioBytes;
 
-        if (silenceStreakRef.current >= 2) {
-          replaceActiveDeckWithNative();
+      if (
+        !audioCfg.muted &&
+        audioCfg.masterVolume > 0.05 &&
+        audioCfg.videoVolume > 0.05 &&
+        !vid.paused &&
+        !isSeekingOrBuffering &&
+        isAdvancing
+      ) {
+        if (!cinemaAudioEngine.isRunning) {
+          cinemaAudioEngine.resume().catch(() => {});
+          silenceStreakRef.current = 0;
+        } else if (
+          isMobileDevice() &&
+          deltaBytes > 0 &&
+          !cinemaAudioEngine.hasActiveVideoSignal() &&
+          vid.currentTime > 0.7
+        ) {
+          silenceStreakRef.current += 1;
+          if (silenceStreakRef.current >= 6) {
+            replaceActiveDeckWithNative();
+          }
+        } else {
+          silenceStreakRef.current = 0;
         }
+      } else {
+        silenceStreakRef.current = 0;
       }
     }, 600);
 
@@ -948,6 +1000,8 @@ export const VirtualCinemaPage: React.FC = () => {
       vid.removeEventListener('canplay', onCanPlay);
       vid.removeEventListener('play', onPlayEvent);
       vid.removeEventListener('pause', onPauseEvent);
+      vid.removeEventListener('seeking', onSeeking);
+      vid.removeEventListener('seeked', onSeeked);
       vid.removeEventListener('waiting', onStallOrWait);
       vid.removeEventListener('stalled', onStallOrWait);
       vid.removeEventListener('ended', onEnded);
@@ -1122,12 +1176,20 @@ export const VirtualCinemaPage: React.FC = () => {
         const delta = e.code === 'ArrowLeft' ? -10 : 10;
         const vid = getActiveVideoEl();
         if (!vid) return;
+        cinemaAudioEngine.unlockFromGesture();
+        silenceStreakRef.current = 0;
+        frozenTicksRef.current = 0;
+        seekGraceUntilRef.current = Date.now() + 3000;
         const maxDur = Number.isFinite(vid.duration) && vid.duration > 0 ? vid.duration : duration;
         const upperBound = maxDur > 0.25 ? maxDur - 0.05 : Math.max(0, maxDur);
         const nextTime = Math.max(0, Math.min(upperBound, (vid.currentTime || 0) + delta));
         vid.currentTime = nextTime;
+        lastProgressedTimeRef.current = nextTime;
         lastUiTimeRef.current = nextTime;
         setCurrentTime(nextTime);
+        if (!isPausedRef.current && vid.paused) {
+          vid.play().catch(() => {});
+        }
         bumpHudActivity();
       }
     };
@@ -1265,9 +1327,17 @@ export const VirtualCinemaPage: React.FC = () => {
     if (!Number.isFinite(nextTime)) return;
     const vid = getActiveVideoEl();
     if (!vid) return;
+    cinemaAudioEngine.unlockFromGesture();
+    silenceStreakRef.current = 0;
+    frozenTicksRef.current = 0;
+    seekGraceUntilRef.current = Date.now() + 3000;
     vid.currentTime = nextTime;
+    lastProgressedTimeRef.current = nextTime;
     lastUiTimeRef.current = nextTime;
     setCurrentTime(nextTime);
+    if (showState === 'SHOW_PLAYING' && !isPausedRef.current && vid.paused) {
+      vid.play().catch(() => {});
+    }
     bumpHudActivity();
   };
 
@@ -1275,12 +1345,20 @@ export const VirtualCinemaPage: React.FC = () => {
     if (showState !== 'SHOW_PLAYING') return;
     const vid = getActiveVideoEl();
     if (!vid) return;
+    cinemaAudioEngine.unlockFromGesture();
+    silenceStreakRef.current = 0;
+    frozenTicksRef.current = 0;
+    seekGraceUntilRef.current = Date.now() + 3000;
     const maxDur = Number.isFinite(vid.duration) && vid.duration > 0 ? vid.duration : duration;
     const upperBound = maxDur > 0.25 ? maxDur - 0.05 : Math.max(0, maxDur);
     const nextTime = Math.max(0, Math.min(upperBound, (vid.currentTime || 0) + deltaSeconds));
     vid.currentTime = nextTime;
+    lastProgressedTimeRef.current = nextTime;
     lastUiTimeRef.current = nextTime;
     setCurrentTime(nextTime);
+    if (!isPausedRef.current && vid.paused) {
+      vid.play().catch(() => {});
+    }
     bumpHudActivity();
   };
 

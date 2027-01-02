@@ -13,6 +13,7 @@ import { VirtualCinemaPage } from './pages/VirtualCinema/VirtualCinemaPage';
 
 export default function App() {
   const route = useCinemaStore((s) => s.route);
+  const isRehydrating = useCinemaStore((s) => s.isRehydrating);
   const resetShowSession = useCinemaStore((s) => s.resetShowSession);
   const rehydrateFromIndexedDb = useCinemaStore((s) => s.rehydrateFromIndexedDb);
   const aboutSectionRef = useRef<HTMLElement | null>(null);
@@ -24,6 +25,10 @@ export default function App() {
   const handleOpenAbout = () => {
     aboutSectionRef.current?.scrollIntoView({ behavior: 'smooth' });
   };
+
+  if (isRehydrating) {
+    return <div className="min-h-screen bg-[#070709]" />;
+  }
 
   if (route === 'virtual_cinema') {
     return (

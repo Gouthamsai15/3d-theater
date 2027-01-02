@@ -29,6 +29,48 @@ import { detectDefaultGraphicsQuality } from '../utils/formatters';
 
 const PREFS_STORAGE_KEY = 'aurelia_cinema_prefs_v2';
 const LEGACY_PREFS_STORAGE_KEY = 'aurelia_cinema_prefs_v1';
+const ROUTE_STORAGE_KEY = 'aurelia_cinema_route_v1';
+
+const VALID_ROUTES = new Set<AppRoute>([
+  'home',
+  'theaters',
+  'theater_details',
+  'seat_selection',
+  'video_upload',
+  'confirmation',
+  'virtual_cinema',
+]);
+
+const SESSION_DEPENDENT_ROUTES = new Set<AppRoute>([
+  'theater_details',
+  'seat_selection',
+  'video_upload',
+  'confirmation',
+  'virtual_cinema',
+]);
+
+function loadSavedRoute(): AppRoute {
+  try {
+    const raw = localStorage.getItem(ROUTE_STORAGE_KEY);
+    if (raw && VALID_ROUTES.has(raw as AppRoute)) {
+      return raw as AppRoute;
+    }
+  } catch {
+    // Ignore storage read failures
+  }
+  return 'home';
+}
+
+function persistRoute(route: AppRoute): void {
+  try {
+    localStorage.setItem(ROUTE_STORAGE_KEY, route);
+  } catch {
+    // Ignore storage write failures
+  }
+}
+
+const initialSavedRoute = loadSavedRoute();
+const needsSessionRehydration = SESSION_DEPENDENT_ROUTES.has(initialSavedRoute);
 
 interface StoredPreferences {
   graphicsQuality: GraphicsQuality;
@@ -116,6 +158,7 @@ export interface CinemaStoreState {
 
   recoveryNotice: string | null;
   isSettingsOpen: boolean;
+  isRehydrating: boolean;
 
   // Navigation & Theater actions
   navigate: (route: AppRoute) => void;
@@ -153,7 +196,7 @@ export interface CinemaStoreState {
 }
 
 export const useCinemaStore = create<CinemaStoreState>((set, get) => ({
-  route: 'home',
+  route: needsSessionRehydration ? 'home' : initialSavedRoute,
   selectedTheaterId: null,
   selectedTheaterConfig: null,
   theaterSeats: [],
@@ -179,8 +222,10 @@ export const useCinemaStore = create<CinemaStoreState>((set, get) => ({
 
   recoveryNotice: null,
   isSettingsOpen: false,
+  isRehydrating: needsSessionRehydration,
 
   navigate: (route) => {
+    persistRoute(route);
     set({ route });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   },
@@ -218,6 +263,7 @@ export const useCinemaStore = create<CinemaStoreState>((set, get) => ({
     });
 
     if (nextRoute) {
+      persistRoute(nextRoute);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
@@ -234,6 +280,13 @@ export const useCinemaStore = create<CinemaStoreState>((set, get) => ({
     const seats = get().theaterSeats;
     if (!seatId) {
       set({ selectedSeatId: null, selectedSeat: null });
+      const state = get();
+      saveSessionToIndexedDb({
+        theaterId: state.selectedTheaterId,
+        seatId: null,
+        videoMode: state.videoMode,
+        playlistIds: state.playlist.map((p) => p.id),
+      });
       return;
     }
     const found = seats.find((s) => s.id === seatId);
@@ -445,12 +498,14 @@ export const useCinemaStore = create<CinemaStoreState>((set, get) => ({
   dismissRecoveryNotice: () => set({ recoveryNotice: null }),
 
   rehydrateFromIndexedDb: async () => {
+    const savedRoute = loadSavedRoute();
     const { session, videos, available } = await loadSessionFromIndexedDb();
-    if (!available) {
-      return;
-    }
 
-    if (session?.theaterId && THEATER_CONFIGS[session.theaterId as TheaterId]) {
+    let hasTheater = false;
+    let hasSeat = false;
+    let hasPlaylist = false;
+
+    if (available && session?.theaterId && THEATER_CONFIGS[session.theaterId as TheaterId]) {
       const config = THEATER_CONFIGS[session.theaterId as TheaterId];
       const seats = generateSeatsForTheater(config);
       const matchedSeat = session.seatId
@@ -484,6 +539,10 @@ export const useCinemaStore = create<CinemaStoreState>((set, get) => ({
         }
       }
 
+      hasTheater = true;
+      hasSeat = Boolean(matchedSeat);
+      hasPlaylist = restoredPlaylist.length > 0;
+
       set({
         selectedTheaterId: config.theaterId,
         selectedTheaterConfig: config,
@@ -498,9 +557,28 @@ export const useCinemaStore = create<CinemaStoreState>((set, get) => ({
             : null,
       });
     }
+
+    let resolvedRoute: AppRoute = savedRoute;
+    if (savedRoute === 'theater_details' || savedRoute === 'seat_selection' || savedRoute === 'video_upload') {
+      if (!hasTheater) resolvedRoute = 'theaters';
+    } else if (savedRoute === 'confirmation') {
+      if (!hasTheater) resolvedRoute = 'theaters';
+      else if (!hasSeat) resolvedRoute = 'seat_selection';
+    } else if (savedRoute === 'virtual_cinema') {
+      if (!hasTheater) resolvedRoute = 'theaters';
+      else if (!hasSeat) resolvedRoute = 'seat_selection';
+      else if (!hasPlaylist) resolvedRoute = 'video_upload';
+    }
+
+    if (resolvedRoute !== savedRoute) {
+      persistRoute(resolvedRoute);
+    }
+
+    set({ route: resolvedRoute, isRehydrating: false });
   },
 
   resetShowSession: () => {
+    persistRoute('home');
     set({
       currentPlaybackIndex: 0,
       showState: 'AUDITORIUM_OPEN',
